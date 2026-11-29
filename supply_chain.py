@@ -2490,7 +2490,7 @@ def _orders_keyboard(data: dict[str, Any]) -> InlineKeyboardMarkup:
             rows.append([InlineKeyboardButton(f"📤 {oid}: buyurtma berish", callback_data=f"sc:ord_ordered:{oid}")])
         elif status == "ordered":
             rows.append([InlineKeyboardButton(f"📥 {oid}: qabul qilish", callback_data=f"sc:ord_received:{oid}"), InlineKeyboardButton("✖ Bekor", callback_data=f"sc:ord_cancel:{oid}")])
-    rows.append([InlineKeyboardButton("⬅️ Supply Chain", callback_data="sc:buy")])
+    rows.append([InlineKeyboardButton("⬅️ Xarid", callback_data="sc:buy")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -2551,7 +2551,7 @@ def _shipments_keyboard(data: dict[str, Any]) -> InlineKeyboardMarkup:
             rows.append([InlineKeyboardButton(f"🚚 {sid}: jo‘natish", callback_data=f"sc:ship_dispatch:{sid}"), InlineKeyboardButton("✖ Bekor", callback_data=f"sc:ship_cancel:{sid}")])
         elif status == "dispatched":
             rows.append([InlineKeyboardButton(f"✅ {sid}: yetkazildi", callback_data=f"sc:ship_deliver:{sid}")])
-    rows.append([InlineKeyboardButton("⬅️ Supply Chain", callback_data="sc:transport")])
+    rows.append([InlineKeyboardButton("⬅️ Transport", callback_data="sc:transport")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -2795,13 +2795,10 @@ def _btn(label: str, cb: str) -> InlineKeyboardButton:
 
 def _ai_quick_keyboard() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup([
-        [_btn("🔴 Bugun nima tugayapti?", "aiq_stock")],
-        [_btn("🛒 Nimalarga buyurtma beray?", "aiq_order")],
-        [_btn("💰 Qayerda pulim ko‘p yotibdi?", "aiq_money")],
-        [_btn("🚚 Qaysi yetkazib beruvchi xavfli?", "aiq_supplier")],
+        [_btn("🔴 Nima tugayapti?", "aiq_stock"), _btn("🛒 Nimani buyurtma?", "aiq_order")],
+        [_btn("💰 Yotgan pul", "aiq_money"), _btn("🚚 Xavfli ta’minot", "aiq_supplier")],
         [_btn("✍️ O‘zim savol beraman", "ai_custom")],
-        [_btn("🛒 Tavsiya etilgan xarid", "ai_cart")],
-        [_btn("📊 Ombor hisobotini rasmda ko‘rish", "ai_report")],
+        [_btn("🛒 Tavsiya etilgan xarid", "ai_cart"), _btn("📊 Rasmli hisobot", "ai_report")],
         [_btn("⬅️ Menyu", "home")],
     ])
 
@@ -2815,6 +2812,10 @@ _AI_QUICK_QUESTIONS = {
 
 
 def _full_home_keyboard() -> InlineKeyboardMarkup:
+    return _home_keyboard()
+
+
+def _legacy_full_home_keyboard() -> InlineKeyboardMarkup:
     rows = [
         [_btn("📦 Ombor", "inventory"), _btn("➕ Mahsulot", "add")],
         [_btn("📥 Kirim", "in"), _btn("📤 Chiqim", "out")],
@@ -2835,11 +2836,20 @@ def _full_home_keyboard() -> InlineKeyboardMarkup:
 
 
 def _home_keyboard() -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup([
+    """One-level home: the most used actions are a single tap away (same for owner and company members)."""
+    rows = [
         [_btn("⚡ Bugungi holat", "today")],
-        [_btn("🤖 AI yordamchi", "ai")],
-        [_btn("📱 To‘liq tizim", "full_menu")],
-    ])
+        [_btn("📥 Kirim", "in"), _btn("📤 Chiqim", "out")],
+        [_btn("📦 Ombor", "inventory"), _btn("➕ Mahsulot", "add")],
+        [_btn("🛒 Xarid", "buy"), _btn("🚛 Transport", "transport")],
+        [_btn("📊 Hisobotlar", "reports"), _btn("🧪 Simulyatsiya", "sim")],
+        [_btn("🤖 AI yordamchi", "ai"), _btn("📥 Excel", "excel_upload")],
+    ]
+    base_url = (os.environ.get("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
+    if base_url.startswith("https://"):
+        from telegram import WebAppInfo
+        rows.append([InlineKeyboardButton("📱 Mini App", web_app=WebAppInfo(url=base_url + "/supply-chain"))])
+    return InlineKeyboardMarkup(rows)
 
 
 def _menu_keyboard(kind: str) -> InlineKeyboardMarkup:
