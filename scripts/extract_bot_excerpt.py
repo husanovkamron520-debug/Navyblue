@@ -1,8 +1,8 @@
-"""Extract inventory-related pieces of the Mini App HTML (analysis helper, read-only)."""
+"""Summarize the Telegram-side tenant layer and owner-only gates (analysis helper, read-only)."""
+import ast
 import os
 import re
 
-html = open("supply_chain_mini_app.html", encoding="utf-8").read()
 out = []
 
 
@@ -10,46 +10,32 @@ def add(title, body):
     out.append(f"\n===== {title} =====\n{body}\n")
 
 
-m = re.search(r'<section id="inventory-view".*?</section>', html, re.S)
-add("INVENTORY SECTION", m.group(0) if m else "NOT FOUND")
+def summarize(path, head=5000):
+    src = open(path, encoding="utf-8").read()
+    tree = ast.parse(src)
+    rows = []
+    for node in tree.body:
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            doc = (ast.get_docstring(node) or "").split("\n")[0][:110]
+            rows.append(f"{node.name} {node.lineno}-{node.end_lineno} {doc}")
+        elif isinstance(node, ast.ClassDef):
+            rows.append(f"class {node.name} {node.lineno}-{node.end_lineno}")
+        elif isinstance(node, ast.Assign):
+            names = [getattr(t, "id", "") for t in node.targets]
+            if any(n.isupper() or n.startswith("_") for n in names):
+                rows.append("assign " + ",".join(names) + " :: " + (ast.get_source_segment(src, node) or "")[:140].replace("\n", " "))
+    add(f"{path} ({len(src)} chars) TOP-LEVEL", "\n".join(rows))
+    add(f"{path} HEAD", src[:head])
 
 
-def js_function(name):
-    start = html.find(name)
-    if start < 0:
-        return "NOT FOUND"
-    brace = html.find("{", start)
-    depth = 0
-    in_str = None
-    i = brace
-    while i < len(html):
-        ch = html[i]
-        if in_str:
-            if ch == "\\":
-                i += 2
-                continue
-            if ch == in_str:
-                in_str = None
-        else:
-            if ch in "\"'`":
-                in_str = ch
-            elif ch == "{":
-                depth += 1
-            elif ch == "}":
-                depth -= 1
-                if depth == 0:
-                    return html[start:i + 1]
-        i += 1
-    return "UNTERMINATED"
+if os.path.exists("supply_chain_telegram_tenants.py"):
+    summarize("supply_chain_telegram_tenants.py", 4500)
 
-
-for fn in ("function makeProductCard", "async function loadInventory", "async function archiveInventoryProduct"):
-    add(fn, js_function(fn)[:7000])
-
-hits = [line.strip()[:260] for line in html.split("\n")
-        if re.search(r'detail-delete|getElementById\("(prev|next|search|status|sort)"\)|\$\("(prev|next|search|inventory-refresh)"\)|function switchView|const \$ =|let token|let page', line)]
-add("LISTENER LINES", "\n".join(hits[:40]))
-add("SIZE", str(len(html)))
+for path, pattern in (("supply_chain.py", r"_allowed\(|def install|OWNER|def _data\b|def _save\b|add_handler|_owner_only|def _is_owner|def _guard"),
+                      ("bot.py", r"supply_chain_telegram_tenants|sc_telegram_tenants|supply_chain\.install|register_telegram_company")):
+    lines = open(path, encoding="utf-8").read().split("\n")
+    hits = [f"{i + 1}: {line.strip()[:170]}" for i, line in enumerate(lines) if re.search(pattern, line)]
+    add(f"{path} GREP ({len(hits)} hits, first 90)", "\n".join(hits[:90]))
 
 os.makedirs("analysis", exist_ok=True)
 open("analysis/bot_excerpt.txt", "w", encoding="utf-8").write("".join(out))
