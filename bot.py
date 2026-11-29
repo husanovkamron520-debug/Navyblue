@@ -15282,6 +15282,7 @@ def main():
     app.add_handler(TypeHandler(Update, track_usage), group=-1)
     app.add_handler(CommandHandler("start", start_command))
     supply_chain.install(app, load_json, save_json, OWNER_CHAT_ID, ai_client=ai_client, ai_model=AI_MODEL_NAME)
+    supply_chain.set_tenant_store_factory(lambda: sc_tenants.TenantStore(_db_request))
     if USE_DB:
         sc_telegram_tenants.register_telegram_company_selector(
             app, lambda: sc_tenants.TenantStore(_db_request)
