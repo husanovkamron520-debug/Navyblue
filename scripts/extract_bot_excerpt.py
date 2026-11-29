@@ -1,41 +1,25 @@
-"""Summarize the Telegram-side tenant layer and owner-only gates (analysis helper, read-only)."""
-import ast
+"""Print owner-gate and data-access code of supply_chain.py (analysis helper, read-only)."""
 import os
 import re
 
+lines = open("supply_chain.py", encoding="utf-8").read().split("\n")
 out = []
 
 
-def add(title, body):
-    out.append(f"\n===== {title} =====\n{body}\n")
+def block(title, start, end):
+    out.append(f"\n===== {title} (lines {start}-{end}) =====\n" + "\n".join(f"{i + 1}: {lines[i]}" for i in range(start - 1, min(end, len(lines)))))
 
 
-def summarize(path, head=5000):
-    src = open(path, encoding="utf-8").read()
-    tree = ast.parse(src)
-    rows = []
-    for node in tree.body:
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            doc = (ast.get_docstring(node) or "").split("\n")[0][:110]
-            rows.append(f"{node.name} {node.lineno}-{node.end_lineno} {doc}")
-        elif isinstance(node, ast.ClassDef):
-            rows.append(f"class {node.name} {node.lineno}-{node.end_lineno}")
-        elif isinstance(node, ast.Assign):
-            names = [getattr(t, "id", "") for t in node.targets]
-            if any(n.isupper() or n.startswith("_") for n in names):
-                rows.append("assign " + ",".join(names) + " :: " + (ast.get_source_segment(src, node) or "")[:140].replace("\n", " "))
-    add(f"{path} ({len(src)} chars) TOP-LEVEL", "\n".join(rows))
-    add(f"{path} HEAD", src[:head])
+block("header/data/save/allowed", 28, 125)
+for pat, label in ((r"_LOAD\(|_SAVE\(|DATA_FILE", "LOAD/SAVE/DATA_FILE uses"),
+                   (r"_OWNER_ID", "OWNER uses"),
+                   (r"_allowed\(", "_allowed uses"),
+                   (r"def _serialized|_SC_LOCK|asyncio\.Lock|_lock\b", "locks")):
+    hits = [f"{i + 1}: {l.strip()[:160]}" for i, l in enumerate(lines) if re.search(pat, l)]
+    out.append(f"\n===== {label} ({len(hits)}) =====\n" + "\n".join(hits[:60]))
 
-
-if os.path.exists("supply_chain_telegram_tenants.py"):
-    summarize("supply_chain_telegram_tenants.py", 4500)
-
-for path, pattern in (("supply_chain.py", r"_allowed\(|def install|OWNER|def _data\b|def _save\b|add_handler|_owner_only|def _is_owner|def _guard"),
-                      ("bot.py", r"supply_chain_telegram_tenants|sc_telegram_tenants|supply_chain\.install|register_telegram_company")):
-    lines = open(path, encoding="utf-8").read().split("\n")
-    hits = [f"{i + 1}: {line.strip()[:170]}" for i, line in enumerate(lines) if re.search(pattern, line)]
-    add(f"{path} GREP ({len(hits)} hits, first 90)", "\n".join(hits[:90]))
+for start, end in ((3585, 3600), (3750, 3800)):
+    block("region", start, end)
 
 os.makedirs("analysis", exist_ok=True)
 open("analysis/bot_excerpt.txt", "w", encoding="utf-8").write("".join(out))
