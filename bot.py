@@ -2827,6 +2827,8 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if is_bot_owner(chat_id):
         await supply_chain.open_supply(update, context)
         return
+    if await supply_chain.open_supply_if_member(update, context):
+        return
 
     # Non-owner users enter only through the tenant Mini App. The app requires
     # a valid Telegram initData signature and an active company membership.
@@ -15281,6 +15283,7 @@ def main():
 
     app.add_handler(TypeHandler(Update, track_usage), group=-1)
     app.add_handler(CommandHandler("start", start_command))
+    app.add_handler(CommandHandler("ai", supply_chain.open_ai_command, filters=filters.ChatType.PRIVATE))
     supply_chain.install(app, load_json, save_json, OWNER_CHAT_ID, ai_client=ai_client, ai_model=AI_MODEL_NAME)
     supply_chain.set_tenant_store_factory(lambda: sc_tenants.TenantStore(_db_request))
     if USE_DB:

@@ -198,7 +198,7 @@ async def telegram_company_select(update: Any, context: Any, tenant_store_factor
         await query.answer("Korxona tanlandi.")
         await query.edit_message_text(
             "Tanlangan korxona: " + company_id[:8] +
-            "\nBu faqat tanlov. Ombor uchun /sc_ombor, mahsulot uchun /sc_qosh, xarid va transport buyruqlaridan foydalaning."
+            "\nEndi /supply yuboring: to'liq menyu (kirim, chiqim, ombor, tahlil, AI, hisobotlar) ochiladi."
         )
     except Exception:
         await query.answer("A'zolikni tekshirib bo'lmadi. Keyinroq urinib ko'ring.", show_alert=True)
