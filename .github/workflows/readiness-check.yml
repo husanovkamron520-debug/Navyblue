@@ -23,46 +23,52 @@ jobs:
         with:
           node-version: "20"
       - name: Collect facts
-        shell: bash
+        shell: bash {0}
         run: |
           mkdir -p analysis
           R=analysis/readiness.txt
-          echo "== repo files (py/js/html/yml/md/sql, top level) ==" > $R
-          ls -1 | grep -E "\.(py|js|html|yml|md|sql|txt|json)$|^tests?$" | tr '\n' ' ' >> $R
-          echo >> $R
-          echo "== existing workflows ==" >> $R
-          ls .github/workflows >> $R
-          echo "== test files ==" >> $R
-          (ls tests 2>/dev/null; ls | grep -E "^test_.*\.py$") | head -40 >> $R
-          echo "== env vars read by bot.py (names only) ==" >> $R
+          echo "== env vars read by bot/supply modules (names only) ==" > $R
           grep -ohE "os\.environ(\.get)?\(\s*[\"'][A-Z0-9_]+" bot.py supply_chain*.py | sed -E "s/.*[\"']//" | sort -u | tr '\n' ' ' >> $R
           echo >> $R
           echo "== README present? ==" >> $R
-          ls README* 2>/dev/null >> $R || echo "no README" >> $R
+          ls README* >> $R 2>/dev/null || echo "no README" >> $R
           echo "== line counts ==" >> $R
-          wc -l bot.py supply_chain.py supply_chain_api.py supply_chain_tenants.py supply_chain_telegram_tenants.py supply_chain_mini_app.html 2>/dev/null >> $R
+          wc -l bot.py supply_chain.py supply_chain_api.py supply_chain_tenants.py supply_chain_telegram_tenants.py supply_chain_mini_app.html >> $R 2>&1
+          echo "== test function counts per supply/tenant test file ==" >> $R
+          for f in tests/test_supply_chain_*.py tests/test_tenant_sessions.py; do echo "$f: $(grep -c '    def test_\|^def test_' $f)" >> $R; done
+          echo "== workflows that run tests (names) ==" >> $R
+          grep -l "pytest\|unittest" .github/workflows/*.yml >> $R 2>&1
+          echo "== triggers of supply-chain-regression/tenant-tests ==" >> $R
+          sed -n 1,25p .github/workflows/supply-chain-regression.yml >> $R 2>&1
+          sed -n 1,20p .github/workflows/tenant-tests.yml >> $R 2>&1
       - name: Install dependencies
-        shell: bash
+        shell: bash {0}
         run: |
-          pip install -r requirements.txt pytest > analysis/pip.log 2>&1 || (echo "pip install failed" >> analysis/readiness.txt; tail -5 analysis/pip.log >> analysis/readiness.txt)
-      - name: Run tests
-        shell: bash
+          pip install -r requirements.txt pytest > analysis/pip.log 2>&1
+          echo "pip exit: $?" >> analysis/readiness.txt
+          tail -3 analysis/pip.log >> analysis/readiness.txt
+      - name: Run supply-chain and tenant tests
+        shell: bash {0}
         run: |
-          echo "== pytest ==" >> analysis/readiness.txt
-          (timeout 900 python -m pytest -q -p no:cacheprovider --maxfail=30 2>&1 | tail -70) >> analysis/readiness.txt || true
-      - name: Syntax of every python file and the Mini App script
-        shell: bash
+          echo "== pytest (supply chain + tenant tests) ==" >> analysis/readiness.txt
+          timeout 800 python -m pytest -q -p no:cacheprovider --maxfail=40 tests/test_supply_chain_*.py tests/test_tenant_sessions.py > analysis/pytest.log 2>&1
+          echo "pytest exit: $?" >> analysis/readiness.txt
+          tail -60 analysis/pytest.log >> analysis/readiness.txt
+      - name: Mini App script and compile
+        shell: bash {0}
         run: |
-          echo "== py_compile all ==" >> analysis/readiness.txt
-          (python -m compileall -q . 2>&1 | tail -5; echo "compileall exit: $?") >> analysis/readiness.txt || true
-          python scripts/check_mini_app_js.py >> analysis/readiness.txt 2>&1 || true
+          echo "== Mini App script ==" >> analysis/readiness.txt
+          python scripts/check_mini_app_js.py >> analysis/readiness.txt 2>&1
+          echo "== compileall ==" >> analysis/readiness.txt
+          python -m compileall -q . >> analysis/readiness.txt 2>&1
+          echo "compileall exit: $?" >> analysis/readiness.txt
       - name: Publish result to a separate branch
         if: always()
-        shell: bash
+        shell: bash {0}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B analysis-excerpt
           git add -f analysis/readiness.txt
-          git commit -m "Readiness facts" || true
+          git commit -m "Readiness facts"
           git push -f origin analysis-excerpt
