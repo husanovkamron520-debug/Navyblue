@@ -1,0 +1,68 @@
+name: Readiness check (analysis only)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/readiness-check.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Collect facts
+        shell: bash
+        run: |
+          mkdir -p analysis
+          R=analysis/readiness.txt
+          echo "== repo files (py/js/html/yml/md/sql, top level) ==" > $R
+          ls -1 | grep -E "\.(py|js|html|yml|md|sql|txt|json)$|^tests?$" | tr '\n' ' ' >> $R
+          echo >> $R
+          echo "== existing workflows ==" >> $R
+          ls .github/workflows >> $R
+          echo "== test files ==" >> $R
+          (ls tests 2>/dev/null; ls | grep -E "^test_.*\.py$") | head -40 >> $R
+          echo "== env vars read by bot.py (names only) ==" >> $R
+          grep -ohE "os\.environ(\.get)?\(\s*[\"'][A-Z0-9_]+" bot.py supply_chain*.py | sed -E "s/.*[\"']//" | sort -u | tr '\n' ' ' >> $R
+          echo >> $R
+          echo "== README present? ==" >> $R
+          ls README* 2>/dev/null >> $R || echo "no README" >> $R
+          echo "== line counts ==" >> $R
+          wc -l bot.py supply_chain.py supply_chain_api.py supply_chain_tenants.py supply_chain_telegram_tenants.py supply_chain_mini_app.html 2>/dev/null >> $R
+      - name: Install dependencies
+        shell: bash
+        run: |
+          pip install -r requirements.txt pytest > analysis/pip.log 2>&1 || (echo "pip install failed" >> analysis/readiness.txt; tail -5 analysis/pip.log >> analysis/readiness.txt)
+      - name: Run tests
+        shell: bash
+        run: |
+          echo "== pytest ==" >> analysis/readiness.txt
+          (timeout 900 python -m pytest -q -p no:cacheprovider --maxfail=30 2>&1 | tail -70) >> analysis/readiness.txt || true
+      - name: Syntax of every python file and the Mini App script
+        shell: bash
+        run: |
+          echo "== py_compile all ==" >> analysis/readiness.txt
+          (python -m compileall -q . 2>&1 | tail -5; echo "compileall exit: $?") >> analysis/readiness.txt || true
+          python scripts/check_mini_app_js.py >> analysis/readiness.txt 2>&1 || true
+      - name: Publish result to a separate branch
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B analysis-excerpt
+          git add -f analysis/readiness.txt
+          git commit -m "Readiness facts" || true
+          git push -f origin analysis-excerpt
