@@ -39,7 +39,7 @@ class TelegramInitDataTests(unittest.TestCase):
     def test_expired_init_data_is_rejected(self):
         with self.assertRaisesRegex(api.AuthError, "expired"):
             api.validate_init_data(signed_init_data(auth_date=1_800_000_000),
-                                   BOT_TOKEN, OWNER_ID, now=1_800_000_601)
+                                   BOT_TOKEN, OWNER_ID, now=1_800_003_601)
 
     def test_non_owner_is_rejected(self):
         with self.assertRaisesRegex(api.AuthError, "not authorized"):

@@ -123,8 +123,8 @@ async def _company_dispatch(handler, update, context, kind: str):
     """Run an owner-menu handler against the caller's selected company (non-owner members only)."""
     import copy as _copy
     import supply_chain_telegram_tenants as _sc_tt
-    user = update.effective_user
-    chat = update.effective_chat
+    user = getattr(update, "effective_user", None)
+    chat = getattr(update, "effective_chat", None)
     is_owner = bool(user is not None and _OWNER_ID is not None and int(user.id) == int(_OWNER_ID))
     if is_owner or user is None or chat is None or chat.type != ChatType.PRIVATE:
         return await handler(update, context)
