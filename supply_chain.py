@@ -119,6 +119,18 @@ async def _save_company(data: dict[str, Any]) -> None:
     data["version"] = mutation["version"]
 
 
+def _hide_unreadable_sections(snapshot: dict[str, Any], store: Any, role: str) -> None:
+    """Role read boundary: sections the role may not read are replaced by empty defaults (same rule as the Mini App)."""
+    import copy as _copy
+    allowed = getattr(store, "WRITE_ROLES", {}).get(role, set())
+    defaults = _empty()
+    for keys, permission in ((("orders", "suppliers"), "procurement.read"), (("vehicles", "shipments"), "logistics.read")):
+        if "*" in allowed or permission in allowed:
+            continue
+        for key in keys:
+            snapshot[key] = _copy.deepcopy(defaults[key])
+
+
 async def _company_dispatch(handler, update, context, kind: str):
     """Run an owner-menu handler against the caller's selected company (non-owner members only)."""
     import copy as _copy
@@ -167,6 +179,7 @@ async def _company_dispatch(handler, update, context, kind: str):
             await update.callback_query.answer(str(exc), show_alert=True)
         return quiet
     snapshot = _normalize_snapshot(_copy.deepcopy(tctx.snapshot))
+    _hide_unreadable_sections(snapshot, store, tctx.role)
     token = _TENANT_CTX.set({
         "store": store, "company_id": tctx.company_id, "user_id": tctx.telegram_user_id, "role": tctx.role,
         "version": tctx.version, "snapshot": snapshot, "original": _copy.deepcopy(snapshot), "seq": 0,
