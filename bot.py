@@ -2942,13 +2942,39 @@ def collapsed_menu(chat_id=None):
 
 
 def teacher_menu(chat_id=None):
-    # Ta'lim funksiyalari o'chirilmagan; menyudan yashirilgan.
-    return collapsed_menu(chat_id)
+    rows = [
+        [BTN_SC14],
+        [BTN_SLIDE],
+        [BTN_REFERAT, BTN_TESTF],
+        [BTN_MAQOLA, BTN_TEZIS],
+        [BTN_GLOS, BTN_CASEW],
+        [BTN_FROMF, BTN_ZIP],
+        [BTN_NEW_CASE, BTN_GEN_CASE],
+        [BTN_MY_CASES, BTN_STUDENTS],
+        [BTN_FEEDBACK, BTN_ROLE],
+    ]
+    if OWNER_CHAT_ID is not None and chat_id is not None and int(chat_id) == OWNER_CHAT_ID:
+        rows.insert(-1, [BTN_FEEDBACK_INBOX, BTN_STATS])
+    rows.append([BTN_EDU_BACK])
+    return ReplyKeyboardMarkup(rows, resize_keyboard=True)
 
 
 def student_menu(chat_id=None):
-    # Ta'lim funksiyalari o'chirilmagan; menyudan yashirilgan.
-    return collapsed_menu(chat_id)
+    rows = [
+        [BTN_SC14],
+        [BTN_START_CASE],
+        [BTN_SLIDE],
+        [BTN_REFERAT, BTN_TESTF],
+        [BTN_MAQOLA, BTN_TEZIS],
+        [BTN_GLOS, BTN_CASEW],
+        [BTN_FROMF, BTN_ZIP],
+        [BTN_FEEDBACK],
+        [BTN_ROLE],
+        [BTN_EDU_BACK],
+    ]
+    if OWNER_CHAT_ID is not None and chat_id is not None and int(chat_id) == OWNER_CHAT_ID:
+        rows.insert(-3, [BTN_FEEDBACK_INBOX, BTN_STATS])
+    return ReplyKeyboardMarkup(rows, resize_keyboard=True)
 
 
 async def show_role_picker(message):
@@ -2964,38 +2990,40 @@ async def show_role_picker(message):
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.effective_chat.id
-    # Eski reply keyboardni olib tashlaymiz va logistika bosh sahifasini bevosita ochamiz.
     await update.message.reply_text(
         "👑 NAVYBLUE — logistika tizimi.",
         reply_markup=ReplyKeyboardRemove(),
     )
     if is_bot_owner(chat_id):
         await supply_chain.open_supply(update, context)
-        return
-    if await supply_chain.open_supply_if_member(update, context):
-        return
-
-    # Non-owner users enter only through the tenant Mini App. The app requires
-    # a valid Telegram initData signature and an active company membership.
-    # Public company creation remains disabled; an owner must invite the user.
-    base_url = (os.environ.get("RENDER_EXTERNAL_URL") or
-                "https://navyblue-zwil.onrender.com").strip().rstrip("/")
-    if not base_url.startswith("https://"):
-        await update.message.reply_text(
-            "Korxona tizimiga xavfsiz ulanish uchun HTTPS manzili sozlanmagan. "
-            "Iltimos, tizim administratoriga xabar bering."
-        )
-        return
-    await update.message.reply_text(
-        "🚚 Supply Chain tizimiga xush kelibsiz!\n\n"
-        "Korxona ma'lumotlariga kirish uchun egasidan taklif kodini oling. "
-        "Kirish huquqingizga qarab ombor, xarid, transport va Excel hisobotlari bilan ishlashingiz mumkin.\n\n"
-        "Taklif kodini keyingi oynada kiriting.",
-        reply_markup=InlineKeyboardMarkup([[
-            InlineKeyboardButton(
-                "📱 Supply Chain tizimini ochish",
-                web_app=WebAppInfo(url=base_url + "/supply-chain"),
+    elif not await supply_chain.open_supply_if_member(update, context):
+        # Non-owner users enter only through the tenant Mini App. The app requires
+        # a valid Telegram initData signature and an active company membership.
+        base_url = (os.environ.get("RENDER_EXTERNAL_URL") or
+                    "https://navyblue-zwil.onrender.com").strip().rstrip("/")
+        if not base_url.startswith("https://"):
+            await update.message.reply_text(
+                "Korxona tizimiga xavfsiz ulanish uchun HTTPS manzili sozlanmagan. "
+                "Iltimos, tizim administratoriga xabar bering."
             )
+        else:
+            await update.message.reply_text(
+                "🚚 Supply Chain tizimiga xush kelibsiz!\n\n"
+                "Korxona ma'lumotlariga kirish uchun egasidan taklif kodini oling. "
+                "Kirish huquqingizga qarab ombor, xarid, transport va Excel hisobotlari bilan ishlashingiz mumkin.\n\n"
+                "Taklif kodini keyingi oynada kiriting.",
+                reply_markup=InlineKeyboardMarkup([[
+                    InlineKeyboardButton(
+                        "📱 Supply Chain tizimini ochish",
+                        web_app=WebAppInfo(url=base_url + "/supply-chain"),
+                    )
+                ]]),
+            )
+    # Education is a separate entry point and does not bypass company membership.
+    await update.message.reply_text(
+        "🎓 Ta'lim — Ustoz va Shogird tizimi",
+        reply_markup=InlineKeyboardMarkup([[
+            InlineKeyboardButton("👨‍🏫 Ustoz / 👨‍🎓 Shogird", callback_data="education:open")
         ]]),
     )
 
@@ -3041,6 +3069,21 @@ async def myid_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "Shu raqamni Render → Environment bo'limida OWNER_CHAT_ID nomi bilan saqlang.",
         parse_mode="HTML"
     )
+
+
+async def education_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await show_role_picker(update.effective_message)
+
+
+async def education_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    query = update.callback_query
+    if not query or not query.message:
+        return
+    if not _is_private_callback_owner(query):
+        await query.answer("Ta'lim bo'limini faqat shaxsiy chatda ochish mumkin.", show_alert=True)
+        return
+    await query.answer()
+    await show_role_picker(query.message)
 
 
 async def role_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -13158,13 +13201,18 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # October endi avtomatik javob bermaydi; faqat foydalanuvchi /october bilan chaqirganda ishlaydi.
 
-    if text in (BTN_EDU, BTN_EDU_BACK):
+    if text == BTN_EDU:
         context.user_data["awaiting_feedback"] = False
-        cid = int(update.effective_chat.id)
-        MENU_OPEN.discard(cid)
+        MENU_OPEN.add(int(update.effective_chat.id))
+        await show_role_picker(update.message)
+        return
+
+    if text == BTN_EDU_BACK:
+        context.user_data["awaiting_feedback"] = False
+        MENU_OPEN.discard(int(update.effective_chat.id))
         await update.message.reply_text(
-            "Hozircha faqat logistika bo'limi faol.",
-            reply_markup=collapsed_menu(cid),
+            "Asosiy menyuga qaytdingiz. Ta'limni qayta ochish: /talim",
+            reply_markup=collapsed_menu(update.effective_chat.id),
         )
         return
 
@@ -15472,6 +15520,8 @@ def main():
             app, lambda: sc_tenants.TenantStore(_db_request)
         )
     app.add_error_handler(_on_error)
+    app.add_handler(CommandHandler(["talim", "ta_lim"], education_command, filters=filters.ChatType.PRIVATE))
+    app.add_handler(CallbackQueryHandler(education_callback, pattern=r"^education:"))
     app.add_handler(CommandHandler("rol", role_command))
     app.add_handler(CommandHandler("role", role_command))
     app.add_handler(CommandHandler("myid", myid_command))
