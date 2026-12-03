@@ -1,0 +1,45 @@
+name: Browser probe (analysis only)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/browser-probe.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright and Chromium
+        shell: bash {0}
+        run: |
+          pip install playwright > /dev/null 2>&1
+          python -m playwright install --with-deps chromium > analysis_install.log 2>&1
+          echo "playwright install exit: $?"
+          tail -2 analysis_install.log
+      - name: Run probe
+        shell: bash {0}
+        run: |
+          mkdir -p analysis
+          timeout 300 python scripts/browser_probe.py > analysis/probe_stdout.txt 2>&1
+          echo "probe exit: $?" >> analysis/probe_stdout.txt
+          tail -80 analysis/probe_stdout.txt
+      - name: Publish result to a separate branch
+        if: always()
+        shell: bash {0}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B analysis-excerpt
+          git add -f analysis/probe_stdout.txt analysis/browser_probe.txt
+          git commit -m "Browser probe result"
+          git push -f origin analysis-excerpt
