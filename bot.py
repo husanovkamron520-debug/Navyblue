@@ -3000,6 +3000,41 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
+async def owner_tools_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Owner-only shortcuts shown in the Supply Chain home menu."""
+    q = update.callback_query
+    if not q or not q.message:
+        return
+    if not _oct_owner(update):
+        await q.answer("Bu tugmalar faqat bot egasi uchun.", show_alert=True)
+        return
+    action = (q.data or "").split(":")[-1]
+    await q.answer()
+    if action == "october":
+        if not (OWNER_CHAT_ID and USE_DB and ai_client):
+            await q.message.reply_text(
+                "⚠️ October Plus to'liq ishlashi uchun OWNER_CHAT_ID, Supabase va GEMINI_API_KEY sozlangan bo'lishi kerak."
+            )
+            return
+        d = _oct_data()
+        d["on"] = True
+        save_json(OCT_FILE, d)
+        await q.message.reply_text(
+            "🤖 October AI yoqildi. Endi shu chatga topshiriq yoki savolingizni yozing.\n"
+            f"🧠 Xotirada {len(d['notes'])} ta yozuv bor.\n\n"
+            "Buyruqlar: /holat · /xotira · /vazifalar · /october_off"
+        )
+    elif action == "casegen":
+        await _dg_start(q.message, context, "case")
+    elif action == "competition":
+        await competition_command(update, context)
+    elif action == "october_off":
+        d = _oct_data()
+        d["on"] = False
+        save_json(OCT_FILE, d)
+        await q.message.reply_text("⏸ October pauza qilindi. Qayta yoqish uchun Supply Chain menyusidagi October AI tugmasini bosing.")
+
+
 async def myid_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         f"Telegram chat ID: <code>{update.effective_chat.id}</code>\n"
@@ -15430,6 +15465,7 @@ def main():
     app.add_handler(CommandHandler("start", start_command))
     app.add_handler(CommandHandler("ai", supply_chain.open_ai_command, filters=filters.ChatType.PRIVATE))
     supply_chain.install(app, load_json, save_json, OWNER_CHAT_ID, ai_client=ai_client, ai_model=AI_MODEL_NAME)
+    app.add_handler(CallbackQueryHandler(owner_tools_callback, pattern=r"^owner_tool:"))
     supply_chain.set_tenant_store_factory(lambda: sc_tenants.TenantStore(_db_request))
     if USE_DB:
         sc_telegram_tenants.register_telegram_company_selector(
