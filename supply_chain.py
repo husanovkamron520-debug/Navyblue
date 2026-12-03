@@ -2877,6 +2877,14 @@ def _home_keyboard() -> InlineKeyboardMarkup:
         [_btn("📊 Hisobotlar", "reports"), _btn("🧪 Simulyatsiya", "sim")],
         [_btn("🤖 AI yordamchi", "ai"), _btn("📥 Excel", "excel_upload")],
     ]
+    # Extra shortcuts are rendered only in the configured owner's private workspace,
+    # never in tenant-member sessions.
+    if _OWNER_ID is not None and _TENANT_CTX.get() is None:
+        rows.extend([
+            [InlineKeyboardButton("🤖 October AI", callback_data="owner_tool:october"),
+             InlineKeyboardButton("🧩 AI keys yaratish", callback_data="owner_tool:casegen")],
+            [InlineKeyboardButton("🎓 SupplyChain14 / AI baholash", callback_data="owner_tool:competition")],
+        ])
     base_url = (os.environ.get("RENDER_EXTERNAL_URL") or "").strip().rstrip("/")
     if base_url.startswith("https://"):
         from telegram import WebAppInfo
