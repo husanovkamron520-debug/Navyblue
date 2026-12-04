@@ -97,9 +97,9 @@ ROLES = [
     ("Bosh direktor", "Jarayonlararo muvofiqlashtirish va KPIlar asosida qaror chiqaring."),
 ]
 VERDICTS = [
-    ("Faqat kechikkan xodimni jazolash", "a"),
-    ("Jarayonlarni birgalikda tahlil qilib, javobgarlik va tuzatish rejasini belgilash", "b"),
-    ("Mijozga chegirma berib, ichki jarayonlarni o‘zgartirmaslik", "c"),
+    ("Avval tezkor transport bilan qolgan mahsulotni yuborish, keyin sabablarni alohida ko‘rib chiqish", "a"),
+    ("Mijozga qisman yetkazish rejasini taklif qilish, buyurtma–ta’minot–transport zanjirini birgalikda tekshirish va aniq javobgar hamda muddatli tuzatish rejasini belgilash", "b"),
+    ("Kelajakda bunday holat bo‘lmasligi uchun barcha mahsulotlar zaxirasini bir xil miqdorda oshirish", "c"),
 ]
 SCM_TERMS = (
     "zaxira", "buyurtma", "talab", "yetkaz", "lead time", "rop", "xarid",
