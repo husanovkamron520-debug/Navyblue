@@ -1,14 +1,9 @@
-"""Print do_GET of the HTTP handler to verify the chart script route (analysis helper, read-only)."""
-import ast
+"""Find timeout lines in the Mini App (analysis helper, read-only)."""
 import os
+import re
 
-src = open("bot.py", encoding="utf-8").read()
-tree = ast.parse(src)
-out = []
-for node in ast.walk(tree):
-    if isinstance(node, ast.FunctionDef) and node.name == "do_GET":
-        seg = ast.get_source_segment(src, node) or ""
-        out.append(f"===== do_GET ({node.lineno}-{node.end_lineno}, {len(seg)} chars) =====\n{seg[:9000]}")
+lines = open("supply_chain_mini_app.html", encoding="utf-8").read().split("\n")
+hits = [f"{i + 1}: {l.strip()[:200]}" for i, l in enumerate(lines) if re.search(r"15000|15 soniya|AbortController|setTimeout\(\(\) =>", l)]
 os.makedirs("analysis", exist_ok=True)
-open("analysis/bot_excerpt.txt", "w", encoding="utf-8").write("\n\n".join(out))
-print("written")
+open("analysis/bot_excerpt.txt", "w", encoding="utf-8").write("\n".join(hits))
+print("\n".join(hits))
