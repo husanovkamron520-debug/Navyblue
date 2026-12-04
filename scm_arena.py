@@ -273,7 +273,7 @@ async def callback(update, context, get_students, get_teacher_code_by_chat_id, g
         if not student:
             await query.message.reply_text("Talaba profili topilmadi.")
             return
-        rec = _save_result(load_json, __import__("builtins").getattr(context.application, "scm_arena_save_json", None) or _SAVE_JSON, student, user, "court", score, 30, details)
+        rec = _save_result(load_json, _SAVE_JSON, student, user, "court", score, 30, details)
         context.user_data.pop("_scm_arena", None)
         await _notify_and_reply(query.message, context, student, rec, get_teachers)
         return
