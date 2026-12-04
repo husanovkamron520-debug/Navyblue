@@ -101,18 +101,18 @@ async def show_report(message, db_request):
             "Hisoblash: har bir SC14 keys alohida faoliyat; SCM Arena uch o‘yini "
             "bitta umumiy faoliyat. Faoliyatlar foizi o‘rtachasi × 0.9 = 90 ball.",
         ])
-        await message.reply_text("\\n".join(lines))
+        await message.reply_text("\n".join(lines))
         if detail_lines:
             chunk = []
             size = 0
             for line in detail_lines:
                 if size + len(line) + 1 > 3500 and chunk:
-                    await message.reply_text("\\n".join(chunk))
+                    await message.reply_text("\n".join(chunk))
                     chunk, size = [], 0
                 chunk.append(line)
                 size += len(line) + 1
             if chunk:
-                await message.reply_text("\\n".join(chunk))
+                await message.reply_text("\n".join(chunk))
     except Exception as exc:
         logger.exception("Could not load Group 324 class report")
         await message.reply_text(f"⚠️ Dars natijalarini olishda xato: {str(exc)[:240]}")
