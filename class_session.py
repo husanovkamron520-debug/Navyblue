@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ def _rpc(db_request, name, payload):
 def _date(value):
     try:
         dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
-        return dt.astimezone(timezone.utc).strftime("%H:%M")
+        return dt.astimezone(timezone(timedelta(hours=5))).strftime("%H:%M")
     except Exception:
         return str(value or "—")
 
@@ -69,11 +69,12 @@ async def show_report(message, db_request):
         lines = [
             "📊 2 SOATLIK DARS — GROUP 324",
             f"Holat: {'Yakunlangan' if session.get('status') == 'completed' else 'Faol'}",
-            f"Boshlanish: {_date(session.get('started_at'))} UTC",
-            f"Tugash: {_date(session.get('ends_at'))} UTC",
+            f"Boshlanish: {_date(session.get('started_at'))} UZT",
+            f"Tugash: {_date(session.get('ends_at'))} UZT",
             "",
             "🏆 UMUMIY REYTING (90 ballik tizim)",
         ]
+        detail_lines = []
         for index, student in enumerate(students, 1):
             score = student.get("score_90")
             score_text = f"{_score(score)}/90" if score is not None else "Hali natija yo‘q"
@@ -82,13 +83,16 @@ async def show_report(message, db_request):
                 f"· {int(student.get('activity_count') or 0)} faoliyat"
             )
             if teacher or student.get("is_me"):
+                detail_lines.append(f"👤 {student.get('name') or 'Talaba'}")
+                if not (student.get("activities") or []):
+                    detail_lines.append("   Hali baholangan faoliyat yo‘q")
                 for activity in student.get("activities") or []:
-                    lines.append(
+                    detail_lines.append(
                         f"   • {activity.get('title')}: "
                         f"{_score(activity.get('score'))}/{_score(activity.get('maximum'))}"
                     )
                     for game in (activity.get("games") or []):
-                        lines.append(
+                        detail_lines.append(
                             f"      - {game.get('title')}: "
                             f"{_score(game.get('score'))}/{_score(game.get('maximum'))}"
                         )
@@ -97,11 +101,18 @@ async def show_report(message, db_request):
             "Hisoblash: har bir SC14 keys alohida faoliyat; SCM Arena uch o‘yini "
             "bitta umumiy faoliyat. Faoliyatlar foizi o‘rtachasi × 0.9 = 90 ball.",
         ])
-        text = "\n".join(lines)
-        # Telegram messages are limited; preserve the leaderboard at the top.
-        if len(text) > 3900:
-            text = text[:3800] + "\n\nBatafsil ro‘yxat xabar uzunligi sabab qisqartirildi."
-        await message.reply_text(text)
+        await message.reply_text("\\n".join(lines))
+        if detail_lines:
+            chunk = []
+            size = 0
+            for line in detail_lines:
+                if size + len(line) + 1 > 3500 and chunk:
+                    await message.reply_text("\\n".join(chunk))
+                    chunk, size = [], 0
+                chunk.append(line)
+                size += len(line) + 1
+            if chunk:
+                await message.reply_text("\\n".join(chunk))
     except Exception as exc:
         logger.exception("Could not load Group 324 class report")
         await message.reply_text(f"⚠️ Dars natijalarini olishda xato: {str(exc)[:240]}")
