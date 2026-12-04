@@ -1267,6 +1267,7 @@ _SC_REPORT_TITLES = {"inventory": "Ombor", "orders": "Xarid", "shipments": "Logi
 
 def _sc_build_report(snapshot, kind, fmt):
     """Build one Supply Chain report file: returns (filename, bytes, caption)."""
+    snapshot = supply_chain._normalize_snapshot(copy.deepcopy(snapshot))
     only = _SC_REPORT_SHEETS[kind]
     title = _SC_REPORT_TITLES[kind]
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
