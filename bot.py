@@ -36,6 +36,7 @@ import supply_chain_persistence as sc_persistence
 import supply_chain_mini_app_import as sc_import
 import october_plus
 import scm_arena
+import class_session
 import october_creative
 from ppt_media_sources import find_commons_photo
 from ppt_story_engine import STORY_ROLES, build_story_guidance, infer_story_role, story_quality_report, enforce_story_quality
@@ -2946,6 +2947,7 @@ def collapsed_menu(chat_id=None):
 def teacher_menu(chat_id=None):
     rows = [
         [BTN_SC14],
+        [class_session.BTN_SESSION_START, class_session.BTN_SESSION_REPORT],
         [scm_arena.BTN_ARENA_RESULTS],
         [BTN_SLIDE],
         [BTN_REFERAT, BTN_TESTF],
@@ -2965,6 +2967,7 @@ def teacher_menu(chat_id=None):
 def student_menu(chat_id=None):
     rows = [
         [BTN_SC14],
+        [class_session.BTN_SESSION_MY_RESULT],
         [scm_arena.BTN_ARENA],
         [BTN_START_CASE],
         [BTN_SLIDE],
@@ -13011,6 +13014,12 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             update.message, get_teacher_code_by_chat_id(chat_id), get_students, load_json
         )
         return
+    if text == class_session.BTN_SESSION_START:
+        await class_session.start_session(update.message, _db_request)
+        return
+    if text in (class_session.BTN_SESSION_REPORT, class_session.BTN_SESSION_MY_RESULT):
+        await class_session.show_report(update.message, _db_request)
+        return
 
     # SupplyChain14 Telegram-first registration takes priority over the legacy bot menu.
     reg = context.user_data.get("_sc14_registration")
@@ -15538,6 +15547,7 @@ def main():
     app.add_error_handler(_on_error)
     app.add_handler(CommandHandler(["talim", "ta_lim"], education_command, filters=filters.ChatType.PRIVATE))
     scm_arena.configure_save_json(save_json)
+    scm_arena.configure_session_recorder(lambda record: class_session.record_arena_game(_db_request, record))
     async def _scm_arena_callback(update, context):
         await scm_arena.callback(
             update, context, get_students, get_teacher_code_by_chat_id,
