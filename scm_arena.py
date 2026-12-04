@@ -139,6 +139,12 @@ def _save_result(load_json, save_json, student, user, game, score, maximum, deta
     if len(data) > 2000:
         data = dict(sorted(data.items(), key=lambda item: float(item[1].get("timestamp", 0)))[-1500:])
     save_json(RESULTS_FILE, data)
+    try:
+        if _SESSION_RECORDER:
+            _SESSION_RECORDER(record)
+    except Exception:
+        # Arena natijasi alohida saqlangan; dars sessiyasiga yozish best-effort.
+        pass
     return record
 
 def _student_keyboard():
@@ -435,6 +441,12 @@ async def handle_text(update, context, get_students):
 def _SAVE_JSON(*args, **kwargs):
     raise RuntimeError("SCM Arena storage adapter not configured")
 
+_SESSION_RECORDER = None
+
 def configure_save_json(save_json):
     global _SAVE_JSON
     _SAVE_JSON = save_json
+
+def configure_session_recorder(recorder):
+    global _SESSION_RECORDER
+    _SESSION_RECORDER = recorder
