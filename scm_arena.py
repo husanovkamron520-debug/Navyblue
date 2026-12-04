@@ -249,9 +249,10 @@ async def callback(update, context, get_students, get_teacher_code_by_chat_id, g
                        for i, (role, _) in enumerate(ROLES)]
             await query.message.reply_text(
                 "⚖️ SCM COURT — KIM AYBDOR?\n\n"
-                "Baraka Market 500 dona ichimlik buyurtma qildi. Omborda 80 dona bor edi. "
-                "Xarid tasdiqlanishi kechikdi, yetkazib beruvchi jo‘natmani kechiktirdi, "
-                "transport menejeri tirbandlikni oldindan hisobga olmadi. Mijoz buyurtmaning bir qismini bekor qildi.\n\n"
+                "Baraka Market 500 dona ichimlikni 5 kun ichida so‘radi. Omborda 80 dona bor, "
+                "kunlik o‘rtacha talab 60 dona. Xarid bo‘limi buyurtmani 2 kun kech tasdiqladi; "
+                "yetkazib beruvchi tayyorlashga 3 kun sarfladi, transport esa tirbandlik sabab yana 1 kun kechikdi. "
+                "Mijoz 200 donani zudlik bilan, qolganini keyinroq olishga tayyor, ammo to‘liq buyurtma kechiksa jarima bor.\\n\\n"
                 "O‘zingizning rolingizni tanlang:",
                 reply_markup=InlineKeyboardMarkup(buttons),
             )
