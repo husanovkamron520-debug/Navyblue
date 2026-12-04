@@ -165,7 +165,7 @@ async def open_teacher(message, teacher_code, get_students, load_json):
             lines.append(f"• {student.get('name', 'O‘quvchi')} — hali o‘ynamagan")
             continue
         earned = sum(int(x.get("score", 0)) for x in latest.values())
-        possible = sum(int(x.get("maximum", 0)) for x in latest.values())
+        possible = 100
         lines.append(f"• {student.get('name', 'O‘quvchi')}: {earned}/{possible} ball ({len(latest)}/3 o‘yin)")
         rows.append([InlineKeyboardButton(
             f"👤 {str(student.get('name') or 'O‘quvchi')[:28]} · {earned}/{possible}",
@@ -346,7 +346,7 @@ async def callback(update, context, get_students, get_teacher_code_by_chat_id, g
                 lines.append(f"  To‘g‘ri javob: {d.get('correct', 0)}/{d.get('total', 0)}")
             lines.append(f"  Sana: {rec.get('submitted_at', '—')}")
         total = sum(int(r.get("score", 0)) for r in latest.values())
-        maximum = sum(int(r.get("maximum", 0)) for r in latest.values())
+        maximum = 100
         lines.extend(["", f"🏆 Jami: {total}/{maximum} ball"])
         await query.message.reply_text("\n".join(lines))
         return
