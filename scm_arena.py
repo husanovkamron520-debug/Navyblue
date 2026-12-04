@@ -5,6 +5,7 @@ Scores are calculated on the server and persisted through bot.py's storage adapt
 from __future__ import annotations
 
 import time
+import threading
 import uuid
 from datetime import datetime, timezone
 
@@ -141,7 +142,7 @@ def _save_result(load_json, save_json, student, user, game, score, maximum, deta
     save_json(RESULTS_FILE, data)
     try:
         if _SESSION_RECORDER:
-            _SESSION_RECORDER(record)
+            threading.Thread(target=_SESSION_RECORDER, args=(record,), daemon=True).start()
     except Exception:
         # Arena natijasi alohida saqlangan; dars sessiyasiga yozish best-effort.
         pass
