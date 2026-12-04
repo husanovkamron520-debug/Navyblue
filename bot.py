@@ -35,6 +35,7 @@ import supply_chain_telegram_tenants as sc_telegram_tenants
 import supply_chain_persistence as sc_persistence
 import supply_chain_mini_app_import as sc_import
 import october_plus
+import scm_arena
 import october_creative
 from ppt_media_sources import find_commons_photo
 from ppt_story_engine import STORY_ROLES, build_story_guidance, infer_story_role, story_quality_report, enforce_story_quality
@@ -2945,6 +2946,7 @@ def collapsed_menu(chat_id=None):
 def teacher_menu(chat_id=None):
     rows = [
         [BTN_SC14],
+        [scm_arena.BTN_ARENA_RESULTS],
         [BTN_SLIDE],
         [BTN_REFERAT, BTN_TESTF],
         [BTN_MAQOLA, BTN_TEZIS],
@@ -2963,6 +2965,7 @@ def teacher_menu(chat_id=None):
 def student_menu(chat_id=None):
     rows = [
         [BTN_SC14],
+        [scm_arena.BTN_ARENA],
         [BTN_START_CASE],
         [BTN_SLIDE],
         [BTN_REFERAT, BTN_TESTF],
@@ -12997,6 +13000,18 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user_id = str(chat_id)
     text = (update.message.text or "").strip()
 
+    # SCM Arena: native Telegram games, server-side scoring and teacher-only reports.
+    if await scm_arena.handle_text(update, context, get_students):
+        return
+    if text == scm_arena.BTN_ARENA:
+        await scm_arena.open_student(update.message, context, get_students)
+        return
+    if text == scm_arena.BTN_ARENA_RESULTS:
+        await scm_arena.open_teacher(
+            update.message, get_teacher_code_by_chat_id(chat_id), get_students, load_json
+        )
+        return
+
     # SupplyChain14 Telegram-first registration takes priority over the legacy bot menu.
     reg = context.user_data.get("_sc14_registration")
     if reg:
@@ -15522,6 +15537,13 @@ def main():
         )
     app.add_error_handler(_on_error)
     app.add_handler(CommandHandler(["talim", "ta_lim"], education_command, filters=filters.ChatType.PRIVATE))
+    scm_arena.configure_save_json(save_json)
+    async def _scm_arena_callback(update, context):
+        await scm_arena.callback(
+            update, context, get_students, get_teacher_code_by_chat_id,
+            get_teachers, load_json
+        )
+    app.add_handler(CallbackQueryHandler(_scm_arena_callback, pattern=r"^arena:"))
     app.add_handler(CallbackQueryHandler(education_callback, pattern=r"^education:"))
     app.add_handler(CommandHandler("rol", role_command))
     app.add_handler(CommandHandler("role", role_command))
