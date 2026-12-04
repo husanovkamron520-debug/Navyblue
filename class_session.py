@@ -81,7 +81,7 @@ async def show_report(message, db_request):
                 f"{index}. {student.get('name') or 'Talaba'} — {score_text} "
                 f"· {int(student.get('activity_count') or 0)} faoliyat"
             )
-            if teacher or student.get("student_id") == str(message.chat_id):
+            if teacher or student.get("is_me"):
                 for activity in student.get("activities") or []:
                     lines.append(
                         f"   • {activity.get('title')}: "
