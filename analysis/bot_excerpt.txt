@@ -1,0 +1,115 @@
+===== bot.py /inventory/import|\"inventory\.import\"|inventory\.import|def _sc_import|import_inventory/ (1 hits) =====
+--- bot.py:1936
+            is_session = parsed.path == "/sc-api/v1/session"
+            is_tenant_session = parsed.path == "/sc-api/v1/tenant/session"
+            is_import = parsed.path == "/sc-api/v1/inventory/import"
+            is_tenant_ai = parsed.path == "/sc-api/v1/tenant/ai"
+            if not is_session and not is_tenant_session and not is_import and not is_tenant_ai:
+                self._sc_error("not_found", "POST endpoint topilmadi.", 404)
+                return
+            if not _SC_STORAGE_READY.is_set():
+                self._sc_error("not_ready", "Ma'lumotlar bazasi hali tayyor emas.", 503)
+
+===== supply_chain_tenants.py /import/ (8 hits) =====
+--- supply_chain_tenants.py:7
+"""
+from __future__ import annotations
+
+import copy
+--- supply_chain_tenants.py:9
+
+import copy
+import hashlib
+import secrets
+--- supply_chain_tenants.py:10
+import copy
+import hashlib
+import secrets
+import re
+--- supply_chain_tenants.py:11
+import hashlib
+import secrets
+import re
+from datetime import datetime, timedelta, timezone
+--- supply_chain_tenants.py:12
+import secrets
+import re
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
+--- supply_chain_tenants.py:13
+import re
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
+from typing import Any, Callable
+--- supply_chain_tenants.py:14
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
+from typing import Any, Callable
+
+--- supply_chain_tenants.py:15
+from urllib.parse import urlencode
+from typing import Any, Callable
+
+
+
+===== supply_chain_mini_app.html /tenantRole|canImport|data-view=\"excel\"|nav button|function applyRole/ (20 hits) =====
+--- supply_chain_mini_app.html:17
+    .nav{display:flex;gap:8px;margin:0 0 18px;overflow:auto;padding-bottom:3px}.nav button{white-space:nowrap;border:1px solid var(--line);background:white;color:var(--muted);border-radius:999px;paddi
+    .tenant-panel{margin:0 0 18px}.tenant-panel .toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.tenant-panel input,.tenant-panel select{min-width:0;flex:1;border:1px sol
+--- supply_chain_mini_app.html:45
+    .nav button{flex:1 1 auto;padding:9px 12px}
+    #inventory-view:not(.selecting) .selcol,#inventory-view:not(.selecting) .select-row,#inventory-view:not(.selecting) #bulkbar,#inventory-view:not(.selecting) #bulk-status{display:none}
+--- supply_chain_mini_app.html:114
+    <button data-view="excel">Excel Workspace</button>
+    <button data-view="reports">Hisobotlar</button>
+--- supply_chain_mini_app.html:281
+  let tenantCompanies = [], tenantCompanyId = "", tenantRole = "", tenantMode = false;
+  let inventoryBaseline = null, importVersion = null, importRows = [], importPreviewSeq = 0;
+--- supply_chain_mini_app.html:348
+    tenantRole=data.selected.role||"";tenantMode=true;
+    $("ai-nav").hidden=false;
+--- supply_chain_mini_app.html:350
+    $("tenant-role").textContent=tenantRole;
+    $("tenant-owner-tools").hidden=!(tenantRole==="owner"||tenantRole==="admin");
+--- supply_chain_mini_app.html:351
+    $("tenant-owner-tools").hidden=!(tenantRole==="owner"||tenantRole==="admin");
+    $("tenant-migrate").hidden=tenantRole!=="owner";
+--- supply_chain_mini_app.html:352
+    $("tenant-migrate").hidden=tenantRole!=="owner";
+    $("detail-delete").hidden=!["owner","admin","warehouse"].includes(tenantRole);
+--- supply_chain_mini_app.html:353
+    $("detail-delete").hidden=!["owner","admin","warehouse"].includes(tenantRole);
+    const canWriteInventory=["owner","admin","warehouse"].includes(tenantRole);
+--- supply_chain_mini_app.html:354
+    const canWriteInventory=["owner","admin","warehouse"].includes(tenantRole);
+    $("excel-file").disabled=!canWriteInventory;$("excel-import-confirm").disabled=true;
+--- supply_chain_mini_app.html:359
+      :"Korxona ulandi. Excel import bloklangan: hozirgi rol ("+tenantRole+") ombor yozish huquqiga ega emas. Egadan 'Ombor xodimi' yoki 'Administrator' rolini so‘rang.";
+    renderTenantCompanies();$("tenant-company").value=tenantCompanyId;
+--- supply_chain_mini_app.html:430
+      token=payload.data.token;tenantMode=false;tenantCompanyId="";tenantRole="";
+      $("tenant-role").textContent="Legacy owner";$("tenant-owner-tools").hidden=true;
+--- supply_chain_mini_app.html:475
+    const meta=el("div","product-meta");meta.append(el("span","","Reorder: "+fmt(p.reorder_point,1)),el("span","","Birlik: "+money(p.unit_cost)));if(level==="high")meta.append(el("strong","stock high"
+  }
+--- supply_chain_mini_app.html:512
+    const canWrite=!tenantMode||["owner","admin","warehouse"].includes(tenantRole);
+    const canDelete=!tenantMode||["owner","admin"].includes(tenantRole);
+--- supply_chain_mini_app.html:513
+    const canDelete=!tenantMode||["owner","admin"].includes(tenantRole);
+    $("bulk-count").textContent=selectAllMode?("Barcha "+fmt(inventoryTotal)+" ta mahsulot tanlandi"):(selectedSkus.size?fmt(selectedSkus.size)+" ta tanlandi":"Hech narsa tanlanmagan");
+--- supply_chain_mini_app.html:555
+  function canEditStock(){return !tenantMode||["owner","admin","warehouse"].includes(tenantRole);}
+  function cancelPress(){if(pressTimer){clearTimeout(pressTimer);pressTimer=null;}}
+--- supply_chain_mini_app.html:668
+      [p.sku+" · "+p.name,fmt(p.quantity,1)+" "+(p.unit||""),fmt(p.reorder_point,1),money(p.unit_cost),status+(p.reorder_multiple!=null&&p.stock_level==="high"?" · "+fmt(p.reorder_multiple,1)+"x":"")]
+    });
+--- supply_chain_mini_app.html:683
+    document.querySelectorAll(".nav button").forEach(button=>button.classList.toggle("active",button.dataset.view==="inventory"));
+    await loadInventory();
+--- supply_chain_mini_app.html:1272
+    document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
+    if(view==="inventory")loadInventory().catch(e=>showNotice("Ombor yuklanmadi",e.message,true));
+--- supply_chain_mini_app.html:1280
+  document.querySelectorAll(".nav button").forEach(b=>b.addEventListener("click",()=>switchView(b.dataset.view)));
+  $("tenant-select").addEventListener("click",async()=>{
