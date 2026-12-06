@@ -1,0 +1,44 @@
+name: Import probe (analysis only)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-probe.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Playwright, openpyxl and Chromium
+        shell: bash {0}
+        run: |
+          pip install playwright openpyxl > /dev/null 2>&1
+          python -m playwright install --with-deps chromium > install.log 2>&1
+          echo "install exit: $?"
+      - name: Run probe (warehouse role)
+        shell: bash {0}
+        run: |
+          mkdir -p analysis
+          PROBE_ROLE=warehouse timeout 400 python scripts/import_probe.py > analysis/import_probe_stdout.txt 2>&1
+          echo "probe exit: $?" >> analysis/import_probe_stdout.txt
+          tail -80 analysis/import_probe_stdout.txt
+      - name: Publish result to a separate branch
+        if: always()
+        shell: bash {0}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B analysis-excerpt
+          git add -f analysis/import_probe_stdout.txt
+          git commit -m "Import probe result"
+          git push -f origin analysis-excerpt
