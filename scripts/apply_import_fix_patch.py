@@ -20,7 +20,7 @@ def rep(s, old, new):
 NEW_EXCEL_NUMBER = '''function excelNumber(raw){
     if(raw==null)return null;
     if(typeof raw==="number")return Number.isFinite(raw)?raw:null;
-    let s=String(raw).trim().replace(/[\\s\\u00a0\\u202f]/g,"");
+    let s=String(raw).trim().replace(/\\s/g,"");
     if(!s)return null;
     if(/^-?\\d{1,3}(,\\d{3})+(\\.\\d+)?$/.test(s))s=s.replace(/,/g,"");
     else if(/^-?\\d{1,3}(\\.\\d{3})+(,\\d+)?$/.test(s))s=s.replace(/\\./g,"").replace(",",".");
