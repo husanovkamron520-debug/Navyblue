@@ -1,17 +1,13 @@
-"""Print the import branch of the POST handler (analysis helper, read-only)."""
+"""Print the Excel-related Mini App contract test (analysis helper, read-only)."""
+import ast
 import os
-import re
 
-lines = open("bot.py", encoding="utf-8").read().split("\n")
+src = open("tests/test_supply_chain_mini_app.py", encoding="utf-8").read()
+tree = ast.parse(src)
 out = []
-start = next((i for i, l in enumerate(lines) if "is_import = parsed.path" in l), None)
-if start is not None:
-    out.append(f"===== bot.py lines {start + 1}-{start + 170} =====\n" + "\n".join(f"{i + 1}: {lines[i][:190]}" for i in range(start, min(len(lines), start + 170))))
-for path in ("supply_chain_mini_app_import.py", "supply_chain_import.py"):
-    if os.path.exists(path):
-        src = open(path, encoding="utf-8").read().split("\n")
-        hits = [f"{path}:{i + 1}: {l.strip()[:170]}" for i, l in enumerate(src) if re.search(r"permission|def |raise |MAX_|limit", l)]
-        out.append(f"===== {path} (outline) =====\n" + "\n".join(hits[:70]))
+for node in ast.walk(tree):
+    if isinstance(node, ast.FunctionDef) and node.name.startswith("test_") and ("excel" in node.name or "import" in node.name or "xlsx" in node.name):
+        out.append(f"===== {node.name} ({node.lineno}-{node.end_lineno}) =====\n" + (ast.get_source_segment(src, node) or "")[:3500])
 os.makedirs("analysis", exist_ok=True)
 open("analysis/bot_excerpt.txt", "w", encoding="utf-8").write("\n\n".join(out))
-print("written")
+print("written", len(out))
