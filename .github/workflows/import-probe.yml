@@ -1,5 +1,7 @@
 name: Import probe (analysis only)
 
+# v2: re-run after the import number-parsing fix
+
 on:
   push:
     branches: [main]
