@@ -1,5 +1,7 @@
 name: Apply import fix patch (commit only if checks pass)
 
+# v2: parser keeps the /\s/g whitespace pattern required by the contract test
+
 on:
   push:
     branches: [main]
