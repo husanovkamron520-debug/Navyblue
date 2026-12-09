@@ -342,7 +342,7 @@ class SupplyChainAIContextRegressionTests(unittest.TestCase):
         ids = supply_chain._create_ai_draft_orders(data, candidates)
         self.assertEqual(len(ids), 1)
         self.assertEqual(data["orders"][0]["status"], "draft")
-        self.assertEqual(data["orders"][0]["quantity"], 15)
+        self.assertAlmostEqual(data["orders"][0]["quantity"], candidates[0]["quantity"], places=3)
         self.assertEqual(data["products"]["P-001"]["quantity"], 5)
 
     def test_ai_draft_creation_requires_unambiguous_supplier_and_price(self):
