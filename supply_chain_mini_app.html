@@ -301,12 +301,12 @@
   const hideNotice = () => { $("notice").hidden=true; };
   async function api(path, options={}) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), path==="/sc-api/v1/tenant/ai" ? 50000 : 45000);
+    const timeout = setTimeout(() => controller.abort(), path==="/sc-api/v1/tenant/ai" ? 80000 : 45000);
     let response;
     try {
       response = await fetch(path,{...options,signal:controller.signal,headers:{...(options.headers||{}),...(token?{Authorization:"Bearer "+token}:{})},cache:"no-store"});
     } catch(error) {
-      if(error.name === "AbortError") throw new Error("Server 45 soniya ichida javob bermadi. Internetni tekshirib, qayta urinib ko'ring.");
+      if(error.name === "AbortError") throw new Error(path==="/sc-api/v1/tenant/ai" ? "AI javobi 80 soniya ichida tayyor bo‘lmadi. Birozdan keyin qayta urinib ko‘ring." : "Server 45 soniya ichida javob bermadi. Internetni tekshirib, qayta urinib ko'ring.");
       throw error;
     } finally {
       clearTimeout(timeout);
