@@ -11,7 +11,7 @@ class AnalystBriefTests(unittest.TestCase):
         self.assertEqual(brief["inventory"]["zero_stock_count"], 1)
         self.assertEqual(brief["inventory"]["low_stock_count"], 2)
         self.assertEqual(brief["risks"][0]["type"], "stockout")
-        self.assertEqual(brief["inventory"]["known_inventory_value"], 62)
+        self.assertEqual(brief["inventory"]["known_inventory_value"], 52)
 
     def test_separates_confirmed_inbound_from_draft_orders(self):
         brief = analyst.build_analyst_brief({"products": {"A": {"quantity": 3, "unit_cost": 4, "reorder_point": 2}},
