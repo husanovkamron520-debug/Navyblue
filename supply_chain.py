@@ -1881,7 +1881,10 @@ def _ai_cart_text(candidates: list[dict[str, Any]], data: dict[str, Any] | None 
         lines.append(f"🏭 **{items[0]['supplier_name']}**")
         for item in items:
             lines.append(f"• {item['name']} — {_f(item['quantity'])} {item['unit']}")
-            lines.append(f"  Yetkazish muddati: {_f(item['lead_time_days'])} kun · tasdiqlangan yo‘ldagi zaxira: {_f(item['confirmed_inbound'])}")
+            lines.append(
+                f"  Yetkazish muddati: {_f(item.get('lead_time_days', 0))} kun · "
+                f"tasdiqlangan yo‘ldagi zaxira: {_f(item.get('confirmed_inbound', 0))}"
+            )
             lines.append(f"  Taxminiy qiymat: {_f(item['estimated_total'])} so‘m")
             total += item["estimated_total"]
         lines.append("")
