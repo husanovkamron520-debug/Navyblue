@@ -344,6 +344,156 @@ def build_replenishment(snapshot: dict) -> dict:
     }, _safe_version(data))
 
 
+def build_inventory_finance(snapshot: dict, as_of: str | None = None) -> dict:
+    """Read-only inventory finance: capital, slow/dead stock and carrying cost."""
+    data = copy.deepcopy(snapshot) if isinstance(snapshot, dict) else {}
+    products = data.get("products") if isinstance(data.get("products"), dict) else {}
+    history = data.get("demand_history") if isinstance(data.get("demand_history"), list) else []
+    try:
+        today = datetime.fromisoformat(as_of).date() if as_of else datetime.now(timezone.utc).date()
+    except (TypeError, ValueError):
+        today = datetime.now(timezone.utc).date()
+    current_month = today.year * 12 + today.month
+    rows = []
+    total_capital = 0.0
+    priced_count = 0
+    unpriced_count = 0
+    total_holding = 0.0
+    holding_assumed_count = 0
+    slow_value = 0.0
+    dead_value = 0.0
+    slow_count = 0
+    dead_count = 0
+
+    for sku, product in products.items():
+        if not isinstance(product, dict):
+            continue
+        qty = _number(product.get("quantity"))
+        cost = _number(product.get("unit_cost"))
+        if qty is None or qty < 0:
+            continue
+        value = qty * cost if cost is not None and cost >= 0 else None
+        if value is not None:
+            total_capital += value
+            priced_count += 1
+        else:
+            unpriced_count += 1
+
+        raw = {}
+        for record in history:
+            if not isinstance(record, dict) or str(record.get("sku")) != str(sku):
+                continue
+            month = str(record.get("month") or "")
+            quantity = _number(record.get("quantity"))
+            try:
+                datetime.strptime(month, "%Y-%m")
+            except (TypeError, ValueError):
+                continue
+            if quantity is None or quantity < 0:
+                continue
+            raw[month] = raw.get(month, 0.0) + quantity
+        months = sorted(raw)
+        annual = _number(product.get("annual_demand"))
+        if annual is not None and annual > 0:
+            daily_demand = annual / 365.0
+            demand_source = "yillik talab kiritmasi"
+        elif len(months) >= 3:
+            daily_demand = (sum(raw[m] for m in months[-6:]) / len(months[-6:])) / 30.0
+            demand_source = "oylik talab tarixi"
+        else:
+            daily_demand = None
+            demand_source = "tarix yetarli emas"
+        cover = qty / daily_demand if daily_demand and daily_demand > 0 else None
+
+        # Dead-stock signal requires three consecutive recent, explicitly zero-demand months.
+        dead_status = "insufficient_history"
+        if len(months) >= 3:
+            last_three = months[-3:]
+            month_numbers = [int(m[:4]) * 12 + int(m[5:7]) for m in last_three]
+            consecutive = month_numbers[1] == month_numbers[0] + 1 and month_numbers[2] == month_numbers[1] + 1
+            recent = current_month - month_numbers[-1] <= 1
+            if consecutive and recent:
+                dead_status = "candidate" if all(raw[m] == 0 for m in last_three) else "not_dead"
+        if dead_status == "candidate":
+            dead_count += 1
+            if value is not None:
+                dead_value += value
+
+        slow_status = "slow_moving" if cover is not None and cover > 90 and dead_status != "candidate" else "normal"
+        if slow_status == "slow_moving":
+            slow_count += 1
+            if value is not None:
+                slow_value += value
+
+        entered_holding = _number(product.get("holding_cost"))
+        assumed = entered_holding is None or entered_holding <= 0
+        per_unit_holding = (cost * 0.20 if assumed and cost is not None and cost >= 0
+                            else entered_holding if not assumed else None)
+        annual_holding = qty * per_unit_holding if per_unit_holding is not None else None
+        if annual_holding is not None:
+            total_holding += annual_holding
+            if assumed:
+                holding_assumed_count += 1
+
+        rows.append({
+            "sku": str(sku), "name": str(product.get("name") or sku),
+            "unit": str(product.get("unit") or ""),
+            "quantity": round(qty, 4),
+            "unit_cost": cost,
+            "inventory_value": round(value, 2) if value is not None else None,
+            "daily_demand": round(daily_demand, 4) if daily_demand is not None else None,
+            "demand_source": demand_source,
+            "days_of_stock_cover": round(cover, 1) if cover is not None else None,
+            "movement_status": "dead_stock_candidate" if dead_status == "candidate" else slow_status,
+            "dead_stock_evidence": ("3 ketma-ket so‘nggi oyda talab 0" if dead_status == "candidate"
+                                    else "so‘nggi 3 oy to‘liq va ketma-ket emas" if dead_status == "insufficient_history"
+                                    else "so‘nggi 3 oyda talab kuzatilgan"),
+            "annual_holding_cost": round(annual_holding, 2) if annual_holding is not None else None,
+            "holding_cost_source": "kiritilgan birlik saqlash xarajati" if not assumed else "tannarxning 20% taxmini",
+            "holding_cost_assumed": assumed,
+        })
+
+    rows.sort(key=lambda row: (
+        0 if row["movement_status"] == "dead_stock_candidate" else
+        1 if row["movement_status"] == "slow_moving" else 2,
+        -(row["inventory_value"] or 0),
+        row["name"].casefold(),
+    ))
+    return _envelope({
+        "summary": {
+            "product_count": len(rows),
+            "total_inventory_value": round(total_capital, 2),
+            "priced_product_count": priced_count,
+            "unpriced_product_count": unpriced_count,
+            "slow_moving_count": slow_count,
+            "slow_moving_value": round(slow_value, 2),
+            "dead_stock_candidate_count": dead_count,
+            "dead_stock_candidate_value": round(dead_value, 2),
+            "annual_holding_cost": round(total_holding, 2),
+            "holding_cost_product_count": sum(1 for row in rows if row["annual_holding_cost"] is not None),
+            "holding_cost_assumed_count": holding_assumed_count,
+        },
+        "kpi_availability": {
+            "inventory_turnover": {
+                "status": "not_calculable",
+                "missing": ["sotilgan mahsulot tannarxi (COGS)", "davr boshidagi va oxiridagi o‘rtacha zaxira qiymati"],
+            },
+            "days_of_inventory": {
+                "status": "not_calculable",
+                "missing": ["COGS asosidagi davriy o‘rtacha zaxira"],
+            },
+        },
+        "items": rows,
+        "rules": {
+            "slow_moving": "zaxira qoplashi 90 kundan ortiq",
+            "dead_stock_candidate": "so‘nggi 3 ta ketma-ket va yaqindagi oyda talab 0",
+            "holding_cost": "kiritilgan birlik/yil xarajati; bo‘lmasa tannarxning 20%/yil taxmini",
+            "turnover": "COGS va davr bosh/oxiridagi o‘rtacha zaxira bo‘lmagani uchun hisoblanmaydi",
+        },
+        "note": "Dead stock — tekshirish uchun signal, avtomatik o‘chirish yoki hisobdan chiqarish emas. 20% saqlash xarajati taxmin sifatida alohida belgilanadi.",
+    }, _safe_version(data))
+
+
 
 def _page_items(items: list[dict], page: int = 1, page_size: int = 10) -> dict:
     page = max(1, min(int(page), 1_000_000))
