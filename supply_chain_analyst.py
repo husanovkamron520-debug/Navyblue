@@ -3,6 +3,19 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 
+def bounded_model_attempts(models, max_attempts: int = 3) -> list[str]:
+    """Return a short, ordered, de-duplicated model fallback list."""
+    result, seen = [], set()
+    for model in models or []:
+        name = str(model or "").strip()
+        if name and name not in seen:
+            seen.add(name)
+            result.append(name)
+        if len(result) >= max(1, int(max_attempts)):
+            break
+    return result
+
+
 def _num(value):
     try:
         number = float(value)
