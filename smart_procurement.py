@@ -76,10 +76,11 @@ def build_purchase_plan(snapshot):
     for sku, product in products.items():
         if not isinstance(product, dict):
             continue
-        reasons = []
+        calculation_gaps = []
+        setup_gaps = []
         months = sorted(by_sku.get(str(sku), {}).items())[-6:]
         if len(months) < 3:
-            reasons.append("kamida 3 oylik talab tarixi kerak")
+            calculation_gaps.append("kamida 3 oylik talab tarixi kerak")
             monthly_demand = None
         else:
             weights = list(range(1, len(months) + 1))
@@ -89,27 +90,37 @@ def build_purchase_plan(snapshot):
         supplier = _supplier_for(sku, product, suppliers, orders)
         lead = _number(supplier.get("lead_time_days")) if supplier else None
         if lead is None or lead <= 0:
-            reasons.append("yetkazib beruvchining yetkazish muddati kiritilishi kerak")
+            calculation_gaps.append("yetkazib beruvchining yetkazish muddati kiritilishi kerak")
 
         safety = _number(product.get("safety_stock")) if "safety_stock" in product else None
         if safety is None or safety < 0:
-            reasons.append("xavfsizlik zaxirasi alohida kiritilishi kerak")
+            calculation_gaps.append("xavfsizlik zaxirasi alohida kiritilishi kerak")
 
         stock = _number(product.get("quantity"))
         if stock is None or stock < 0:
-            reasons.append("ombordagi qoldiq noto‘g‘ri yoki mavjud emas")
+            calculation_gaps.append("ombordagi qoldiq noto‘g‘ri yoki mavjud emas")
 
+        if supplier is None or not supplier.get("id"):
+            setup_gaps.append("asosiy yetkazib beruvchi aniq belgilanmagan")
         cost = _number(product.get("unit_cost"))
         if cost is None or cost <= 0:
-            reasons.append("mahsulotning birlik tannarxi kiritilishi kerak")
+            setup_gaps.append("mahsulotning birlik tannarxi kiritilishi kerak")
 
         inbound = _confirmed_inbound(orders, sku)
+        draft_inbound = sum(
+            (_number(o.get("quantity")) or 0) for o in orders
+            if isinstance(o, dict) and str(o.get("sku")) == str(sku)
+            and str(o.get("status") or "").lower() == "draft"
+            and (_number(o.get("quantity")) or 0) > 0
+        )
         row = {
             "sku": str(sku),
             "name": str(product.get("name") or sku),
             "unit": str(product.get("unit") or "dona"),
-            "status": "blocked",
-            "reasons": reasons,
+            "status": "blocked" if calculation_gaps else "needs_setup",
+            "reasons": calculation_gaps + setup_gaps,
+            "calculation_gaps": calculation_gaps,
+            "setup_gaps": setup_gaps,
             "months_used": [month for month, _ in months],
             "monthly_demand": round(monthly_demand, 4) if monthly_demand is not None else None,
             "daily_demand": round(daily_demand, 6) if daily_demand is not None else None,
@@ -117,16 +128,12 @@ def build_purchase_plan(snapshot):
             "safety_stock": safety,
             "stock": stock,
             "confirmed_inbound": round(inbound, 4),
-            "draft_inbound_excluded": round(sum(
-                (_number(o.get("quantity")) or 0) for o in orders
-                if isinstance(o, dict) and str(o.get("sku")) == str(sku)
-                and str(o.get("status") or "").lower() == "draft"
-            ), 4),
+            "draft_inbound_excluded": round(draft_inbound, 4),
             "unit_cost": cost,
             "supplier_id": str(supplier.get("id") or "") if supplier else "",
             "supplier_name": str(supplier.get("name") or "") if supplier else "",
         }
-        if not reasons:
+        if not calculation_gaps:
             lead_demand = daily_demand * lead
             target_stock = lead_demand + safety
             position = stock + inbound
@@ -136,9 +143,8 @@ def build_purchase_plan(snapshot):
                 "target_stock": round(target_stock, 4),
                 "inventory_position": round(position, 4),
                 "purchase_quantity": round(qty, 4),
-                "estimated_total": round(qty * cost, 2),
-                "status": "ready" if qty > 0 else "covered",
-                "reasons": [],
+                "estimated_total": round(qty * cost, 2) if cost is not None and cost > 0 else None,
+                "status": "covered" if qty <= 0 else ("needs_setup" if setup_gaps else "ready"),
             })
         results.append(row)
 
@@ -147,8 +153,9 @@ def build_purchase_plan(snapshot):
         "method": "weighted_recent_monthly_demand",
         "ready_count": len(ready),
         "blocked_count": sum(row["status"] == "blocked" for row in results),
+        "needs_setup_count": sum(row["status"] == "needs_setup" for row in results),
         "covered_count": sum(row["status"] == "covered" for row in results),
-        "estimated_purchase_value": round(sum(row.get("estimated_total", 0) for row in ready), 2),
+        "estimated_purchase_value": round(sum(row.get("estimated_total") or 0 for row in ready), 2),
         "items": results,
         "rules": [
             "Faqat status=ordered bo‘lgan xarid buyurtmalari tasdiqlangan kirim sifatida hisoblanadi.",
