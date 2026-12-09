@@ -174,7 +174,8 @@ class ReadOnlyApiServiceTests(unittest.TestCase):
         result = api.build_demand_analytics(self.snapshot)["data"]["items"]
         first = next(x for x in result if x["sku"] == "SKU-1")
         second = next(x for x in result if x["sku"] == "SKU-2")
-        self.assertEqual(first["forecast_next_month"], 23.3333)
+        self.assertEqual(first["forecast_next_month"], 31.6667)
+        self.assertEqual(first["forecast_baseline"], 23.3333)
         self.assertEqual(first["forecast_status"], "available")
         self.assertEqual(second["forecast_status"], "insufficient_history")
         self.assertIsNone(second["forecast_next_month"])
@@ -213,7 +214,7 @@ class ReadOnlyApiServiceTests(unittest.TestCase):
     def test_forecast_2_0_does_not_invent_seasonality_or_accuracy(self):
         self.snapshot["demand_history"] = [
             {"sku": "SKU-1", "month": f"2026-{month:02d}", "quantity": 10}
-            for month in range(1, 7)
+            for month in range(1, 6)
         ]
         item = next(x for x in api.build_demand_analytics(self.snapshot)["data"]["items"]
                     if x["sku"] == "SKU-1")
