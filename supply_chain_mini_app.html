@@ -816,7 +816,8 @@
     renderCapital(replenishment.items||[]);
     const fs=finance.summary||{}, financeSummary=$("finance-summary");
     financeSummary.replaceChildren();
-    [
+    if(errorFor("Inventory Finance"))financeSummary.append(el("div","muted","API xatosi: "+errorFor("Inventory Finance")));
+    else [
       ["Ombordagi kapital",money(fs.total_inventory_value||0)+" · "+(fs.unpriced_product_count||0)+" ta tannarxsiz mahsulot"],
       ["Sekin aylanadigan",fmt(fs.slow_moving_count||0)+" ta · "+money(fs.slow_moving_value||0)],
       ["Dead stock signali",fmt(fs.dead_stock_candidate_count||0)+" ta · "+money(fs.dead_stock_candidate_value||0)],
@@ -829,7 +830,7 @@
       const values=[item.name+" · "+item.sku,item.inventory_value==null?"Tannarx yo‘q":money(item.inventory_value),item.days_of_stock_cover==null?"—":fmt(item.days_of_stock_cover,1)+" kun",state,item.annual_holding_cost==null?"Hisoblanmadi":money(item.annual_holding_cost),item.holding_cost_source];
       const tr=el("tr","");values.forEach((v,i)=>tr.append(el("td",i===0?"sku":"",v)));financeTable.append(tr);
     });
-    if(!(finance.items||[]).length){const tr=el("tr","");tr.append(el("td","muted","Mahsulot yo‘q"));financeTable.append(tr);}
+    if(!errorFor("Inventory Finance")&&!(finance.items||[]).length){const tr=el("tr","");tr.append(el("td","muted","Mahsulot yo‘q"));financeTable.append(tr);}
     $("finance-note").textContent="Sekin aylanish: 90 kundan ortiq zaxira qoplashi. Dead stock signali: so‘nggi 3 ta ketma-ket oyda talab 0. Bu avtomatik hisobdan chiqarish emas. Inventory turnover uchun COGS va o‘rtacha zaxira tarixi kerak; hozircha hisoblanmaydi.";
     const ft=$("forecast-table");ft.replaceChildren();
     let available=0, seasonal=0, accurate=0;
