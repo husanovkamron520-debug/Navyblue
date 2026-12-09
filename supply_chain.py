@@ -1858,9 +1858,14 @@ def _ai_cart_text(candidates: list[dict[str, Any]], data: dict[str, Any] | None 
                  "Hozircha tasdiqlash mumkin bo‘lgan xarid tavsiyasi yo‘q."]
         blocked = [row for row in plan.get("items", []) if row.get("status") == "blocked"]
         if blocked:
-            lines.extend(["", "**Ma’lumot yetishmayotgan mahsulotlar:**"])
+            lines.extend(["", "**Miqdorni hisoblash uchun ma’lumot yetishmaydi:**"])
             for row in blocked[:8]:
-                lines.append(f"• {row['name']}: " + "; ".join(row.get("reasons", [])[:3]))
+                lines.append(f"• {row['name']}: " + "; ".join(row.get("calculation_gaps", [])[:3]))
+        setup = [row for row in plan.get("items", []) if row.get("status") == "needs_setup"]
+        if setup:
+            lines.extend(["", "**Miqdor hisoblandi, lekin qoralama uchun ma’lumot yetishmaydi:**"])
+            for row in setup[:8]:
+                lines.append(f"• {row['name']} — {_f(row.get('purchase_quantity', 0))} {row['unit']}: " + "; ".join(row.get("setup_gaps", [])[:3]))
         covered = [row for row in plan.get("items", []) if row.get("status") == "covered"]
         if covered:
             lines.extend(["", f"Zaxira va tasdiqlangan kirim yetarli: {len(covered)} ta mahsulot."])
@@ -1882,8 +1887,8 @@ def _ai_cart_text(candidates: list[dict[str, Any]], data: dict[str, Any] | None 
         lines.append("")
     lines.append(f"**Jami taxminiy xarid: {_f(total)} so‘m**")
     lines.append("Hisob: yetkazish muddati davridagi talab + xavfsizlik zaxirasi − ombordagi qoldiq − tasdiqlangan kirim.")
-    if plan.get("blocked_count"):
-        lines.append(f"\nYana {plan['blocked_count']} ta mahsulot bo‘yicha ma’lumot yetishmaydi; ular hisobga qo‘shilmadi.")
+    if plan.get("blocked_count") or plan.get("needs_setup_count"):
+        lines.append(f"\nYana {plan.get('blocked_count', 0)} ta mahsulot uchun hisob ma’lumoti, {plan.get('needs_setup_count', 0)} ta mahsulot uchun qoralama ma’lumoti yetishmaydi.")
     lines.append("Tasdiqlash faqat qoralama yaratadi — yetkazib beruvchiga yuborilmaydi.")
     return "\n".join(lines)
 
