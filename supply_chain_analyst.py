@@ -173,7 +173,7 @@ def select_question_context(snapshot: dict, question: str) -> dict:
             for key, value in plan.items():
                 if key in {"items", "products", "recommendations", "blocked_items"} and isinstance(value, list):
                     compact_plan[key] = value[:8]
-                elif isinstance(value, (str, int, float, bool, type(None), dict)):
+                elif isinstance(value, (str, int, float, bool, type(None))):
                     compact_plan[key] = value
             result["smart_procurement_plan"] = compact_plan
         metrics = data.get("computed_metrics")
