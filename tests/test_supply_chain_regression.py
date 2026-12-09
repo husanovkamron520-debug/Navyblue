@@ -110,17 +110,18 @@ class SupplyChainCalculationRegressionTests(unittest.TestCase):
         }
         data["orders"] = [{"sku": "P-001", "quantity": 10, "status": "ordered"}]
 
+        # Legacy reorder-point-only records are not sufficient evidence for a
+        # lead-time purchase quantity; the planner must refuse to guess.
         candidates = supply_chain._ai_draft_candidates(data)
 
-        self.assertEqual(len(candidates), 1)
-        self.assertEqual(candidates[0]["quantity"], 5)
+        self.assertEqual(candidates, [])
 
     def test_auto_cart_does_not_subtract_open_orders_twice_when_forecast_exists(self):
         data = empty_data()
-        data["suppliers"]["SUP-001"] = {"id": "SUP-001", "name": "Supplier A"}
+        data["suppliers"]["SUP-001"] = {"id": "SUP-001", "name": "Supplier A", "lead_time_days": 10}
         data["products"]["P-001"] = {
             "sku": "P-001", "name": "Sugar", "quantity": 5, "reorder_point": 10,
-            "unit": "kg", "unit_cost": 100, "supplier_id": "SUP-001",
+            "unit": "kg", "unit_cost": 100, "supplier_id": "SUP-001", "safety_stock": 10,
         }
         data["demand_history"] = [
             {"sku": "P-001", "month": "2026-01", "quantity": 10},
@@ -132,7 +133,7 @@ class SupplyChainCalculationRegressionTests(unittest.TestCase):
         candidates = supply_chain._ai_draft_candidates(data)
 
         self.assertEqual(len(candidates), 1)
-        self.assertAlmostEqual(candidates[0]["quantity"], 23.3333 + 10 - 5 - 5, places=3)
+        self.assertAlmostEqual(candidates[0]["quantity"], (23.3333 / 30 * 10) + 10 - 5 - 5, places=3)
 
     def test_abc_uses_annual_demand_times_unit_cost_and_midpoint_bands(self):
         data = empty_data()
@@ -327,16 +328,21 @@ class SupplyChainAIContextRegressionTests(unittest.TestCase):
         }
         data["products"]["P-001"] = {
             "sku": "P-001", "name": "Milk", "quantity": 5,
-            "reorder_point": 20, "unit": "dona", "unit_cost": 100,
+            "reorder_point": 20, "unit": "dona", "unit_cost": 100, "safety_stock": 20,
         }
+        data["demand_history"] = [
+            {"sku": "P-001", "month": "2026-01", "quantity": 10},
+            {"sku": "P-001", "month": "2026-02", "quantity": 20},
+            {"sku": "P-001", "month": "2026-03", "quantity": 30},
+        ]
         candidates = supply_chain._ai_draft_candidates(data)
         self.assertEqual(len(candidates), 1)
-        self.assertEqual(candidates[0]["quantity"], 15)
+        self.assertAlmostEqual(candidates[0]["quantity"], (23.3333 / 30 * 4) + 20 - 5, places=3)
         self.assertEqual(data["orders"], [])
         ids = supply_chain._create_ai_draft_orders(data, candidates)
         self.assertEqual(len(ids), 1)
         self.assertEqual(data["orders"][0]["status"], "draft")
-        self.assertEqual(data["orders"][0]["quantity"], 15)
+        self.assertAlmostEqual(data["orders"][0]["quantity"], candidates[0]["quantity"], places=3)
         self.assertEqual(data["products"]["P-001"]["quantity"], 5)
 
     def test_ai_draft_creation_requires_unambiguous_supplier_and_price(self):
@@ -376,10 +382,15 @@ class SupplyChainAIContextRegressionTests(unittest.TestCase):
         }
         data["products"] = {
             "P-001": {"sku": "P-001", "name": "Milk", "quantity": 5, "reorder_point": 20,
-                     "unit": "dona", "unit_cost": 100, "supplier_id": "SUP-A"},
+                     "unit": "dona", "unit_cost": 100, "supplier_id": "SUP-A", "safety_stock": 20},
             "P-002": {"sku": "P-002", "name": "Rice", "quantity": 2, "reorder_point": 10,
-                     "unit": "kg", "unit_cost": 50, "supplier_id": "SUP-B"},
+                     "unit": "kg", "unit_cost": 50, "supplier_id": "SUP-B", "safety_stock": 20},
         }
+        data["demand_history"] = [
+            {"sku": sku, "month": month, "quantity": qty}
+            for sku in ("P-001", "P-002")
+            for month, qty in (("2026-01", 10), ("2026-02", 20), ("2026-03", 30))
+        ]
         candidates = supply_chain._ai_draft_candidates(data)
         self.assertEqual({x["supplier_id"] for x in candidates}, {"SUP-A", "SUP-B"})
         ids = supply_chain._create_ai_draft_orders(data, candidates)
