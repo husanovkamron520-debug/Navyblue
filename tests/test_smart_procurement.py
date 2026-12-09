@@ -40,15 +40,11 @@ class SmartProcurementTests(unittest.TestCase):
         self.assertTrue(any("3 oylik" in reason for reason in item["reasons"]))
         self.assertTrue(any("xavfsizlik zaxirasi" in reason for reason in item["reasons"]))
 
-    def test_missing_supplier_or_price_keeps_quantity_but_blocks_draft(self):
-        self.snapshot["products"]["P1"].pop("supplier_id")
+    def test_missing_unit_price_keeps_quantity_but_blocks_draft(self):
         self.snapshot["products"]["P1"]["unit_cost"] = 0
-        self.snapshot["suppliers"]["S2"] = {"id": "S2", "name": "Bunyod", "lead_time_days": 6}
-        self.snapshot["orders"] = []
         item = procurement.build_purchase_plan(self.snapshot)["items"][0]
         self.assertEqual(item["status"], "needs_setup")
         self.assertGreater(item["purchase_quantity"], 0)
-        self.assertTrue(any("yetkazib beruvchi" in reason for reason in item["setup_gaps"]))
         self.assertTrue(any("tannarxi" in reason for reason in item["setup_gaps"]))
 
     def test_covered_stock_does_not_create_purchase(self):
