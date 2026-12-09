@@ -87,8 +87,9 @@ def build_analyst_brief(snapshot: dict) -> dict:
     supplier_rows.sort(key=lambda x: (x["rating"] is None, x["rating"] if x["rating"] is not None else 0,
                                       -x["open_order_count"], x["supplier"].casefold()))
     shipment_status = defaultdict(int)
-    for shipment in shipments:
-        if isinstance(shipment, dict): shipment_status[str(shipment.get("status") or "noma’lum").lower()] += 1
+    valid_shipments = [shipment for shipment in shipments if isinstance(shipment, dict)]
+    for shipment in valid_shipments:
+        shipment_status[str(shipment.get("status") or "noma’lum").lower()] += 1
     if suppliers and not any(isinstance(o, dict) and o.get("expected_date") for o in orders):
         gaps.add("buyurtmalarning kutilgan yetib kelish sanasi")
     if suppliers and not any(isinstance(o, dict) and (o.get("received_at") or o.get("actual_delivery_date")) for o in orders):
@@ -113,7 +114,7 @@ def build_analyst_brief(snapshot: dict) -> dict:
         "supplier_evidence": supplier_rows[:20],
         "supplier_delivery_reliability": {"status": "not_measurable",
             "reason": "Haqiqiy va va’da qilingan yetkazib berish sanalari tarixi bo‘lmasa, kechikish foizi hisoblanmaydi."},
-        "logistics": {"shipment_count": len(shipments), "status_counts": dict(shipment_status)},
+        "logistics": {"shipment_count": len(valid_shipments), "status_counts": dict(shipment_status)},
         "risks": risks, "data_gaps": sorted(gaps),
         "rules": ["Aniq xarid miqdorini faqat talab prognozi, yetkazish muddati, xavfsizlik zaxirasi va ochiq buyurtmalar yetarli bo‘lsa tavsiya qil.",
                   "Yetkazib beruvchi ishonchliligini faqat reyting yoki lead time asosida qat’iy baholama; real kechikish tarixi kerak.",
