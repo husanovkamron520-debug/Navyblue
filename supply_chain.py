@@ -14,6 +14,7 @@ import os
 import threading
 import supply_chain_import
 import supply_chain_analyst as sc_analyst
+import smart_procurement as sc_procurement
 import supply_chain_persistence as sc_persistence
 import uuid
 import math
@@ -433,17 +434,20 @@ def _finite(*values: float) -> bool:
 # ----------------------------------------------------------------------------
 def _parse_add_product(data: dict[str, Any], text: str) -> str:
     parts = [x.strip() for x in text.split("|")]
-    if "|" in text and len(parts) in (5, 9) and parts[0] and parts[1]:
+    if "|" in text and len(parts) in (5, 9, 10) and parts[0] and parts[1]:
         # Eski format: SKU | Nomi | Miqdor | Birlik | Min [| Narx | Yillik talab | Buyurtma xarajati | Saqlash xarajati]
         sku, name, qty_s, unit, reorder_s = parts[:5]
         qty, reorder = float(qty_s), float(reorder_s)
-        extra = [float(x) for x in parts[5:9]] if len(parts) == 9 else [0.0, 0.0, 0.0, 0.0]
+        extra = [float(x) for x in parts[5:]] if len(parts) > 5 else [0.0, 0.0, 0.0, 0.0]
+        if len(extra) == 4:
+            extra.append(0.0)
         if not _finite(qty, reorder, *extra) or qty < 0 or reorder < 0 or any(v < 0 for v in extra):
             raise ValueError("Raqamlar manfiy bo'lmasin.")
         if sku in data["products"]:
             raise ValueError("Bu SKU oldin kiritilgan.")
         data["products"][sku] = {"sku": sku, "name": name, "quantity": qty, "unit": unit or "dona", "reorder_point": reorder,
                                  "unit_cost": extra[0], "annual_demand": extra[1], "order_cost": extra[2], "holding_cost": extra[3],
+                                 **({"safety_stock": extra[4]} if len(parts) == 10 else {}),
                                  "created_at": _now(), "updated_at": _now()}
         return f"✅ Qo'shildi: {name} — {_f(qty)} {unit or 'dona'}"
 
@@ -452,11 +456,12 @@ def _parse_add_product(data: dict[str, Any], text: str) -> str:
     annual, text = _kw(text, r"yillik\s*talab\w*|yillik\w*|talab\w*")
     order_cost, text = _kw(text, r"buyurtma\s*(?:xarajat\w*|narx\w*)?|zakaz\w*")
     holding, text = _kw(text, r"saqla\w*(?:\s*xarajat\w*)?")
+    safety, text = _kw(text, r"xavfsizlik\s*zaxira\w*|safety\s*stock")
     minimum, text = _kw(text, r"min\w*|nuqta\w*|qayta\s*buyurtma\w*|chegara\w*")
     unit, text = _take_unit(text)
     qty, text = _first_number(text)
     name = _clean_name(text)
-    given = {"unit_cost": price, "annual_demand": annual, "order_cost": order_cost, "holding_cost": holding, "reorder_point": minimum}
+    given = {"unit_cost": price, "annual_demand": annual, "order_cost": order_cost, "holding_cost": holding, "reorder_point": minimum, "safety_stock": safety}
     given = {k: v for k, v in given.items() if v is not None}
     if any(v < 0 or not math.isfinite(v) for v in given.values()) or (qty is not None and qty < 0):
         raise ValueError("Raqamlar manfiy bo'lmasin.")
@@ -487,6 +492,7 @@ def _parse_add_product(data: dict[str, Any], text: str) -> str:
     product = {"sku": sku, "name": name, "quantity": qty, "unit": unit or "dona", "reorder_point": given.get("reorder_point", 0.0),
                "unit_cost": given.get("unit_cost", 0.0), "annual_demand": given.get("annual_demand", 0.0),
                "order_cost": given.get("order_cost", 0.0), "holding_cost": given.get("holding_cost", 0.0),
+               **({"safety_stock": given["safety_stock"]} if "safety_stock" in given else {}),
                "created_at": _now(), "updated_at": _now()}
     data["products"][sku] = product
     missing = []
@@ -1396,6 +1402,7 @@ def _ai_snapshot(data: dict[str, Any]) -> dict[str, Any]:
             "quantity": p.get("quantity"), "reorder_point": p.get("reorder_point"),
             "unit_cost": p.get("unit_cost"), "annual_demand": p.get("annual_demand"),
             "order_cost": p.get("order_cost"), "holding_cost": p.get("holding_cost"),
+            "safety_stock": p.get("safety_stock"),
         })
     suppliers = []
     for sid, v in raw_suppliers.items():
@@ -1491,6 +1498,8 @@ def _ai_snapshot(data: dict[str, Any]) -> dict[str, Any]:
         "overstock_estimate": _overstock_estimate(data),
         "production_scenarios": scenario_results,
         "analyst_brief": sc_analyst.build_analyst_brief(data),
+        "smart_procurement_plan": sc_procurement.build_purchase_plan(data),
+        "demand_history": [dict(row) for row in data.get("demand_history", []) if isinstance(row, dict)],
         "risk_assessment": _risk_assessment(data),
         "context_note": "Ro‘yxatlar sun’iy ravishda kesilmagan. Bo‘sh ro‘yxat tegishli yozuvlar kiritilmaganini anglatadi.",
     }
@@ -1572,8 +1581,9 @@ def _ask_gemini_sync(client: Any, model: str, question: str, snapshot: dict[str,
         "abc_groups_by_annual_consumption_value ulushlari yillik iste’mol qiymatiga tegishli, joriy ombor qiymatiga emas.\n"
         "kpi_availability ichida status=not_calculable bo‘lsa, ko‘rsatilgan yetishmayotgan ma’lumotlarni so‘ra. "
         "Boshqa joyda tayyor KPI mavjud bo‘lsa, uni qayta hisoblashdan bosh tortma — aynan berilgan qiymatni ko‘rsat.\n"
-        "Xarid tavsiyasida tegishli computed_metrics va mahsulot parametrlariga tayangan holda hisoblash asosini ko‘rsat. "
-        "Avvalgi javobdagi tavsiyani faqat joriy JSON bilan qayta tasdiqlangandan keyin takrorla.\n"
+        "Aniq xarid miqdori va qiymati uchun faqat smart_procurement_plan ichidagi tayyor hisobdan foydalan. "
+        "U yerda mahsulot blocked bo‘lsa, miqdor to‘qima; yetishmayotgan parametrlarni ayt. "
+        "Qoralama buyurtmalar tasdiqlangan kirim emas. Avvalgi tavsiyani joriy reja bilan qayta tekshir.\n"
         "Tavsiya berishing mumkin, lekin hech qanday amal bajarmaysan: ombor, buyurtma, transport yoki boshqa yozuvlarni o‘zgartirma. "
         "Har qanday xarid yoki boshqa o‘zgarish uchun egadan alohida tasdiq talab qilinishini eslat.\n"
         "Odatiy javob 4–5 qisqa qatordan oshmasin: avval xulosa, keyin 1–2 dalil va bitta amaliy keyingi qadam. "
@@ -1608,6 +1618,8 @@ def _ask_gemini_quick_sync(client: Any, model: str, question: str, snapshot: dic
         "computed_reports.abc yoki shunga o‘xshash ichki nomlarni foydalanuvchiga ko‘rsatma; oddiy biznes tilida izohla. "
         "Faqat berilgan ma’lumot va undagi oldindan hisoblangan metrikalardan foydalan. analyst_brief bo‘limidagi xavf, dalil va data_gaps ro‘yxatini tekshir; supplier_delivery_reliability statusi not_measurable bo‘lsa, yetkazib beruvchini kechikuvchi deb atama. "
         "Raqamlarni qayta hisoblab o‘zgartirma, mavjud bo‘lmagan ma’lumotni to‘qima. "
+        "Aniq xarid miqdori uchun faqat smart_procurement_plan dagi tayyor hisobdan foydalan; mahsulot blocked bo‘lsa miqdor tavsiya qilma. "
+        "Qoralama buyurtmalarni tasdiqlangan kirim deb hisoblama. "
         "Ma’lumot yetishmasa, buni ochiq ayt va qaysi ma’lumot kerakligini ko‘rsat. "
         "Zaxira, yetkazish muddati yoki talab bo‘yicha dalil bo‘lmasa, mahsulotni xavfli deb e’lon qilma. "
         "Pul zaxirada band bo‘lsa, mahsulot miqdori × birlik tannarxidan foydalan; tannarx yo‘q bo‘lsa qiymatni hisoblama. "
@@ -1788,46 +1800,21 @@ def _format_ai_customer_answer(answer: str) -> str:
 
 
 def _ai_draft_candidates(data: dict[str, Any]) -> list[dict[str, Any]]:
-    """Build a purchase cart only where supplier ownership is unambiguous."""
-    metrics = {str(x.get("sku")): x for x in _computed_metrics(data)}
-    suppliers = data.get("suppliers", {})
+    """Build drafts only from fully evidenced Smart Procurement recommendations."""
+    plan = sc_procurement.build_purchase_plan(data)
     candidates = []
-    for sku, product in data.get("products", {}).items():
-        if not isinstance(product, dict):
+    for row in plan.get("items", []):
+        if row.get("status") != "ready":
             continue
-        stock = _safe_num(product.get("quantity"))
-        minimum = _safe_num(product.get("reorder_point"))
-        if product.get("quantity") is None or product.get("reorder_point") is None or minimum <= 0 or stock > minimum:
-            continue
-        metric = metrics.get(str(sku), {})
-        qty = (_safe_num(metric.get("recommended_purchase_quantity"))
-               if metric.get("forecast_status") == "available"
-               else max(0.0, minimum - stock - _safe_num(metric.get("open_order_quantity"))))
-        if qty <= 0:
-            continue
-        supplier_id = str(product.get("supplier_id") or "").strip()
-        if not supplier_id:
-            linked = {
-                str(order.get("supplier_id")) for order in data.get("orders", [])
-                if str(order.get("sku")) == str(sku) and order.get("supplier_id")
-                and order.get("status") in ("draft", "ordered", "received")
-            }
-            if len(linked) == 1:
-                supplier_id = next(iter(linked))
-            elif not linked and len(suppliers) == 1:
-                supplier_id = str(next(iter(suppliers.values())).get("id") or "")
-        supplier = suppliers.get(supplier_id) if supplier_id else None
-        if not isinstance(supplier, dict) or not supplier.get("id"):
-            continue
-        price = _safe_num(product.get("unit_cost"))
         candidates.append({
-            "sku": str(sku), "name": str(product.get("name", sku)),
-            "quantity": qty, "unit": str(product.get("unit", "dona")),
-            "supplier_id": str(supplier["id"]), "supplier_name": str(supplier.get("name", "Yetkazib beruvchi")),
-            "unit_price": price, "estimated_total": qty * price,
+            "sku": row["sku"], "name": row["name"],
+            "quantity": row["purchase_quantity"], "unit": row["unit"],
+            "supplier_id": row["supplier_id"], "supplier_name": row["supplier_name"],
+            "unit_price": row["unit_cost"], "estimated_total": row["estimated_total"],
+            "lead_time_days": row["lead_time_days"], "safety_stock": row["safety_stock"],
+            "confirmed_inbound": row["confirmed_inbound"],
         })
     return candidates
-
 
 def _create_ai_draft_orders(data: dict[str, Any], candidates: list[dict[str, Any]]) -> list[str]:
     """Create supplier-specific drafts only after an explicit confirmation."""
@@ -1864,12 +1851,23 @@ def _create_ai_draft_orders(data: dict[str, Any], candidates: list[dict[str, Any
     return [str(order["id"]) for order in prepared]
 
 
-def _ai_cart_text(candidates: list[dict[str, Any]]) -> str:
+def _ai_cart_text(candidates: list[dict[str, Any]], data: dict[str, Any] | None = None) -> str:
+    plan = sc_procurement.build_purchase_plan(data or {})
     if not candidates:
-        return ("🛒 **TAVSIYA ETILGAN XARID**\n\n"
-                "Hozircha tayyor savatcha yo‘q. Mahsulot uchun minimum zaxira, yetkazib beruvchi "
-                "va xarid narxi aniq bo‘lishi kerak.")
-    lines = [f"🛒 **TAVSIYA ETILGAN XARID — {len(candidates)} ta mahsulot**", ""]
+        lines = ["🛒 **SMART PROCUREMENT — XARID REJASI**", "",
+                 "Hozircha tasdiqlash mumkin bo‘lgan xarid tavsiyasi yo‘q."]
+        blocked = [row for row in plan.get("items", []) if row.get("status") == "blocked"]
+        if blocked:
+            lines.extend(["", "**Ma’lumot yetishmayotgan mahsulotlar:**"])
+            for row in blocked[:8]:
+                lines.append(f"• {row['name']}: " + "; ".join(row.get("reasons", [])[:3]))
+        covered = [row for row in plan.get("items", []) if row.get("status") == "covered"]
+        if covered:
+            lines.extend(["", f"Zaxira va tasdiqlangan kirim yetarli: {len(covered)} ta mahsulot."])
+        lines.append("\nAniq reja uchun kamida 3 oylik talab tarixi, yetkazish muddati va xavfsizlik zaxirasini kiriting.")
+        return "\n".join(lines)
+
+    lines = [f"🛒 **SMART PROCUREMENT — {len(candidates)} ta tavsiya**", ""]
     total = 0.0
     by_supplier: dict[str, list[dict[str, Any]]] = {}
     for item in candidates:
@@ -1878,15 +1876,14 @@ def _ai_cart_text(candidates: list[dict[str, Any]]) -> str:
         lines.append(f"🏭 **{items[0]['supplier_name']}**")
         for item in items:
             lines.append(f"• {item['name']} — {_f(item['quantity'])} {item['unit']}")
-            if item["unit_price"] > 0:
-                lines.append(f"  Taxminiy qiymat: {_f(item['estimated_total'])} so‘m")
-                total += item["estimated_total"]
-            else:
-                lines.append("  Narx kiritilmagan — tasdiqlash mumkin emas")
+            lines.append(f"  Yetkazish muddati: {_f(item['lead_time_days'])} kun · tasdiqlangan yo‘ldagi zaxira: {_f(item['confirmed_inbound'])}")
+            lines.append(f"  Taxminiy qiymat: {_f(item['estimated_total'])} so‘m")
+            total += item["estimated_total"]
         lines.append("")
-    if total > 0:
-        lines.append(f"**Jami taxminiy xarid: {_f(total)} so‘m**")
-    lines.append("Miqdorlar talab tarixi mavjud bo‘lsa prognoz va minimum zaxira, aks holda minimumgacha yetkazish asosida hisoblandi.")
+    lines.append(f"**Jami taxminiy xarid: {_f(total)} so‘m**")
+    lines.append("Hisob: yetkazish muddati davridagi talab + xavfsizlik zaxirasi − ombordagi qoldiq − tasdiqlangan kirim.")
+    if plan.get("blocked_count"):
+        lines.append(f"\nYana {plan['blocked_count']} ta mahsulot bo‘yicha ma’lumot yetishmaydi; ular hisobga qo‘shilmadi.")
     lines.append("Tasdiqlash faqat qoralama yaratadi — yetkazib beruvchiga yuborilmaydi.")
     return "\n".join(lines)
 
@@ -3321,7 +3318,7 @@ async def _callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if candidates and all(_safe_num(x.get("unit_price")) > 0 for x in candidates):
             rows.append([_btn("✅ Barchasini tasdiqlash", "ai_cart_confirm")])
         rows.extend([[_btn("↻ Savatchani yangilash", "ai_cart")], [_btn("⬅️ AI yordamchi", "ai")]])
-        await _edit(q, _ai_cart_text(candidates), InlineKeyboardMarkup(rows))
+        await _edit(q, _ai_cart_text(candidates, data), InlineKeyboardMarkup(rows))
     elif action == "ai_cart_confirm":
         candidates = context.user_data.get("_sc_ai_cart_candidates") or []
         if not candidates:
