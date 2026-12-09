@@ -174,10 +174,68 @@ class ReadOnlyApiServiceTests(unittest.TestCase):
         result = api.build_demand_analytics(self.snapshot)["data"]["items"]
         first = next(x for x in result if x["sku"] == "SKU-1")
         second = next(x for x in result if x["sku"] == "SKU-2")
-        self.assertEqual(first["forecast_next_month"], 23.3333)
+        self.assertEqual(first["forecast_next_month"], 31.6667)
+        self.assertEqual(first["forecast_baseline"], 23.3333)
         self.assertEqual(first["forecast_status"], "available")
         self.assertEqual(second["forecast_status"], "insufficient_history")
         self.assertIsNone(second["forecast_next_month"])
+
+
+    def test_forecast_2_0_detects_trend_and_reports_backtest_metrics(self):
+        self.snapshot["demand_history"] = [
+            {"sku": "SKU-1", "month": f"2026-{month:02d}", "quantity": qty}
+            for month, qty in enumerate([10, 12, 14, 16, 18, 20, 22, 24], start=1)
+        ]
+        item = next(x for x in api.build_demand_analytics(self.snapshot)["data"]["items"]
+                    if x["sku"] == "SKU-1")
+        self.assertEqual(item["forecast_status"], "available")
+        self.assertEqual(item["forecast_target_month"], "2026-09")
+        self.assertEqual(item["trend_direction"], "up")
+        self.assertGreater(item["trend_change_percent"], 0)
+        self.assertEqual(item["forecast_accuracy"]["method"], "rolling_one_step_backtest")
+        self.assertGreaterEqual(item["forecast_accuracy"]["sample_count"], 3)
+        self.assertIsNotNone(item["forecast_accuracy"]["mae"])
+        self.assertIsNotNone(item["forecast_accuracy"]["wape_percent"])
+
+    def test_forecast_2_0_applies_seasonality_only_with_two_years_of_history(self):
+        self.snapshot["demand_history"] = [
+            {"sku": "SKU-1", "month": f"{year}-{month:02d}",
+             "quantity": 30 if month == 4 else 10}
+            for year in (2024, 2025)
+            for month in range(1, 13)
+        ]
+        item = next(x for x in api.build_demand_analytics(self.snapshot)["data"]["items"]
+                    if x["sku"] == "SKU-1")
+        self.assertEqual(item["forecast_target_month"], "2026-01")
+        self.assertEqual(item["seasonality_status"], "applied")
+        self.assertIsNotNone(item["seasonality_index"])
+        self.assertGreater(item["seasonality_observations"], 1)
+
+    def test_forecast_2_0_does_not_invent_seasonality_or_accuracy(self):
+        self.snapshot["demand_history"] = [
+            {"sku": "SKU-1", "month": f"2026-{month:02d}", "quantity": 10}
+            for month in range(1, 6)
+        ]
+        item = next(x for x in api.build_demand_analytics(self.snapshot)["data"]["items"]
+                    if x["sku"] == "SKU-1")
+        self.assertEqual(item["seasonality_status"], "insufficient_history")
+        self.assertIsNone(item["seasonality_index"])
+        self.assertEqual(item["forecast_accuracy"]["status"], "low_sample")
+        self.assertLess(item["forecast_accuracy"]["sample_count"], 3)
+
+    def test_forecast_2_0_deduplicates_months_and_ignores_invalid_history(self):
+        self.snapshot["demand_history"] = [
+            {"sku": "SKU-1", "month": "2026-01", "quantity": 10},
+            {"sku": "SKU-1", "month": "2026-01", "quantity": 20},
+            {"sku": "SKU-1", "month": "not-a-month", "quantity": 1000},
+            {"sku": "SKU-1", "month": "2026-02", "quantity": 15},
+            {"sku": "SKU-1", "month": "2026-03", "quantity": 20},
+        ]
+        item = next(x for x in api.build_demand_analytics(self.snapshot)["data"]["items"]
+                    if x["sku"] == "SKU-1")
+        self.assertEqual(item["history_months"], 3)
+        self.assertEqual(item["history"][0]["quantity"], 15.0)
+        self.assertEqual(item["forecast_status"], "available")
 
     def test_abc_uses_annual_demand_times_unit_cost_midpoint_bands(self):
         self.snapshot["products"] = {
