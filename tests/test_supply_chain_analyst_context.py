@@ -71,9 +71,33 @@ class AnalystContextTests(unittest.TestCase):
         self.assertIn("risk_assessment", packet)
         self.assertNotIn("vehicles", packet)
 
+    def test_cross_functional_advice_uses_compact_overview(self):
+        packet = analyst.select_question_context(
+            self.snapshot,
+            "Bugungi korxona ma’lumotlariga qarab eng muhim 3 ta amaliy Supply Chain tavsiyasini ber."
+        )
+        self.assertEqual(packet["analysis_scope"]["domain"], "overview")
+        self.assertIn("inventory_summary", packet)
+        self.assertIn("analyst_brief", packet)
+        self.assertIn("supplier_evidence", packet["analyst_brief"])
+        self.assertNotIn("products", packet)
+        self.assertNotIn("vehicles", packet)
+
+    def test_cross_functional_analysis_uses_overview_not_single_domain(self):
+        packet = analyst.select_question_context(
+            self.snapshot,
+            "Korxonaning ombor, xarid, yetkazib beruvchilar va logistika holatini tahlil qil."
+        )
+        self.assertEqual(packet["analysis_scope"]["domain"], "overview")
+        brief = packet["analyst_brief"]
+        self.assertIn("inventory", brief)
+        self.assertIn("procurement", brief)
+        self.assertIn("logistics", brief)
+        self.assertEqual(brief["supplier_delivery_reliability"]["status"], "not_measurable")
+
     def test_general_question_keeps_full_context_without_mutating_source(self):
         before = dict(self.snapshot)
-        packet = analyst.select_question_context(self.snapshot, "Korxonam bo‘yicha umumiy tahlil ber")
+        packet = analyst.select_question_context(self.snapshot, "Korxonam haqida qanday fikrdasan?")
         self.assertEqual(packet["analysis_scope"]["domain"], "general")
         self.assertIn("vehicles", packet)
         self.assertIn("smart_procurement_plan", packet)
