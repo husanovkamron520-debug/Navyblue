@@ -507,11 +507,11 @@ def _parse_add_product(data: dict[str, Any], text: str) -> str:
     msg = f"✅ Qo'shildi: {name} — {_f(qty)} {product['unit']}  (kod: {sku})"
     if missing:
         msg += (f"\n\nℹ️ Hisob-kitoblar (ABC, EOQ, prognoz) to'liq ishlashi uchun keyin to'ldiring: {', '.join(missing)}.\n"
-                f"Masalan yozing: {name} narx 28000 yillik 12000 buyurtma 150000 minimum 300")
+                f"Masalan yozing: {name} narx 28000 yillik 12000 buyurtma 150000 minimum 300 xavfsizlik zaxirasi 50")
     return msg
 
 
-_UZ_FIELD = {"unit_cost": "narx", "annual_demand": "yillik talab", "order_cost": "buyurtma xarajati", "holding_cost": "saqlash xarajati", "reorder_point": "minimum"}
+_UZ_FIELD = {"unit_cost": "narx", "annual_demand": "yillik talab", "order_cost": "buyurtma xarajati", "holding_cost": "saqlash xarajati", "reorder_point": "minimum", "safety_stock": "xavfsizlik zaxirasi"}
 
 
 def _movement_direction(text: str, default: str) -> str:
