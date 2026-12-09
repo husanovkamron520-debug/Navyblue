@@ -97,7 +97,7 @@ class AnalystContextTests(unittest.TestCase):
 
     def test_general_question_keeps_full_context_without_mutating_source(self):
         before = dict(self.snapshot)
-        packet = analyst.select_question_context(self.snapshot, "Korxonam bo‘yicha umumiy tahlil ber")
+        packet = analyst.select_question_context(self.snapshot, "Korxonam haqida qanday fikrdasan?")
         self.assertEqual(packet["analysis_scope"]["domain"], "general")
         self.assertIn("vehicles", packet)
         self.assertIn("smart_procurement_plan", packet)
