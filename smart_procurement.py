@@ -20,8 +20,9 @@ def _number(value):
 
 def _supplier_for(sku, product, suppliers, orders):
     linked_id = str(product.get("supplier_id") or "").strip()
-    if linked_id and isinstance(suppliers.get(linked_id), dict):
-        return suppliers[linked_id]
+    if linked_id:
+        candidate = suppliers.get(linked_id)
+        return candidate if isinstance(candidate, dict) else None
     linked = {
         str(order.get("supplier_id") or "")
         for order in orders
