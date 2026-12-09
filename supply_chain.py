@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import threading
 import supply_chain_import
+import supply_chain_analyst as sc_analyst
 import supply_chain_persistence as sc_persistence
 import uuid
 import math
@@ -1489,6 +1490,7 @@ def _ai_snapshot(data: dict[str, Any]) -> dict[str, Any]:
         "computed_metrics": _computed_metrics(data),
         "overstock_estimate": _overstock_estimate(data),
         "production_scenarios": scenario_results,
+        "analyst_brief": sc_analyst.build_analyst_brief(data),
         "risk_assessment": _risk_assessment(data),
         "context_note": "Ro‘yxatlar sun’iy ravishda kesilmagan. Bo‘sh ro‘yxat tegishli yozuvlar kiritilmaganini anglatadi.",
     }
