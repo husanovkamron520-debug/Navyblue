@@ -1469,6 +1469,21 @@ def _ai_snapshot(data: dict[str, Any]) -> dict[str, Any]:
         ) if abc_total else 0.0
 
     product_count = len(products)
+    # The metrics above already use the latest six monthly records per SKU.
+    # Keep the same bounded history in the prompt instead of sending the entire
+    # lifetime demand_history table (which can exceed the model/context limit).
+    history_by_sku: dict[str, list[dict[str, Any]]] = {}
+    for row in data.get("demand_history", []):
+        if not isinstance(row, dict) or row.get("sku") is None:
+            continue
+        history_by_sku.setdefault(str(row.get("sku")), []).append(row)
+    recent_demand_history: list[dict[str, Any]] = []
+    for sku in sorted(history_by_sku):
+        recent_rows = sorted(
+            history_by_sku[sku], key=lambda row: str(row.get("month", ""))
+        )[-6:]
+        recent_demand_history.extend(dict(row) for row in recent_rows)
+
     return {
         "inventory_summary": {
             "product_count": product_count,
@@ -1499,9 +1514,13 @@ def _ai_snapshot(data: dict[str, Any]) -> dict[str, Any]:
         "production_scenarios": scenario_results,
         "analyst_brief": sc_analyst.build_analyst_brief(data),
         "smart_procurement_plan": sc_procurement.build_purchase_plan(data),
-        "demand_history": [dict(row) for row in data.get("demand_history", []) if isinstance(row, dict)],
+        "demand_history": recent_demand_history,
         "risk_assessment": _risk_assessment(data),
-        "context_note": "Ro‘yxatlar sun’iy ravishda kesilmagan. Bo‘sh ro‘yxat tegishli yozuvlar kiritilmaganini anglatadi.",
+        "context_note": (
+            "Talab tarixi har bir mahsulot uchun eng so‘nggi 6 oygacha berilgan; "
+            "data_counts.demand_history_records esa bazadagi jami tarixiy yozuvlar sonini ko‘rsatadi. "
+            "Boshqa ro‘yxatlar mavjud yozuvlardan tuzilgan."
+        ),
     }
 
 def _open_order_quantity(data: dict[str, Any], sku: str) -> float:
