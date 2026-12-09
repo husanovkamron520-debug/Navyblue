@@ -154,18 +154,130 @@ def _sku_matches(raw: str, sku: str) -> bool:
     return not raw or str(raw).casefold() == str(sku).casefold()
 
 
+def _clean_demand_records(records: list[dict]) -> list[dict]:
+    """Return chronological, valid YYYY-MM demand observations only."""
+    cleaned = []
+    for record in records:
+        if not isinstance(record, dict):
+            continue
+        month = str(record.get("month") or "")
+        quantity = _number(record.get("quantity"))
+        try:
+            datetime.strptime(month, "%Y-%m")
+        except (TypeError, ValueError):
+            continue
+        if quantity is None or quantity < 0:
+            continue
+        cleaned.append({"month": month, "quantity": quantity})
+    cleaned.sort(key=lambda row: row["month"])
+    # A month must contribute once. If legacy data contains duplicates, use
+    # their mean rather than silently double-weighting that calendar month.
+    by_month = {}
+    for row in cleaned:
+        by_month.setdefault(row["month"], []).append(row["quantity"])
+    return [{"month": month, "quantity": sum(values) / len(values)}
+            for month, values in sorted(by_month.items())]
+
+
 def _weighted_demand(records: list[dict]) -> float | None:
-    ordered = sorted(
-        (r for r in records if isinstance(r, dict)),
-        key=lambda r: str(r.get("month", "")),
-    )[-6:]
+    ordered = _clean_demand_records(records)[-6:]
     if len(ordered) < 3:
         return None
-    values = [_number(r.get("quantity")) for r in ordered]
-    if any(v is None or v < 0 for v in values):
-        return None
+    values = [r["quantity"] for r in ordered]
     weights = list(range(1, len(values) + 1))
     return sum(v * w for v, w in zip(values, weights)) / sum(weights)
+
+
+def _next_month(month: str) -> str:
+    current = datetime.strptime(month, "%Y-%m")
+    year, number = current.year, current.month + 1
+    if number == 13:
+        year, number = year + 1, 1
+    return f"{year:04d}-{number:02d}"
+
+
+def _forecast_model(records: list[dict], target_month: str) -> dict:
+    """Weighted baseline + damped linear trend + evidence-gated seasonality."""
+    ordered = _clean_demand_records(records)
+    recent = ordered[-6:]
+    if len(recent) < 3:
+        return {"status": "insufficient_history", "forecast": None}
+    values = [r["quantity"] for r in recent]
+    weights = list(range(1, len(values) + 1))
+    weighted = sum(v * w for v, w in zip(values, weights)) / sum(weights)
+
+    # Least-squares monthly trend over the same recent observations.
+    n = len(values)
+    x_mean = (n - 1) / 2
+    y_mean = sum(values) / n
+    denominator = sum((x - x_mean) ** 2 for x in range(n))
+    slope = (sum((x - x_mean) * (y - y_mean) for x, y in enumerate(values)) / denominator
+             if denominator else 0.0)
+    trend_projection = max(0.0, y_mean + slope * (n - 1 - x_mean + 1))
+    trend_adjusted = max(0.0, (weighted + trend_projection) / 2)
+    trend_pct = (slope / y_mean * 100) if y_mean > 0 else 0.0
+    trend_direction = "up" if trend_pct > 1.5 else "down" if trend_pct < -1.5 else "stable"
+
+    seasonal_status = "insufficient_history"
+    seasonal_index = None
+    same_month = []
+    if len(ordered) >= 24:
+        target_number = int(target_month[5:7])
+        same_month = [r["quantity"] for r in ordered if int(r["month"][5:7]) == target_number]
+        overall = sum(r["quantity"] for r in ordered) / len(ordered)
+        if len(same_month) >= 2 and overall > 0:
+            seasonal_index = (sum(same_month) / len(same_month)) / overall
+            seasonal_status = "applied"
+        else:
+            seasonal_status = "insufficient_month_samples"
+
+    forecast = trend_adjusted * seasonal_index if seasonal_index is not None else trend_adjusted
+    return {
+        "status": "available",
+        "forecast": max(0.0, forecast),
+        "weighted_baseline": weighted,
+        "trend_projection": trend_projection,
+        "trend_adjusted": trend_adjusted,
+        "trend_slope": slope,
+        "trend_change_percent": trend_pct,
+        "trend_direction": trend_direction,
+        "seasonality_status": seasonal_status,
+        "seasonality_index": seasonal_index,
+        "seasonality_observations": len(same_month),
+    }
+
+
+def _forecast_accuracy(records: list[dict]) -> dict:
+    """Rolling one-step backtest; no future observations leak into a forecast."""
+    ordered = _clean_demand_records(records)
+    first_test = max(3, len(ordered) - 11)
+    errors, absolute_errors, actuals = [], [], []
+    zero_actuals = 0
+    for index in range(first_test, len(ordered)):
+        actual = ordered[index]["quantity"]
+        model = _forecast_model(ordered[:index], ordered[index]["month"])
+        predicted = model.get("forecast")
+        if predicted is None:
+            continue
+        error = abs(predicted - actual)
+        absolute_errors.append(error)
+        actuals.append(actual)
+        if actual > 0:
+            errors.append(error / actual * 100)
+        else:
+            zero_actuals += 1
+    count = len(absolute_errors)
+    total_actual = sum(actuals)
+    return {
+        "status": "available" if count >= 3 else "low_sample" if count else "insufficient_history",
+        "sample_count": count,
+        "mae": round(sum(absolute_errors) / count, 4) if count else None,
+        "mape_percent": round(sum(errors) / len(errors), 2) if errors else None,
+        "mape_sample_count": len(errors),
+        "wape_percent": round(sum(absolute_errors) / total_actual * 100, 2) if total_actual > 0 else None,
+        "zero_actual_count": zero_actuals,
+        "method": "rolling_one_step_backtest",
+    }
 
 
 def build_demand_analytics(snapshot: dict, sku: str = "") -> dict:
@@ -176,33 +288,58 @@ def build_demand_analytics(snapshot: dict, sku: str = "") -> dict:
     for key, product in sorted(products.items(), key=lambda pair: str(pair[0])):
         if not isinstance(product, dict) or not _sku_matches(sku, key):
             continue
-        records = sorted(
-            [r for r in history if isinstance(r, dict) and str(r.get("sku")) == str(key)],
-            key=lambda r: str(r.get("month", "")),
-        )[-6:]
-        forecast = _weighted_demand(records)
+        records = _clean_demand_records([
+            r for r in history if isinstance(r, dict) and str(r.get("sku")) == str(key)
+        ])
+        target_month = _next_month(records[-1]["month"]) if records else None
+        model = _forecast_model(records, target_month) if target_month else {
+            "status": "insufficient_history", "forecast": None,
+            "seasonality_status": "insufficient_history",
+        }
+        forecast = model.get("forecast")
         qty = _number(product.get("quantity"))
         reorder = _number(product.get("reorder_point"))
         monthly = round(forecast, 4) if forecast is not None else None
         daily = forecast / 30 if forecast is not None else None
         cover = qty / daily if qty is not None and daily and daily > 0 else None
+        accuracy = _forecast_accuracy(records)
         items.append({
             "sku": str(key),
             "name": str(product.get("name") or key),
             "unit": str(product.get("unit") or ""),
             "history_months": len(records),
-            "months_used": [str(r.get("month") or "") for r in records],
-            "history": [{"month": str(r.get("month") or ""), "quantity": _number(r.get("quantity"))} for r in records if _number(r.get("quantity")) is not None and _number(r.get("quantity")) >= 0],
+            "months_used": [str(r.get("month") or "") for r in records[-6:]],
+            "history": [{"month": r["month"], "quantity": round(r["quantity"], 4)} for r in records[-24:]],
             "forecast_status": "available" if forecast is not None else "insufficient_history",
+            "forecast_target_month": target_month,
             "forecast_next_month": monthly,
+            "forecast_baseline": round(model["weighted_baseline"], 4) if model.get("weighted_baseline") is not None else None,
+            "trend_direction": model.get("trend_direction", "insufficient_history"),
+            "trend_change_percent": round(model["trend_change_percent"], 2) if model.get("trend_change_percent") is not None else None,
+            "seasonality_status": model.get("seasonality_status", "insufficient_history"),
+            "seasonality_index": round(model["seasonality_index"], 4) if model.get("seasonality_index") is not None else None,
+            "seasonality_observations": model.get("seasonality_observations", 0),
+            "forecast_accuracy": accuracy,
             "average_daily_demand": round(daily, 4) if daily is not None else None,
             "days_of_stock_cover": round(cover, 2) if cover is not None else None,
             "reorder_point": reorder,
             "stock_quantity": qty,
             "recommended_purchase_quantity": round(max(0.0, forecast + (reorder or 0) - (qty or 0)), 4) if forecast is not None else None,
         })
-    return _envelope({"items": items, "method": "weighted_moving_average_last_6_months",
-                      "minimum_history_months": 3}, _safe_version(data))
+    summary = {
+        "product_count": len(items),
+        "forecast_available": sum(1 for item in items if item["forecast_status"] == "available"),
+        "seasonality_available": sum(1 for item in items if item["seasonality_status"] == "applied"),
+        "accuracy_available": sum(1 for item in items if item["forecast_accuracy"]["status"] == "available"),
+    }
+    return _envelope({
+        "items": items,
+        "summary": summary,
+        "method": "weighted_moving_average_plus_damped_trend_and_evidence_gated_seasonality",
+        "minimum_history_months": 3,
+        "seasonality_minimum_history_months": 24,
+        "accuracy_method": "rolling_one_step_backtest",
+    }, _safe_version(data))
 
 
 def build_abc_analysis(snapshot: dict) -> dict:
