@@ -259,7 +259,7 @@ class ReadOnlyApiServiceTests(unittest.TestCase):
             "holding_cost": 5, "unit": "kg",
         })
         self.snapshot["products"]["SKU-2"].update({
-            "quantity": 100, "unit_cost": 50, "annual_demand": 365,
+            "quantity": 100, "unit_cost": 50, "annual_demand": 730,
             "holding_cost": 0, "unit": "kg",
         })
         result = api.build_inventory_finance(self.snapshot, as_of="2026-04-15")["data"]
@@ -267,7 +267,7 @@ class ReadOnlyApiServiceTests(unittest.TestCase):
         self.assertEqual(result["summary"]["priced_product_count"], 2)
         self.assertEqual(result["summary"]["slow_moving_count"], 1)
         self.assertEqual(result["summary"]["slow_moving_value"], 12000)
-        self.assertEqual(result["summary"]["annual_holding_cost"], 1500)
+        self.assertEqual(result["summary"]["annual_holding_cost"], 1600)
         item = next(x for x in result["items"] if x["sku"] == "SKU-2")
         self.assertEqual(item["holding_cost_source"], "tannarxning 20% taxmini")
         self.assertEqual(item["annual_holding_cost"], 1000)
