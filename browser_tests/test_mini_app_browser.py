@@ -267,7 +267,10 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertTrue(self.page.evaluate("window.__printCalled === true"))
         self.assertIn("Ombor hisoboti", self.page.locator("#print-title").inner_text())
         self.assertIn("SKU-001", self.page.locator("#print-body").inner_text())
-        self.assertTrue(all(method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session")
+        allowed_post_paths = ("/sc-api/v1/session", "/sc-api/v1/tenant/session", "/sc-api/v1/reports/send")
+        self.assertTrue(all(method == "GET" or path in allowed_post_paths
+                            for method, path, _query, _auth in self.api_calls))
+        self.assertTrue(any(method == "POST" and path == "/sc-api/v1/reports/send"
                             for method, path, _query, _auth in self.api_calls))
 
 
