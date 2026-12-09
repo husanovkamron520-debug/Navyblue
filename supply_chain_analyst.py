@@ -56,9 +56,21 @@ def build_analyst_brief(snapshot: dict) -> dict:
     open_orders = [o for o in orders if isinstance(o, dict) and str(o.get("status") or "").lower() in {"draft", "ordered"}]
     inbound = [o for o in open_orders if str(o.get("status") or "").lower() == "ordered"]
     draft = [o for o in open_orders if str(o.get("status") or "").lower() == "draft"]
-    if products and not history: gaps.add("kamida 3 oylik talab tarixi")
-    if products and any(_num(p.get("annual_demand")) is None for p in products.values() if isinstance(p, dict)):
-        gaps.add("yillik talab yoki yetarli oylik talab tarixi")
+    months_by_sku = defaultdict(set)
+    for record in history:
+        if not isinstance(record, dict):
+            continue
+        sku, month, quantity = str(record.get("sku") or ""), str(record.get("month") or ""), _num(record.get("quantity"))
+        if sku and len(month) == 7 and month[4:5] == "-" and quantity is not None and quantity >= 0:
+            months_by_sku[sku].add(month)
+    demand_gap = any(
+        isinstance(product, dict)
+        and (_num(product.get("annual_demand")) is None or _num(product.get("annual_demand")) <= 0)
+        and len(months_by_sku.get(str(sku), set())) < 3
+        for sku, product in products.items()
+    )
+    if demand_gap:
+        gaps.add("yillik talab yoki kamida 3 oylik talab tarixi")
     supplier_orders = defaultdict(int)
     for order in open_orders:
         sid = str(order.get("supplier_id") or "")
