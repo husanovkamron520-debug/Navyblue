@@ -209,7 +209,7 @@ def _install_model_fallback():
 
     def _once(*args, **kwargs):
         first = kwargs.get("model")
-        order = sc_analyst.bounded_model_attempts(
+        order = supply_chain.sc_analyst.bounded_model_attempts(
             ([first] if first else []) + AI_FALLBACK_MODELS, max_attempts=3)
         # Bir so‘rovda ko‘pi bilan 3 urinish: asosiy model, zaxira kalit va tezkor muqobil model.
         pairs = [(ci, m) for m in order for ci in range(len(clients))][:3]
