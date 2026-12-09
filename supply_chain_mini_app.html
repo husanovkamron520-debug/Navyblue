@@ -187,7 +187,7 @@
         <div class="muted" id="finance-note" style="font-size:11px;margin-top:10px"></div>
       </div>
       <div class="two">
-        <div class="card"><div class="chart-title">Talab prognozi</div><div class="chart-sub">Oxirgi 6 oygacha bo‘lgan tarixdan og‘irlikli o‘rtacha; kamida 3 oy kerak</div><div class="table-wrap" style="display:block;margin-top:12px"><table class="table" style="min-width:480px"><thead><tr><th>Mahsulot</th><th>Tarix</th><th>Prognoz / oy</th><th>Zaxira qoplashi</th></tr></thead><tbody id="forecast-table"></tbody></table></div><div class="muted" id="forecast-note" style="margin-top:10px;font-size:12px"></div></div>
+        <div class="card"><div class="chart-title">Talab prognozi 2.0</div><div class="chart-sub">Oxirgi 6 oygacha bo‘lgan tarixdan og‘irlikli o‘rtacha; kamida 3 oy kerak</div><div class="table-wrap" style="display:block;margin-top:12px"><table class="table" style="min-width:480px"><thead><tr><th>Mahsulot</th><th>Tarix</th><th>Prognoz / oy</th><th>Zaxira qoplashi</th></tr></thead><tbody id="forecast-table"></tbody></table></div><div class="muted" id="forecast-note" style="margin-top:10px;font-size:12px"></div></div>
         <div class="card"><div class="chart-title">ABC Pareto tasnifi</div><div class="chart-sub">Yillik talab × birlik narxi, 80% / 15% / 5% midpoint usuli</div><div id="abc-summary" class="alert-list"></div><div id="abc-bars" style="display:grid;gap:10px;margin-top:16px"></div></div>
       </div>
       <div class="two">
@@ -819,14 +819,22 @@
     if(!(finance.items||[]).length){const tr=el("tr","");tr.append(el("td","muted","Mahsulot yo‘q"));financeTable.append(tr);}
     $("finance-note").textContent="Sekin aylanish: 90 kundan ortiq zaxira qoplashi. Dead stock signali: so‘nggi 3 ta ketma-ket oyda talab 0. Bu avtomatik hisobdan chiqarish emas. Inventory turnover uchun COGS va o‘rtacha zaxira tarixi kerak; hozircha hisoblanmaydi.";
     const ft=$("forecast-table");ft.replaceChildren();
-    let available=0;
+    let available=0, seasonal=0, accurate=0;
     demand.items.forEach(item=>{
-      const tr=el("tr","");const values=[item.name+" · "+item.sku,item.history_months+" oy",item.forecast_next_month==null?"Tarix yetarli emas":fmt(item.forecast_next_month,2)+" "+item.unit,item.days_of_stock_cover==null?"—":fmt(item.days_of_stock_cover,1)+" kun"];
+      const trend=item.trend_direction==="up"?"O‘sish":item.trend_direction==="down"?"Pasayish":item.trend_direction==="stable"?"Barqaror":"—";
+      const trendText=item.trend_change_percent==null?trend:trend+" "+(item.trend_change_percent>0?"+":"")+fmt(item.trend_change_percent,1)+"%";
+      const seasonText=item.seasonality_status==="applied"?"Indeks "+fmt(item.seasonality_index,2):item.seasonality_status==="insufficient_month_samples"?"Shu oy bo‘yicha tarix kam":"24 oy tarix kerak";
+      const accuracy=item.forecast_accuracy||{};
+      const wapeText=accuracy.wape_percent==null?(accuracy.sample_count? "Hisoblanmadi":"Tarix kam"):fmt(accuracy.wape_percent,1)+"% ("+accuracy.sample_count+")";
+      const tr=el("tr","");
+      const values=[item.name+" · "+item.sku,item.history_months+" oy",item.forecast_next_month==null?"Tarix yetarli emas":fmt(item.forecast_next_month,2)+" "+item.unit+" · "+(item.forecast_target_month||""),trendText,seasonText,wapeText,item.days_of_stock_cover==null?"—":fmt(item.days_of_stock_cover,1)+" kun"];
       values.forEach((v,i)=>tr.append(el("td",i===0?"sku":"",v)));ft.append(tr);
       if(item.forecast_status==="available")available++;
+      if(item.seasonality_status==="applied")seasonal++;
+      if(accuracy.status==="available")accurate++;
     });
     if(!demand.items.length){const tr=el("tr","");tr.append(el("td","muted","Mahsulot yo‘q"));ft.append(tr);}
-    $("forecast-note").textContent=available+" ta mahsulotda prognoz hisoblandi; qolganlarida kamida 3 oylik tarix kerak.";
+    $("forecast-note").textContent=available+" ta prognoz tayyor · "+seasonal+" tasida mavsumiylik hisoblandi · "+accurate+" tasida aniqlik bahosi uchun yetarli backtest mavjud. MAPE nol sotuvli oylarni chetlab o‘tadi; WAPE umumiy xatolikni ko‘rsatadi.";
     const summary=$("abc-summary");summary.replaceChildren();
     ["A","B","C"].forEach(key=>{
       const g=abc.groups[key],item=el("div","alert");item.append(el("strong","",key+" guruhi · "+g.product_count+" ta"),el("span","pill",fmt(g.share_percent,1)+"%"));summary.append(item);
