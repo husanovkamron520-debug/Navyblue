@@ -134,6 +134,11 @@ def classify_question_scope(question: str) -> str:
         "inventory": ("ombor", "qoldiq", "zaxira", "tugay", "mahsulot", "inventory", "stock", "ortiqcha"),
     }
     matched = [scope for scope, terms in groups.items() if any(term in q for term in terms)]
+    # Explicit finance language should win over the generic word "ombor".
+    # This keeps questions about money tied up in stock in the finance packet.
+    strong_finance_terms = ("pul", "kapital", "tannarx", "dead stock", "slow-moving", "turnover", "holding cost", "aylanma")
+    if "finance" in matched and any(term in q for term in strong_finance_terms) and set(matched).issubset({"finance", "inventory"}):
+        return "finance"
     # Cross-functional prompts (including the built-in Advice and Analysis actions)
     # need a compact company-wide evidence packet, not one arbitrarily chosen domain.
     if len(matched) >= 2 or any(term in q for term in (
