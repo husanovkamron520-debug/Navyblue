@@ -123,7 +123,7 @@ except ValueError:
 AI_MODEL_NAME = (os.environ.get("AI_MODEL_NAME") or "gemini-3.5-flash-lite").strip()
 
 try:
-    _ai_http = types.HttpOptions(timeout=90_000)   # 90 soniya: Gemini osilib qolsa, bot ham osilib qolmasin
+    _ai_http = types.HttpOptions(timeout=65_000)   # AI Mini App kutish chegarasidan oldin Gemini so‘rovini yakunlash
 except Exception:
     _ai_http = None
 def _make_ai_client(key):
@@ -147,7 +147,7 @@ ai_gate = asyncio.Semaphore(10)
 # Kerak bo'lsa, Environment'da AI_FALLBACK_MODELS="model1,model2" berib zaxira modellarni ham qo'shish mumkin.
 # Lite endpoint 503 bersa, oldingi loglarda muvaffaqiyatli ishlagan Flash modellariga o'tamiz.
 AI_FALLBACK_MODELS = list(dict.fromkeys(
-    [AI_MODEL_NAME, "gemini-3.5-flash", "gemini-3.1-flash-lite"] +
+    [AI_MODEL_NAME, "gemini-3.1-flash-lite", "gemini-3.5-flash"] +
     [x.strip() for x in (os.environ.get("AI_FALLBACK_MODELS") or "").split(",") if x.strip()]))
 # PPTX uchun kuzatilgan javob tezligiga ko'ra yengil modelni oldinga olamiz;
 # qolgan modellar zaxira sifatida saqlanadi.
@@ -209,14 +209,20 @@ def _install_model_fallback():
 
     def _once(*args, **kwargs):
         first = kwargs.get("model")
-        order = [first] + [m for m in AI_FALLBACK_MODELS if m != first] if first else list(AI_FALLBACK_MODELS)
-        pairs = [(ci, m) for ci in range(len(clients)) for m in order]
+        order = sc_analyst.bounded_model_attempts(
+            ([first] if first else []) + AI_FALLBACK_MODELS, max_attempts=3)
+        # Bir so‘rovda ko‘pi bilan 3 urinish: asosiy model, zaxira kalit va tezkor muqobil model.
+        pairs = [(ci, m) for m in order for ci in range(len(clients))][:3]
         now = time.monotonic()
         usable = [p for p in pairs if _MODEL_COOLDOWN.get(p, 0) <= now]
-        if not usable:   # hammasi "dam olayotgan" bo'lsa ham, eng erta tiklanadiganini sinab ko'ramiz
+        if not usable:
             usable = [min(pairs, key=lambda p: _MODEL_COOLDOWN.get(p, 0))]
         last = None
+        deadline = time.monotonic() + 70
         for ci, m in usable:
+            if time.monotonic() >= deadline:
+                logger.warning("AI fallback vaqt budjeti tugadi; qolgan urinishlar bekor qilindi.")
+                break
             try:
                 kw = dict(kwargs)
                 kw["model"] = m
@@ -243,20 +249,9 @@ def _install_model_fallback():
         raise last
 
     def _wrapped(*args, **kwargs):
-        # 503/500/timeout vaqtinchalik xato: kutish bilan 3 marta qayta uriniladi (Google "high demand" bergan paytda).
-        delays = (0, 3, 8, 15)
-        for i, d in enumerate(delays):
-            if d:
-                time.sleep(d + random.random())
-            try:
-                return _once(*args, **kwargs)
-            except Exception as exc:
-                e = f"{type(exc).__name__}: {exc}".lower()
-                transient = any(t in e for t in ("503", "unavailable", "overloaded", "high demand",
-                                                 "500 ", "internal", "deadline", "timed out", "timeout"))
-                if not transient or i == len(delays) - 1:
-                    raise
-                logger.warning("AI vaqtinchalik xato, %s soniyadan keyin qayta uriniladi.", delays[i + 1])
+        # _once asosiy model, zaxira kalit va bitta muqobil modelni tekshiradi.
+        # Butun ketma-ketlikni qayta boshlash AI javobini asossiz cho‘zadi.
+        return _once(*args, **kwargs)
 
     ai_client.models.generate_content = _wrapped
 
