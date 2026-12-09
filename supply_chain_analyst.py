@@ -133,10 +133,15 @@ def classify_question_scope(question: str) -> str:
         "logistics": ("transport", "yuk", "mashina", "shipment", "jo'nat", "logistika", "yetkazib berish holati"),
         "inventory": ("ombor", "qoldiq", "zaxira", "tugay", "mahsulot", "inventory", "stock", "ortiqcha"),
     }
-    for scope in ("supplier", "procurement", "forecast", "finance", "logistics", "inventory"):
-        if any(term in q for term in groups[scope]):
-            return scope
-    return "general"
+    matched = [scope for scope, terms in groups.items() if any(term in q for term in terms)]
+    # Cross-functional prompts (including the built-in Advice and Analysis actions)
+    # need a compact company-wide evidence packet, not one arbitrarily chosen domain.
+    if len(matched) >= 2 or any(term in q for term in (
+        "eng muhim 3 ta amaliy", "umumiy tahlil", "kuchli tomonlar",
+        "korxonaning ombor", "korxona ma'lumotlariga qarab",
+    )):
+        return "overview"
+    return matched[0] if matched else "general"
 
 
 def select_question_context(snapshot: dict, question: str) -> dict:
@@ -145,9 +150,44 @@ def select_question_context(snapshot: dict, question: str) -> dict:
     scope = classify_question_scope(question)
     if scope == "general":
         result = dict(data)
+    elif scope == "overview":
+        # Keep cross-functional Advice/Analysis prompts small and evidence-rich.
+        result = {key: data[key] for key in (
+            "data_counts", "inventory_summary", "kpi_availability",
+            "overstock_estimate", "context_note",
+        ) if key in data}
+        brief = data.get("analyst_brief")
+        if isinstance(brief, dict):
+            compact_brief = {}
+            for key in ("inventory", "procurement", "supplier_evidence",
+                        "supplier_delivery_reliability", "logistics", "risks", "data_gaps", "rules"):
+                value = brief.get(key)
+                if isinstance(value, list):
+                    compact_brief[key] = value[:8]
+                elif value is not None:
+                    compact_brief[key] = value
+            result["analyst_brief"] = compact_brief
+        plan = data.get("smart_procurement_plan")
+        if isinstance(plan, dict):
+            compact_plan = {}
+            for key, value in plan.items():
+                if key in {"items", "products", "recommendations", "blocked_items"} and isinstance(value, list):
+                    compact_plan[key] = value[:8]
+                elif isinstance(value, (str, int, float, bool, type(None), dict)):
+                    compact_plan[key] = value
+            result["smart_procurement_plan"] = compact_plan
+        metrics = data.get("computed_metrics")
+        if isinstance(metrics, list):
+            result["computed_metrics"] = metrics[:8]
+        reports = data.get("computed_reports")
+        if isinstance(reports, dict):
+            # Reports are preformatted, potentially long text; do not duplicate them
+            # in a company-wide overview when the deterministic brief is available.
+            result["available_report_sections"] = sorted(reports.keys())
     else:
         common = ("data_counts", "rules")
         fields = {
+            "overview": (),
             "inventory": ("products", "inventory_summary", "computed_metrics", "risk_assessment"),
             "procurement": ("products", "suppliers", "orders", "demand_history", "smart_procurement_plan", "computed_metrics"),
             "forecast": ("products", "demand_history", "computed_metrics"),
@@ -157,8 +197,11 @@ def select_question_context(snapshot: dict, question: str) -> dict:
         }[scope]
         result = {key: data[key] for key in (*common, *fields) if key in data}
         brief = data.get("analyst_brief")
-        if isinstance(brief, dict):
-            if scope == "inventory":
+        if isinstance(brief, dict) and scope != "overview":
+            if scope == "overview":
+                keys = ("inventory", "procurement", "supplier_evidence",
+                        "supplier_delivery_reliability", "logistics", "risks", "data_gaps", "rules")
+            elif scope == "inventory":
                 keys = ("inventory", "risks", "data_gaps")
             elif scope == "procurement":
                 keys = ("procurement", "risks", "data_gaps")
