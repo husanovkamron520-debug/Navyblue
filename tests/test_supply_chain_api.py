@@ -252,6 +252,53 @@ class ReadOnlyApiServiceTests(unittest.TestCase):
         self.assertIsNone(item["indicative_surplus_value"])
         self.assertEqual(item["surplus_review_status"], "insufficient_data")
 
+
+    def test_inventory_finance_calculates_capital_slow_stock_and_holding_cost(self):
+        self.snapshot["products"]["SKU-1"].update({
+            "quantity": 120, "unit_cost": 100, "annual_demand": 120,
+            "holding_cost": 5, "unit": "kg",
+        })
+        self.snapshot["products"]["SKU-2"].update({
+            "quantity": 100, "unit_cost": 50, "annual_demand": 365,
+            "holding_cost": 0, "unit": "kg",
+        })
+        result = api.build_inventory_finance(self.snapshot, as_of="2026-04-15")["data"]
+        self.assertEqual(result["summary"]["total_inventory_value"], 17000)
+        self.assertEqual(result["summary"]["priced_product_count"], 2)
+        self.assertEqual(result["summary"]["slow_moving_count"], 1)
+        self.assertEqual(result["summary"]["slow_moving_value"], 12000)
+        self.assertEqual(result["summary"]["annual_holding_cost"], 1500)
+        item = next(x for x in result["items"] if x["sku"] == "SKU-2")
+        self.assertEqual(item["holding_cost_source"], "tannarxning 20% taxmini")
+        self.assertEqual(item["annual_holding_cost"], 1000)
+
+    def test_inventory_finance_flags_dead_stock_only_with_three_recent_zero_months(self):
+        self.snapshot["products"]["SKU-1"].update({"quantity": 50, "unit_cost": 20})
+        self.snapshot["demand_history"] = [
+            {"sku": "SKU-1", "month": month, "quantity": 0}
+            for month in ("2026-01", "2026-02", "2026-03")
+        ]
+        result = api.build_inventory_finance(self.snapshot, as_of="2026-04-15")["data"]
+        item = next(x for x in result["items"] if x["sku"] == "SKU-1")
+        self.assertEqual(item["movement_status"], "dead_stock_candidate")
+        self.assertEqual(result["summary"]["dead_stock_candidate_count"], 1)
+        self.assertEqual(result["summary"]["dead_stock_candidate_value"], 1000)
+
+    def test_inventory_finance_does_not_mark_old_or_incomplete_history_as_dead_stock(self):
+        self.snapshot["demand_history"] = [
+            {"sku": "SKU-1", "month": month, "quantity": 0}
+            for month in ("2025-10", "2025-11", "2025-12")
+        ]
+        result = api.build_inventory_finance(self.snapshot, as_of="2026-04-15")["data"]
+        item = next(x for x in result["items"] if x["sku"] == "SKU-1")
+        self.assertNotEqual(item["movement_status"], "dead_stock_candidate")
+        self.assertEqual(item["dead_stock_evidence"], "so‘nggi 3 oy to‘liq va ketma-ket emas")
+
+    def test_inventory_finance_marks_turnover_unavailable_without_cogs_and_average_stock(self):
+        result = api.build_inventory_finance(self.snapshot, as_of="2026-04-15")["data"]
+        self.assertEqual(result["kpi_availability"]["inventory_turnover"]["status"], "not_calculable")
+        self.assertEqual(result["kpi_availability"]["days_of_inventory"]["status"], "not_calculable")
+
     def test_inventory_detail_is_read_only_and_scoped_to_sku(self):
         self.snapshot["movements"] = [
             {"sku": "SKU-1", "type": "in", "quantity": 5, "created_at": "2026-01-01"},
