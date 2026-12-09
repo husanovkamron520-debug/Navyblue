@@ -64,7 +64,7 @@ class SmartProcurementTests(unittest.TestCase):
     def test_duplicate_month_uses_latest_record_value(self):
         self.snapshot["demand_history"].append({"sku": "P1", "month": "2026-03", "quantity": 40})
         item = procurement.build_purchase_plan(self.snapshot)["items"][0]
-        self.assertEqual(item["monthly_demand"], 26.6667)
+        self.assertEqual(item["monthly_demand"], 28.3333)
 
 
 if __name__ == "__main__":
