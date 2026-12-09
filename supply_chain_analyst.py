@@ -121,3 +121,62 @@ def build_analyst_brief(snapshot: dict) -> dict:
                   "Mavjud bo‘lmagan KPI, sana, narx yoki miqdorni taxmin qilma.",
                   "Bu brief faqat tahlil uchun; hech qanday yozuvni o‘zgartirmaydi."]
     }
+
+def classify_question_scope(question: str) -> str:
+    """Route a business question to the smallest relevant evidence domain."""
+    q = str(question or "").casefold().replace("’", "'").replace("ʻ", "'")
+    groups = {
+        "supplier": ("yetkazib beruvchi", "ta'minotchi", "supplier", "vendor", "kechik", "lead time", "yetkazish muddati", "ishonchlilik"),
+        "procurement": ("buyurtma", "xarid", "sotib ol", "purchase", "procurement", "qayta buyurtma", "reorder"),
+        "forecast": ("prognoz", "talab", "demand", "forecast", "mavsum", "seasonal", "trend", "aniqlik"),
+        "finance": ("pul", "kapital", "tannarx", "qiymat", "dead stock", "slow-moving", "turnover", "holding cost", "aylanma"),
+        "logistics": ("transport", "yuk", "mashina", "shipment", "jo'nat", "logistika", "yetkazib berish holati"),
+        "inventory": ("ombor", "qoldiq", "zaxira", "tugay", "mahsulot", "inventory", "stock", "ortiqcha"),
+    }
+    for scope in ("supplier", "procurement", "forecast", "finance", "logistics", "inventory"):
+        if any(term in q for term in groups[scope]):
+            return scope
+    return "general"
+
+
+def select_question_context(snapshot: dict, question: str) -> dict:
+    """Build a question-scoped evidence packet; never mutates or fabricates source data."""
+    data = snapshot if isinstance(snapshot, dict) else {}
+    scope = classify_question_scope(question)
+    if scope == "general":
+        result = dict(data)
+    else:
+        common = ("data_counts", "rules")
+        fields = {
+            "inventory": ("products", "inventory_summary", "computed_metrics", "risk_assessment"),
+            "procurement": ("products", "suppliers", "orders", "demand_history", "smart_procurement_plan", "computed_metrics"),
+            "forecast": ("products", "demand_history", "computed_metrics"),
+            "finance": ("products", "inventory_summary", "overstock_estimate", "kpi_availability"),
+            "supplier": ("suppliers", "orders", "shipments"),
+            "logistics": ("vehicles", "shipments", "orders", "suppliers"),
+        }[scope]
+        result = {key: data[key] for key in (*common, *fields) if key in data}
+        brief = data.get("analyst_brief")
+        if isinstance(brief, dict):
+            if scope == "inventory":
+                keys = ("inventory", "risks", "data_gaps")
+            elif scope == "procurement":
+                keys = ("procurement", "risks", "data_gaps")
+            elif scope == "supplier":
+                keys = ("supplier_evidence", "supplier_delivery_reliability", "data_gaps")
+            elif scope == "logistics":
+                keys = ("logistics", "data_gaps")
+            elif scope == "finance":
+                keys = ("inventory", "data_gaps")
+            else:
+                keys = ("data_gaps",)
+            result["analyst_brief"] = {key: brief[key] for key in keys if key in brief}
+        reports = data.get("computed_reports")
+        if scope == "forecast" and isinstance(reports, dict) and "forecast" in reports:
+            result["computed_reports"] = {"forecast": reports["forecast"]}
+    result["analysis_scope"] = {
+        "domain": scope,
+        "question": str(question or "")[:1000],
+        "instruction": "Faqat shu savolga tegishli dalillardan foydalan. Yetishmayotgan maydonni ochiq ayt; boshqa bo‘limdan taxmin bilan xulosa chiqarmagin."
+    }
+    return result

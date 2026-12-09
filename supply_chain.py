@@ -1581,6 +1581,7 @@ def _split_telegram_text(text: str, limit: int = 3900) -> list[str]:
 def _ask_gemini_sync(client: Any, model: str, question: str, snapshot: dict[str, Any], history_text: str = "") -> str:
     if client is None:
         raise RuntimeError("Gemini AI ulanmagan. Render Environment'da GEMINI_API_KEY mavjudligini tekshiring.")
+    snapshot = sc_analyst.select_question_context(snapshot, question)
     payload = json.dumps(snapshot, ensure_ascii=False, default=str, separators=(",", ":"))
     # Never slice serialized JSON: that can remove closing braces or silently hide facts.
     if len(payload) > 100000:
@@ -1625,6 +1626,7 @@ def _ask_gemini_quick_sync(client: Any, model: str, question: str, snapshot: dic
     """Short, evidence-grounded answers for one-tap owner questions."""
     if client is None:
         raise RuntimeError("AI maslahatchi hozir ulanmagan.")
+    snapshot = sc_analyst.select_question_context(snapshot, question)
     payload = json.dumps(snapshot, ensure_ascii=False, default=str, separators=(",", ":"))
     if len(payload) > 100000:
         raise RuntimeError("Ombor ma’lumotlari juda katta; chuqur tahlilni bo‘limlarga ajratish kerak.")
