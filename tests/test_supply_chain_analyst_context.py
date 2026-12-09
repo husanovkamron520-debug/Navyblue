@@ -5,6 +5,21 @@ import supply_chain_analyst as analyst
 
 
 class AnalystContextTests(unittest.TestCase):
+    def test_model_fallback_attempts_are_unique_and_bounded(self):
+        self.assertEqual(
+            analyst.bounded_model_attempts(
+                ["gemini-primary", "gemini-primary", "gemini-fast", "gemini-slow"],
+                max_attempts=3,
+            ),
+            ["gemini-primary", "gemini-fast", "gemini-slow"],
+        )
+
+    def test_model_fallback_attempts_keep_primary_first(self):
+        self.assertEqual(
+            analyst.bounded_model_attempts(["primary", "fast", "slow"], max_attempts=2),
+            ["primary", "fast"],
+        )
+
     def setUp(self):
         self.snapshot = {
             "data_counts": {"products": 2, "suppliers": 1},
