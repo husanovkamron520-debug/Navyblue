@@ -167,11 +167,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.set_viewport_size({"width": 1280, "height": 900})
         self.assertEqual(self.page.locator("#inventory-view .table-wrap").first.evaluate("(e)=>getComputedStyle(e).display"), "block")
         self.assertEqual(self.page.locator("#inventory-mobile").evaluate("(e)=>getComputedStyle(e).display"), "none")
-        self.assertTrue(all(
-            method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session", "/sc-api/v1/reports/send")
-            for method, path, _query, _auth in self.api_calls
-        ))
-        self.assertTrue(any(method == "POST" and path == "/sc-api/v1/reports/send"
+        self.assertTrue(all(method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session")
                             for method, path, _query, _auth in self.api_calls))
 
     def test_navigation_analytics_procurement_and_logistics_render(self):
@@ -276,7 +272,11 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertTrue(self.page.evaluate("window.__printCalled === true"))
         self.assertIn("Ombor hisoboti", self.page.locator("#print-title").inner_text())
         self.assertIn("SKU-001", self.page.locator("#print-body").inner_text())
-        self.assertTrue(all(method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session")
+        self.assertTrue(all(
+            method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session", "/sc-api/v1/reports/send")
+            for method, path, _query, _auth in self.api_calls
+        ))
+        self.assertTrue(any(method == "POST" and path == "/sc-api/v1/reports/send"
                             for method, path, _query, _auth in self.api_calls))
 
 
