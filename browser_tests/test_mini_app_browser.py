@@ -107,6 +107,11 @@ class MiniAppBrowserTests(unittest.TestCase):
                     "reorder_point": 10, "unit_cost": 100, "annual_demand": 120, "updated_at": "2026-11-26"},
                 "recent_movements": [{"type": "in", "quantity": 5, "created_at": "2026-11-25", "note": "Initial stock"}],
                 "demand_history": [{"month": "2026-10", "quantity": 8}]}
+        elif path == "/sc-api/v1/analytics/inventory-finance":
+            data = {"summary": {"total_inventory_value": 1500, "unpriced_product_count": 0,
+                "slow_moving_count": 0, "slow_moving_value": 0, "dead_stock_candidate_count": 0,
+                "dead_stock_candidate_value": 0, "annual_holding_cost": 300,
+                "holding_cost_assumed_count": 2}, "items": []}
         elif path == "/sc-api/v1/analytics/demand":
             data = {"items": [{"sku": "SKU-001", "name": "Test Product", "history_months": 3,
                 "forecast_next_month": 10, "unit": "pcs", "days_of_stock_cover": 15, "forecast_status": "available"}]}
@@ -254,7 +259,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertIn("1 yangilandi", history.inner_text())
         self.assertIn("1 o‘zgarishsiz", history.inner_text())
 
-    def test_csv_export_and_print_preview_use_read_only_api(self):
+    def test_csv_export_and_print_preview_use_local_fallback(self):
         self._open_app()
         self.page.get_by_role("button", name="Hisobotlar").click()
         with self.page.expect_download() as download_info:
@@ -267,7 +272,11 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertTrue(self.page.evaluate("window.__printCalled === true"))
         self.assertIn("Ombor hisoboti", self.page.locator("#print-title").inner_text())
         self.assertIn("SKU-001", self.page.locator("#print-body").inner_text())
-        self.assertTrue(all(method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session")
+        self.assertTrue(all(
+            method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session", "/sc-api/v1/reports/send")
+            for method, path, _query, _auth in self.api_calls
+        ))
+        self.assertTrue(any(method == "POST" and path == "/sc-api/v1/reports/send"
                             for method, path, _query, _auth in self.api_calls))
 
 

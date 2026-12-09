@@ -174,6 +174,18 @@
           <div id="capital-list" class="capital-list"></div>
         </div>
       </div>
+      <div class="card" style="margin-top:12px">
+        <div class="chart-title">Inventory Finance · Ombor moliyasi</div>
+        <div class="chart-sub">Sekin aylanadigan va talab kuzatilmagan zaxira, shuningdek yillik saqlash xarajati.</div>
+        <div id="finance-summary" class="alert-list" style="margin-top:12px"></div>
+        <div class="table-wrap" style="display:block;margin-top:12px">
+          <table class="table" style="min-width:760px">
+            <thead><tr><th>Mahsulot</th><th>Kapital</th><th>Zaxira qoplashi</th><th>Holat</th><th>Yillik saqlash</th><th>Hisoblash manbasi</th></tr></thead>
+            <tbody id="finance-table"></tbody>
+          </table>
+        </div>
+        <div class="muted" id="finance-note" style="font-size:11px;margin-top:10px"></div>
+      </div>
       <div class="two">
         <div class="card"><div class="chart-title">Talab prognozi</div><div class="chart-sub">Oxirgi 6 oygacha bo‘lgan tarixdan og‘irlikli o‘rtacha; kamida 3 oy kerak</div><div class="table-wrap" style="display:block;margin-top:12px"><table class="table" style="min-width:480px"><thead><tr><th>Mahsulot</th><th>Tarix</th><th>Prognoz / oy</th><th>Zaxira qoplashi</th></tr></thead><tbody id="forecast-table"></tbody></table></div><div class="muted" id="forecast-note" style="margin-top:10px;font-size:12px"></div></div>
         <div class="card"><div class="chart-title">ABC Pareto tasnifi</div><div class="chart-sub">Yillik talab × birlik narxi, 80% / 15% / 5% midpoint usuli</div><div id="abc-summary" class="alert-list"></div><div id="abc-bars" style="display:grid;gap:10px;margin-top:16px"></div></div>
@@ -780,15 +792,32 @@
     }
   }
   async function loadAnalytics() {
-    const [demand,abc,eoq,replenishment]=await Promise.all([
+    const [demand,abc,eoq,replenishment,finance]=await Promise.all([
       api("/sc-api/v1/analytics/demand"),api("/sc-api/v1/analytics/abc"),
-      api("/sc-api/v1/analytics/eoq"),api("/sc-api/v1/analytics/replenishment")
+      api("/sc-api/v1/analytics/eoq"),api("/sc-api/v1/analytics/replenishment"),
+      api("/sc-api/v1/analytics/inventory-finance")
     ]);
     analyticsState.abc=abc;analyticsState.replenishment=replenishment;
     window.dispatchEvent(new CustomEvent("sc-demand-analytics",{detail:demand}));
     renderStockChart(replenishment.items||[]);
     renderAbcVisual(abc);renderAbcBars(abc.items||[]);
     renderCapital(replenishment.items||[]);
+    const fs=finance.summary||{}, financeSummary=$("finance-summary");
+    financeSummary.replaceChildren();
+    [
+      ["Ombordagi kapital",money(fs.total_inventory_value||0)+" · "+(fs.unpriced_product_count||0)+" ta tannarxsiz mahsulot"],
+      ["Sekin aylanadigan",fmt(fs.slow_moving_count||0)+" ta · "+money(fs.slow_moving_value||0)],
+      ["Dead stock signali",fmt(fs.dead_stock_candidate_count||0)+" ta · "+money(fs.dead_stock_candidate_value||0)],
+      ["Yillik saqlash xarajati",money(fs.annual_holding_cost||0)+" · "+(fs.holding_cost_assumed_count||0)+" ta taxminiy"]
+    ].forEach(([name,value])=>{const row=el("div","alert");row.append(el("strong","",name),el("span","pill",value));financeSummary.append(row);});
+    const financeTable=$("finance-table");financeTable.replaceChildren();
+    (finance.items||[]).forEach(item=>{
+      const state=item.movement_status==="dead_stock_candidate"?"Dead stock signali":item.movement_status==="slow_moving"?"Sekin aylanadi":"Me’yorda / aniqlanmagan";
+      const values=[item.name+" · "+item.sku,item.inventory_value==null?"Tannarx yo‘q":money(item.inventory_value),item.days_of_stock_cover==null?"—":fmt(item.days_of_stock_cover,1)+" kun",state,item.annual_holding_cost==null?"Hisoblanmadi":money(item.annual_holding_cost),item.holding_cost_source];
+      const tr=el("tr","");values.forEach((v,i)=>tr.append(el("td",i===0?"sku":"",v)));financeTable.append(tr);
+    });
+    if(!(finance.items||[]).length){const tr=el("tr","");tr.append(el("td","muted","Mahsulot yo‘q"));financeTable.append(tr);}
+    $("finance-note").textContent="Sekin aylanish: 90 kundan ortiq zaxira qoplashi. Dead stock signali: so‘nggi 3 ta ketma-ket oyda talab 0. Bu avtomatik hisobdan chiqarish emas. Inventory turnover uchun COGS va o‘rtacha zaxira tarixi kerak; hozircha hisoblanmaydi.";
     const ft=$("forecast-table");ft.replaceChildren();
     let available=0;
     demand.items.forEach(item=>{
