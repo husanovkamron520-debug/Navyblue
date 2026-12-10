@@ -343,14 +343,14 @@ def _all_numbers(text: str) -> list[float]:
 def _take_unit(text: str) -> tuple[str | None, str]:
     """Matndagi aniq birlikni topadi; yalang'och L o'lcham bo'lishi mumkin."""
     normalized = _apos(text)
-    for m in re.finditer(r"(?<![\\w'])([A-Za-z']{1,10})(?![\\w'])", normalized):
+    for m in re.finditer(r"(?<![\w'])([A-Za-z']{1,10})(?![\w'])", normalized):
         token = m.group(1).casefold()
         unit = _UNITS.get(token)
         if not unit:
             continue
         # "Futbolka L 5 dona" dagi L — kiyim o'lchami. L faqat
         # "Yog' 20 L" kabi miqdordan keyin turganda litr birligi hisoblanadi.
-        if token == "l" and not re.search(r"\\d+(?:[.,]\\d+)?\\s*$", normalized[:m.start()]):
+        if token == "l" and not re.search(r"\d+(?:[.,]\d+)?\s*$", normalized[:m.start()]):
             continue
         return unit, normalized[:m.start()] + " " + normalized[m.end():]
     return None, text
@@ -553,13 +553,13 @@ def _parse_move(data: dict[str, Any], text: str, default: str) -> str:
         action = _movement_direction(text, default)
         product, hits = _need_product(data, text)
         numeric_size = str(product.get("variant_size") or "").strip()
-        has_numeric_size = bool(re.fullmatch(r"\\d+(?:[.,]\\d+)?", numeric_size))
+        has_numeric_size = bool(re.fullmatch(r"\d+(?:[.,]\d+)?", numeric_size))
         move_hits = set(hits)
         if has_numeric_size:
             move_hits.discard(numeric_size)
         rest = _remove_words(text, move_hits | {_norm(product.get("sku"))})
         if has_numeric_size:
-            rest = re.sub(r"(?<![\\w])" + re.escape(numeric_size) + r"(?![\\w])", " ", rest, count=1)
+            rest = re.sub(r"(?<![\w])" + re.escape(numeric_size) + r"(?![\w])", " ", rest, count=1)
         qty_v, rest = _first_number(rest)
         qty = qty_v if qty_v is not None else math.nan
         note = text.strip()
