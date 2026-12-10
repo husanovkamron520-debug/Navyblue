@@ -556,12 +556,12 @@ def _parse_move(data: dict[str, Any], text: str, default: str) -> str:
         has_numeric_size = bool(re.fullmatch(r"\d+(?:[.,]\d+)?", numeric_size))
         move_hits = set(hits)
         if has_numeric_size:
-            move_hits.discard(numeric_size)
-        rest = _remove_words(text, move_hits | {_norm(product.get("sku"))})
-        if has_numeric_size:
             rest = re.sub(r"(?<![\w])" + re.escape(numeric_size) + r"(?![\w])", " ", rest, count=1)
+        input_unit, rest = _take_unit(rest)
         qty_v, rest = _first_number(rest)
         qty = qty_v if qty_v is not None else math.nan
+        if input_unit:
+            qty = _convert_movement_quantity(qty, input_unit, str(product.get("unit") or "dona"))
         note = text.strip()
     if not math.isfinite(qty) or qty <= 0:
         raise ValueError("Miqdorni yozing. Masalan: 200 kg paxta ketdi")
