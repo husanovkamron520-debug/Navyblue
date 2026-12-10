@@ -396,7 +396,19 @@
     <section id="procurement-view" hidden>
       <div class="section-head"><div><h2>Xarid va yetkazib beruvchilar</h2><p>Buyurtmalar holati va ta’minotchi ko‘rsatkichlari</p></div><button class="retry" id="procurement-refresh">Yangilash</button></div>
       <div class="card" style="margin-bottom:12px"><div class="chart-title">Xarid ehtiyoji va kutilayotgan zaxira</div><div class="chart-sub">Draft — hali tasdiqlanmagan; Ordered — yetkazib berishga yuborilgan. Xarid tavsiyasi ikkisini ham hisobga oladi. Ortiqcha zaxira indikatori esa 90 kunlik prognoz va tasdiqlangan inbound asosida hisoblanadi.</div><div id="procurement-capital-summary" class="alert-list"></div><div id="procurement-replenishment" class="alert-list"></div></div>
-      <div class="card"><div class="chart-title">Xarid buyurtmalari</div><div class="toolbar" style="margin-top:10px"><input id="orders-search" type="search" placeholder="Mahsulot, SKU yoki buyurtma bo‘yicha qidirish…" autocomplete="off"><select id="orders-status-filter" aria-label="Buyurtma holati"><option value="all">Barcha buyurtmalar</option><option value="open">Faqat ochiq buyurtmalar</option></select></div><div class="table-wrap" style="display:block;margin-top:12px"><table class="table"><thead><tr><th>Buyurtma</th><th>Mahsulot</th><th>Yetkazib beruvchi</th><th>Miqdor</th><th>Sana</th><th>Holat</th></tr></thead><tbody id="orders-table"></tbody></table></div><div class="mobile-list" id="orders-mobile"></div></div>
+      <div class="card" style="margin-bottom:12px" id="po-create-card">
+        <div class="chart-title">Yangi xarid buyurtmasi</div>
+        <div class="chart-sub">Buyurtma avval Draft bo‘ladi. Ombor qoldig‘i faqat Ordered buyurtma qabul qilinganda oshadi.</div>
+        <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">
+          <label class="kpi-label" style="grid-column:1/-1">Mahsulot / variant<select id="po-product" style="display:block;width:100%;margin-top:5px"></select></label>
+          <label class="kpi-label" style="grid-column:1/-1">Yetkazib beruvchi<select id="po-supplier" style="display:block;width:100%;margin-top:5px"></select></label>
+          <label class="kpi-label">Miqdor<input id="po-quantity" type="number" min="0.001" step="any" inputmode="decimal" placeholder="Miqdor" style="display:block;width:100%;margin-top:5px"></label>
+          <label class="kpi-label">Birlik narxi (UZS)<input id="po-price" type="number" min="1" step="any" inputmode="decimal" placeholder="Narx" style="display:block;width:100%;margin-top:5px"></label>
+          <label class="kpi-label" style="grid-column:1/-1">Kutilgan yetkazish sanasi<input id="po-date" type="date" style="display:block;width:100%;margin-top:5px"></label>
+        </div>
+        <div class="toolbar" style="margin-top:10px"><button id="po-create" class="primary">Draft yaratish</button><span id="po-create-status" class="muted" role="status"></span></div>
+      </div>
+      <div class="card"><div class="chart-title">Xarid buyurtmalari</div><div class="toolbar" style="margin-top:10px"><input id="orders-search" type="search" placeholder="Mahsulot, SKU yoki buyurtma bo‘yicha qidirish…" autocomplete="off"><select id="orders-status-filter" aria-label="Buyurtma holati"><option value="all">Barcha buyurtmalar</option><option value="open">Faqat ochiq buyurtmalar</option></select></div><div class="table-wrap" style="display:block;margin-top:12px"><table class="table"><thead><tr><th>Buyurtma</th><th>Mahsulot</th><th>Yetkazib beruvchi</th><th>Miqdor</th><th>Sana</th><th>Holat</th><th>Amal</th></tr></thead><tbody id="orders-table"></tbody></table></div><div class="mobile-list" id="orders-mobile"></div></div>
       <div class="card" style="margin-top:12px"><div class="chart-title">Yetkazib beruvchilar</div><div id="suppliers-list" class="alert-list"></div></div>
     </section>
     <section id="excel-view" hidden>
