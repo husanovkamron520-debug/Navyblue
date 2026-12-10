@@ -62,6 +62,12 @@ def normalize_payload(payload):
             if not isinstance(unit, str) or len(unit.strip()) > 32:
                 raise ImportValidationError(f"{index}-qatorda birlik noto'g'ri.")
             unit = "".join(ch for ch in unit.strip() if ord(ch) >= 32 and ord(ch) != 127) or None
+        color = sc_catalog.normalize_variant_value(row.get("color"))
+        size = sc_catalog.normalize_variant_value(row.get("size"))
+        parent_sku = sc_catalog.normalize_variant_value(row.get("parent_sku"))
+        for field, value in (("color", color), ("size", size), ("parent_sku", parent_sku)):
+            if value is not None and len(value) > 128:
+                raise ImportValidationError(f"{index}-qatorda {field} 128 belgidan oshmasin.")
         if sku.casefold() in seen:
             raise ImportValidationError(f"{index}-qatorda takroriy SKU bor.")
         seen.add(sku.casefold())
@@ -81,7 +87,8 @@ def normalize_payload(payload):
             return parsed
 
         clean.append({
-            "sku": sku, "name": name.strip(), "unit": unit,
+            "sku": sku, "name": name.strip(), "unit": sc_catalog.normalize_unit(unit),
+            "color": color, "size": size, "parent_sku": parent_sku,
             "quantity": number("quantity"),
             "unit_cost": number("unit_cost", optional=True),
             "reorder_point": number("reorder_point", optional=True),
@@ -116,8 +123,17 @@ def mutate_inventory(snapshot, rows, source_name="inventory-import", source_shee
         if existing_key is None:
             product = {
                 "sku": sku, "name": row["name"], "quantity": row["quantity"],
-                "unit": row["unit"] or "pcs", "created_at": now, "updated_at": now,
+                "unit": row["unit"] or "dona", "created_at": now, "updated_at": now,
             }
+            if row["color"] is not None:
+                product["variant_color"] = row["color"]
+            if row["size"] is not None:
+                product["variant_size"] = row["size"]
+            if row["parent_sku"] is not None:
+                product["parent_sku"] = row["parent_sku"]
+            label = sc_catalog.variant_label(row["color"], row["size"])
+            if label:
+                product["variant_label"] = label
             if row["unit_cost"] is not None:
                 product["unit_cost"] = row["unit_cost"]
             if row["reorder_point"] is not None:
@@ -150,6 +166,16 @@ def mutate_inventory(snapshot, rows, source_name="inventory-import", source_shee
             if row["unit"] is not None and product.get("unit") != row["unit"]:
                 product["unit"] = row["unit"]
                 changed_fields.append("unit")
+            for field, target in (("color", "variant_color"), ("size", "variant_size"), ("parent_sku", "parent_sku")):
+                if row[field] is not None and product.get(target) != row[field]:
+                    product[target] = row[field]
+                    changed_fields.append(target)
+            if row["color"] is not None or row["size"] is not None:
+                label = sc_catalog.variant_label(row["color"] or product.get("variant_color"),
+                                                 row["size"] or product.get("variant_size"))
+                if label and product.get("variant_label") != label:
+                    product["variant_label"] = label
+                    changed_fields.append("variant_label")
             if row["unit_cost"] is not None:
                 try:
                     old_cost = float(product.get("unit_cost"))
