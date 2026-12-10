@@ -1541,6 +1541,7 @@ def run_health_server():
                 return
             allowed_paths = {
                 "/sc-api/v1/bootstrap", "/sc-api/v1/dashboard", "/sc-api/v1/inventory",
+                "/sc-api/v1/inventory/groups",
                 "/sc-api/v1/analytics/demand", "/sc-api/v1/analytics/abc",
                 "/sc-api/v1/analytics/eoq", "/sc-api/v1/analytics/replenishment",
                 "/sc-api/v1/analytics/inventory-finance",
@@ -1611,6 +1612,8 @@ def run_health_server():
                     page=_int_arg("page", 1),
                     page_size=_int_arg("page_size", 10),
                 )
+            elif parsed.path == "/sc-api/v1/inventory/groups":
+                result = sc_api.list_inventory_groups(snapshot)
             elif inventory_detail:
                 sku = parsed.path[len("/sc-api/v1/inventory/"):].strip("/")
                 result = sc_api.get_inventory_detail(snapshot, sku)
