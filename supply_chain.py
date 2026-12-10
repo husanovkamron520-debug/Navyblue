@@ -389,6 +389,14 @@ def _find_item(items: dict[str, dict[str, Any]], text: str, id_keys: bool = True
         name_hits = _word_hits(name, tokens)
         score += len(name_hits) * 3
         hits |= name_hits
+        variant_label = str(item.get("variant_label") or " ".join(
+            str(item.get(field) or "") for field in ("variant_color", "variant_size")
+        )).strip()
+        if variant_label and _norm(variant_label) in t:
+            score += 25
+        variant_hits = _word_hits(variant_label, tokens) if variant_label else set()
+        score += len(variant_hits) * 5
+        hits |= variant_hits
         if score > 0:
             scored.append((score, item, hits))
     if not scored:
@@ -405,7 +413,7 @@ def _need_product(data: dict[str, Any], text: str) -> tuple[dict[str, Any], set[
     if product:
         return product, hits
     if ambiguous:
-        names = " / ".join(str(p.get("name")) for p in ambiguous[:5])
+        names = " / ".join(str(p.get("name")) + ((" — " + str(p.get("variant_label"))) if p.get("variant_label") else "") for p in ambiguous[:5])
         raise ValueError(f"Qaysi mahsulot? Bir nechtasi mos keldi: {names}. Nomini aniqroq yozing.")
     have = ", ".join(str(p.get("name")) for p in list(data["products"].values())[:8]) or "hali mahsulot yo'q"
     raise ValueError(f"Mahsulot topilmadi. Mavjud mahsulotlar: {have}. Yangisini «➕ Mahsulot» orqali qo'shing.")
