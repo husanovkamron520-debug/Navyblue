@@ -58,7 +58,7 @@
 
     .nav{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}.nav button{flex:0 0 auto}
     .nav button[data-view="logistics"],.nav button[data-view="excel"],.nav button[data-view="reports"]{display:none}
-    .nav button[data-view="dashboard"],.nav button[data-view="inventory"],.nav button[data-view="procurement"],.nav button[data-view="analytics"],.nav button[data-view="ai"]{display:block}
+    .nav button[hidden]{display:none!important}.nav button[data-view="dashboard"],.nav button[data-view="inventory"],.nav button[data-view="procurement"],.nav button[data-view="analytics"],.nav button[data-view="ai"]{display:block}
     .more-menu{display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 14px;padding:10px;background:var(--white);border:1px solid var(--line);border-radius:12px}
     .more-menu[hidden]{display:none}.more-menu button{border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:9px;padding:9px 12px;font-weight:650}
     .archive-icon{border:1px solid var(--line);background:var(--paper);color:var(--muted);border-radius:9px;width:34px;height:34px;font-size:19px;line-height:1}
@@ -133,8 +133,8 @@
   <nav class="nav" id="app-nav" aria-label="Asosiy bo‘limlar">
     <button class="active" data-view="dashboard">Dashboard</button>
     <button data-view="inventory">Ombor</button>
-    <button data-view="analytics">Analytics</button>
     <button data-view="procurement">Xarid</button>
+    <button data-view="analytics">Analytics</button>
     <button data-view="logistics">Logistika</button>
     <button data-view="excel">Excel Workspace</button>
     <button data-view="reports">Hisobotlar</button>
@@ -227,7 +227,7 @@
     <section id="procurement-view" hidden>
       <div class="section-head"><div><h2>Xarid va yetkazib beruvchilar</h2><p>Buyurtmalar holati va ta’minotchi ko‘rsatkichlari</p></div><button class="retry" id="procurement-refresh">Yangilash</button></div>
       <div class="card" style="margin-bottom:12px"><div class="chart-title">Xarid ehtiyoji va kutilayotgan zaxira</div><div class="chart-sub">Draft — hali tasdiqlanmagan; Ordered — yetkazib berishga yuborilgan. Xarid tavsiyasi ikkisini ham hisobga oladi. Ortiqcha zaxira indikatori esa 90 kunlik prognoz va tasdiqlangan inbound asosida hisoblanadi.</div><div id="procurement-capital-summary" class="alert-list"></div><div id="procurement-replenishment" class="alert-list"></div></div>
-      <div class="card"><div class="chart-title">Xarid buyurtmalari</div><div class="toolbar" style="margin-top:10px"><input id="orders-search" type="search" placeholder="Mahsulot, SKU yoki buyurtma bo‘yicha qidirish…" autocomplete="off"></div><div class="table-wrap" style="display:block;margin-top:12px"><table class="table"><thead><tr><th>Buyurtma</th><th>Mahsulot</th><th>Yetkazib beruvchi</th><th>Miqdor</th><th>Sana</th><th>Holat</th></tr></thead><tbody id="orders-table"></tbody></table></div><div class="mobile-list" id="orders-mobile"></div></div>
+      <div class="card"><div class="chart-title">Xarid buyurtmalari</div><div class="toolbar" style="margin-top:10px"><input id="orders-search" type="search" placeholder="Mahsulot, SKU yoki buyurtma bo‘yicha qidirish…" autocomplete="off"><select id="orders-status-filter" aria-label="Buyurtma holati"><option value="all">Barcha buyurtmalar</option><option value="open">Faqat ochiq buyurtmalar</option></select></div><div class="table-wrap" style="display:block;margin-top:12px"><table class="table"><thead><tr><th>Buyurtma</th><th>Mahsulot</th><th>Yetkazib beruvchi</th><th>Miqdor</th><th>Sana</th><th>Holat</th></tr></thead><tbody id="orders-table"></tbody></table></div><div class="mobile-list" id="orders-mobile"></div></div>
       <div class="card" style="margin-top:12px"><div class="chart-title">Yetkazib beruvchilar</div><div id="suppliers-list" class="alert-list"></div></div>
     </section>
     <section id="excel-view" hidden>
@@ -499,7 +499,7 @@
       ["Faol jo‘natmalar",k.active_shipment_count||0],
       ["Miqdori noma’lum SKU",k.unknown_stock_count||0]
     ];
-    rows.forEach(([label,value],index)=>{const item=el("div","alert");item.append(el("strong","",label),el("span",Number(value)>0?"pill":"pill good",fmt(value)));item.tabIndex=0;item.setAttribute("role","button");item.setAttribute("aria-label",label+" — ro‘yxatni ochish");const go=()=>{if(index===0){page=1;$("search").value="";$("status").value="low";switchView("inventory");}else if(index===1){$("orders-search").value="";switchView("procurement");}else if(index===2){switchView("logistics");}else{page=1;$("status").value="all";$("search").value="";switchView("inventory");}};item.addEventListener("click",go);item.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();go();}});root.append(item);});
+    rows.forEach(([label,value],index)=>{const item=el("div","alert");item.append(el("strong","",label),el("span",Number(value)>0?"pill":"pill good",fmt(value)));item.tabIndex=0;item.setAttribute("role","button");item.setAttribute("aria-label",label+" — ro‘yxatni ochish");const go=()=>{if(index===0){page=1;$("search").value="";$("status").value="low";switchView("inventory");}else if(index===1){$("orders-search").value="";$("orders-status-filter").value="open";switchView("procurement");}else if(index===2){switchView("logistics");}else{page=1;$("status").value="all";$("search").value="";switchView("inventory");}};item.addEventListener("click",go);item.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();go();}});root.append(item);});
   }
   async function loadDashboard() {
     const result=await api("/sc-api/v1/dashboard"); const k=result.kpis;
@@ -895,7 +895,7 @@
     else if(!replenishment.items.length)rl.append(el("div","muted","Mahsulotlar topilmadi."));
   }
   let procurementOrders=[];
-  function renderProcurementOrders(){const q=($("orders-search")?.value||"").trim().toLocaleLowerCase();const rows=procurementOrders.filter(o=>[o.id,o.product_name,o.sku,o.supplier_name,o.status].some(v=>String(v||"").toLocaleLowerCase().includes(q)));const table=$("orders-table");table.replaceChildren();const mobile=$("orders-mobile");mobile.replaceChildren();rows.forEach(o=>{const tr=el("tr","");[o.id,o.product_name,o.supplier_name,fmt(o.quantity,1),o.expected_date||"—",o.status].forEach(v=>tr.append(el("td","",v)));table.append(tr);const card=el("article","product-card");card.append(el("div","name",o.product_name),el("div","muted",o.id+" · "+o.supplier_name),el("div","product-meta","Miqdor "+fmt(o.quantity,1)+" · "+(o.expected_date||"—")+" · "+o.status));mobile.append(card);});if(!rows.length){const tr=el("tr","");tr.append(el("td","muted",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));table.append(tr);mobile.append(el("div","notice",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));}}
+  function renderProcurementOrders(){const q=($("orders-search")?.value||"").trim().toLocaleLowerCase();const openOnly=$("orders-status-filter")?.value==="open";const rows=procurementOrders.filter(o=>(!openOnly||["draft","ordered"].includes(String(o.status||"").toLowerCase()))&&[o.id,o.product_name,o.sku,o.supplier_name,o.status].some(v=>String(v||"").toLocaleLowerCase().includes(q)));const table=$("orders-table");table.replaceChildren();const mobile=$("orders-mobile");mobile.replaceChildren();rows.forEach(o=>{const tr=el("tr","");[o.id,o.product_name,o.supplier_name,fmt(o.quantity,1),o.expected_date||"—",o.status].forEach(v=>tr.append(el("td","",v)));table.append(tr);const card=el("article","product-card");card.append(el("div","name",o.product_name),el("div","muted",o.id+" · "+o.supplier_name),el("div","product-meta","Miqdor "+fmt(o.quantity,1)+" · "+(o.expected_date||"—")+" · "+o.status));mobile.append(card);});if(!rows.length){const tr=el("tr","");tr.append(el("td","muted",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));table.append(tr);mobile.append(el("div","notice",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));}}
   async function loadProcurement() {
     const [orders,suppliers,replenishment]=await Promise.all([api("/sc-api/v1/procurement/orders?page_size=50"),api("/sc-api/v1/procurement/suppliers"),api("/sc-api/v1/analytics/replenishment")]);
     procurementOrders=Array.isArray(orders.items)?orders.items:[];renderProcurementOrders();
@@ -1372,7 +1372,7 @@
   }
   document.querySelectorAll(".nav button[data-view]").forEach(b=>b.addEventListener("click",()=>{$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");switchView(b.dataset.view);}));
   $("more-nav").addEventListener("click",()=>{const open=$("more-menu").hidden;$("more-menu").hidden=!open;$("more-nav").setAttribute("aria-expanded",String(open));});
-  $("orders-search").addEventListener("input",renderProcurementOrders);
+  $("orders-search").addEventListener("input",renderProcurementOrders);$("orders-status-filter").addEventListener("change",renderProcurementOrders);
   function applyTelegramTheme(){if(!tg)return;const p=tg.themeParams||{};const dark=(tg.colorScheme||"light")==="dark";document.documentElement.classList.toggle("tg-dark",dark);const map={bg_color:"--paper",secondary_bg_color:"--white",text_color:"--ink",hint_color:"--muted",link_color:"--blue",button_color:"--navy2",destructive_text_color:"--red"};Object.entries(map).forEach(([key,variable])=>{if(p[key])document.documentElement.style.setProperty(variable,p[key]);});if(p.bg_color)document.querySelector('meta[name="theme-color"]')?.setAttribute("content",p.bg_color);}
   applyTelegramTheme();try{tg?.onEvent("themeChanged",applyTelegramTheme);}catch(_){}
   document.addEventListener("click",event=>{if(!$("more-menu").contains(event.target)&&event.target!==$("more-nav")){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");}});
