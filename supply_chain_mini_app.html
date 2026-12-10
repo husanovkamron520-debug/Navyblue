@@ -1353,9 +1353,12 @@
   }
   let procurementOrders=[],procurementProducts=[],procurementSuppliers=[];
   function poActionButtons(order){
+    const canManage=!tenantMode||["owner","admin","purchasing"].includes(tenantRole);
+    const canReceive=!tenantMode||["owner","admin"].includes(tenantRole);
+    if(!canManage)return [];
     const actions=[];
     if(order.status==="draft")actions.push(["mark_ordered","Yetkazib beruvchiga yuborish"],["cancel","Bekor qilish"]);
-    if(order.status==="ordered")actions.push(["receive","Qabul qilish"],["cancel","Bekor qilish"]);
+    if(order.status==="ordered"){if(canReceive)actions.push(["receive","Qabul qilish"]);actions.push(["cancel","Bekor qilish"]);}
     return actions.map(([action,label])=>{const button=el("button","po-action",label);button.type="button";button.dataset.action=action;button.dataset.orderId=order.id;return button;});
   }
   function renderProcurementOrders(){
