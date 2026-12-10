@@ -375,7 +375,7 @@ class ReadOnlyApiServiceTests(unittest.TestCase):
         self.assertEqual(group["unit"], "dona")
         self.assertEqual(group["inventory_value"], 170000)
         self.assertEqual(group["variant_count"], 2)
-        self.assertEqual(group["variants"][0]["sku"], "TS-BLK-L")
+        self.assertEqual({item["sku"] for item in group["variants"]}, {"TS-BLK-L", "TS-WHT-M"})
 
     def test_inventory_groups_never_sum_different_units(self):
         snapshot = {"products": {
