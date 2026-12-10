@@ -881,7 +881,7 @@ def list_inventory(snapshot: dict, search: str = "", status: str = "all",
         row["reorder_multiple"] = round(qty / reorder, 2) if qty is not None and reorder is not None and reorder > 0 else None
     query = str(search or "").strip().casefold()
     if query:
-        rows = [r for r in rows if query in r["sku"].casefold() or query in r["name"].casefold()]
+        rows = [r for r in rows if query in r["sku"].casefold() or query in r["name"].casefold() or query in str(r.get("variant_label") or "").casefold()]
     if status == "low":
         rows = [r for r in rows if r["quantity"] is not None and r["reorder_point"] is not None and r["quantity"] <= r["reorder_point"]]
     elif status == "healthy":
