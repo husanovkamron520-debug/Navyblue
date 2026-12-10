@@ -57,7 +57,7 @@
     @media print{body{background:#fff!important;color:#111!important}.shell{display:none!important}#print-area{display:block!important;position:absolute;inset:0;width:100%;padding:20px;font:12px/1.4 Arial,sans-serif;color:#111}#print-area h1{font-size:20px;margin:0 0 4px}#print-area .print-meta{color:#555;margin-bottom:18px}#print-area table{width:100%;border-collapse:collapse}#print-area th,#print-area td{border:1px solid #cbd5e1;padding:7px;text-align:left;overflow-wrap:anywhere}#print-area th{background:#eef2f7!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}#print-area tr{break-inside:avoid}}
 
     .nav{flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}.nav button{flex:0 0 auto}
-    .nav button[data-view="logistics"],.nav button[data-view="excel"],.nav button[data-view="reports"]{display:none}
+
     .nav button[hidden]{display:none!important}.nav button[data-view="dashboard"],.nav button[data-view="inventory"],.nav button[data-view="procurement"],.nav button[data-view="analytics"],.nav button[data-view="ai"]{display:block}
     .more-menu{display:flex;gap:8px;flex-wrap:wrap;margin:-8px 0 14px;padding:10px;background:var(--white);border:1px solid var(--line);border-radius:12px}
     .more-menu[hidden]{display:none}.more-menu button{border:1px solid var(--line);background:var(--white);color:var(--ink);border-radius:9px;padding:9px 12px;font-weight:650}
@@ -67,7 +67,7 @@
     .alert[role="button"]{cursor:pointer;transition:transform .12s ease,border-color .12s ease}.alert[role="button"]:active{transform:scale(.99)}.alert[role="button"]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
     @media(max-width:760px){body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}.shell{padding-bottom:12px}
       #app-nav{position:fixed;z-index:40;left:0;right:0;bottom:0;margin:0;padding:8px 7px calc(8px + env(safe-area-inset-bottom,0px));background:var(--white);border-top:1px solid var(--line);box-shadow:0 -5px 20px rgba(16,35,63,.09);gap:4px;justify-content:space-around}
-      #app-nav button{flex:1 1 0;min-width:0;padding:9px 3px;border-radius:10px;font-size:10px;white-space:nowrap}#app-nav button#more-nav{display:block}
+      #app-nav button{flex:1 1 0;min-width:0;padding:9px 3px;border-radius:10px;font-size:10px;white-space:nowrap}#app-nav button#more-nav{display:block}.nav button[data-view="logistics"],.nav button[data-view="excel"],.nav button[data-view="reports"]{display:none}
       #more-menu{position:fixed;z-index:39;left:10px;right:10px;bottom:calc(72px + env(safe-area-inset-bottom,0px));margin:0;box-shadow:0 8px 28px rgba(16,35,63,.16)}.product-card .product-meta{gap:7px}
     }
     @media(min-width:761px){#more-nav{display:none}.more-menu{display:none!important}}
@@ -1370,7 +1370,7 @@
     if(view==="excel")loadImportHistory().catch(e=>$("excel-history").replaceChildren(el("div","alert error",e.message)));
     if(view==="reports")$("report-status").textContent="Hisobotlar tayyor. Kerakli eksport turini tanlang.";
   }
-  document.querySelectorAll(".nav button[data-view]").forEach(b=>b.addEventListener("click",()=>{$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");switchView(b.dataset.view);}));
+  document.querySelectorAll(".nav button[data-view], .more-menu button[data-view]").forEach(b=>b.addEventListener("click",()=>{$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");switchView(b.dataset.view);}));
   $("more-nav").addEventListener("click",()=>{const open=$("more-menu").hidden;$("more-menu").hidden=!open;$("more-nav").setAttribute("aria-expanded",String(open));});
   $("orders-search").addEventListener("input",renderProcurementOrders);$("orders-status-filter").addEventListener("change",renderProcurementOrders);
   function applyTelegramTheme(){if(!tg)return;const p=tg.themeParams||{};const dark=(tg.colorScheme||"light")==="dark";document.documentElement.classList.toggle("tg-dark",dark);const map={bg_color:"--paper",secondary_bg_color:"--white",text_color:"--ink",hint_color:"--muted",link_color:"--blue",button_color:"--navy2",destructive_text_color:"--red"};Object.entries(map).forEach(([key,variable])=>{if(p[key])document.documentElement.style.setProperty(variable,p[key]);});if(p.bg_color)document.querySelector('meta[name="theme-color"]')?.setAttribute("content",p.bg_color);}
