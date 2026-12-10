@@ -101,7 +101,7 @@
     .tenant-summary-info div span{font-size:11px;color:var(--muted);margin-top:2px}
     .tenant-manage-button{border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);padding:9px 12px;font-weight:700;white-space:nowrap}
     .tenant-management[hidden]{display:none!important}
-    .tenant-management:not([hidden]){position:fixed;inset:0;z-index:70;background:rgba(4,12,23,.62);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+    .tenant-management.modal-open{position:fixed;inset:0;z-index:70;background:rgba(4,12,23,.62);display:flex;align-items:flex-end;justify-content:center;padding:12px}
     .tenant-modal-card{width:100%;max-width:620px;max-height:88dvh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:16px}
     .tenant-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
     .tenant-modal-head h2{font-size:17px;margin:0}.tenant-modal-head p{font-size:12px;color:var(--muted);margin:3px 0 0}
@@ -141,7 +141,7 @@
       #app-nav button span{font-size:10px;line-height:1.15;font-weight:650;white-space:nowrap}
       #app-nav button.active{color:#2563eb!important;background:transparent!important}
       #app-nav button.desktop-secondary{display:none!important}
-      .tenant-management:not([hidden]){align-items:flex-end;padding:0}
+      .tenant-management.modal-open{align-items:flex-end;padding:0}
       .tenant-modal-card{border-radius:20px 20px 0 0;max-height:90dvh;padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px))}
       .tenant-management .two{grid-template-columns:1fr}
       .tenant-summary{padding:2px 0}
@@ -150,7 +150,7 @@
       #app-nav button.desktop-secondary{display:flex}
       #app-nav button svg{display:none}
       .more-menu:not([hidden]){align-items:center}
-      .tenant-management:not([hidden]){align-items:center}
+      .tenant-management.modal-open{align-items:center}
     }
 
 
@@ -1484,10 +1484,10 @@
   function applyTelegramTheme(){if(!tg)return;const p=tg.themeParams||{};const dark=(tg.colorScheme||"light")==="dark";document.documentElement.classList.toggle("tg-dark",dark);const map={bg_color:"--paper",secondary_bg_color:"--white",text_color:"--ink",hint_color:"--muted",link_color:"--blue",button_color:"--navy2",destructive_text_color:"--red"};Object.entries(map).forEach(([key,variable])=>{if(p[key])document.documentElement.style.setProperty(variable,p[key]);});if(p.bg_color)document.querySelector('meta[name="theme-color"]')?.setAttribute("content",p.bg_color);}
   applyTelegramTheme();try{tg?.onEvent("themeChanged",applyTelegramTheme);}catch(_){}
   document.addEventListener("click",event=>{if(!$("more-menu").contains(event.target)&&event.target!==$("more-nav")){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");}});
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");if(tenantMode)$("tenant-management").hidden=true;}});
-  $("tenant-manage-open").addEventListener("click",()=>{$("tenant-management").hidden=false;});
-  $("tenant-manage-close").addEventListener("click",()=>{$("tenant-management").hidden=true;});
-  $("tenant-management").addEventListener("click",event=>{if(event.target===$("tenant-management")&&tenantMode)$("tenant-management").hidden=true;});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");if(tenantMode){$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");}}});
+  $("tenant-manage-open").addEventListener("click",()=>{$("tenant-management").hidden=false;$("tenant-management").classList.add("modal-open");});
+  $("tenant-manage-close").addEventListener("click",()=>{$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");});
+  $("tenant-management").addEventListener("click",event=>{if(event.target===$("tenant-management")&&tenantMode){$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");}});
   $("tenant-select").addEventListener("click",async()=>{
     try{await activateTenantCompany($("tenant-company").value);await refreshAll();}
     catch(error){$("tenant-status").textContent="Korxonaga ulanib bo‘lmadi: "+error.message;}
