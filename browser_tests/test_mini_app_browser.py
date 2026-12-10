@@ -224,7 +224,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.on("dialog", lambda dialog: dialog.accept())
         self._open_app()
         self._navigate("Xarid")
-        self.page.locator("#po-product option").nth(1).wait_for()
+        self.page.wait_for_function("document.querySelectorAll('#po-product option').length > 1")
         self.page.locator("#po-product").select_option("SKU-001")
         self.page.locator("#po-supplier").select_option("SUP-001")
         self.page.locator("#po-quantity").fill("2")
