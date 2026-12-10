@@ -1217,6 +1217,8 @@ def _pdf_bytes(data: dict[str, Any], only: Any = None) -> bytes:
 
     def safe_cell(value: Any, header: bool = False):
         raw = str(value if value is not None else "")
+        if font_name == "Helvetica":
+            raw = raw.replace("ʻ", "'").replace("ʼ", "'")
         raw = raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         raw = raw.replace("\\n", "<br/>").replace("\n", "<br/>")
         return Paragraph(raw, styles["HeadNB" if header else "CellNB"])
