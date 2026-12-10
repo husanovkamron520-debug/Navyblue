@@ -1934,22 +1934,25 @@ def _create_ai_draft_orders(data: dict[str, Any], candidates: list[dict[str, Any
         supplier = suppliers.get(supplier_id)
         if not isinstance(supplier, dict) or not supplier.get("id"):
             raise ValueError(f"{item.get('name', item['sku'])}: bitta asosiy yetkazib beruvchi aniq belgilanmagan.")
-        price = _safe_num(product.get("unit_cost"))
-        qty = _safe_num(item.get("quantity"))
+        price = _money_value(product.get("unit_cost"))
+        qty = _purchase_quantity_for_unit(item.get("quantity"), product.get("unit", "dona"))
         if price <= 0:
             raise ValueError(f"{item.get('name')}: xarid narxi kiritilmagan. Avval mahsulot narxini to‘ldiring.")
         if qty <= 0 or not math.isfinite(qty):
             raise ValueError(f"{item.get('name')}: buyurtma miqdori noto‘g‘ri.")
         lead_days = max(0, int(_safe_num(supplier.get("lead_time_days"))))
+        expected_date = (today + timedelta(days=lead_days)).isoformat()
+        if _find_matching_draft_order(data, item["sku"], supplier["id"], qty, price, expected_date):
+            continue
         prepared.append({
             "id": "PO-" + uuid.uuid4().hex[:8].upper(),
             "sku": item["sku"], "supplier_id": supplier["id"],
             "quantity": qty, "unit_price": price,
-            "expected_date": (today + timedelta(days=lead_days)).isoformat(),
+            "expected_date": expected_date,
             "status": "draft", "created_at": _now(), "source": "ai_auto_cart",
         })
     if not prepared:
-        raise ValueError("Savatchada qoralama yaratish mumkin bo‘lgan mahsulot yo‘q.")
+        raise ValueError("Savatchadagi barcha buyurtmalar uchun aynan bir xil ochiq draft mavjud. Takroriy buyurtmalar yaratilmadi.")
     data.setdefault("orders", []).extend(prepared)
     return [str(order["id"]) for order in prepared]
 
