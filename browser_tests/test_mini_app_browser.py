@@ -189,7 +189,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#variant-edit-color").fill("Oq")
         self.page.locator("#variant-edit-size").fill("41")
         self.page.get_by_role("button", name="Saqlash", exact=True).last.click()
-        self.page.locator("#variant-edit-modal[hidden]").wait_for(timeout=10000)
+        self.page.locator("#variant-edit-modal").wait_for(state="hidden", timeout=10000)
         self.assertTrue(hasattr(self, "import_payload"))
         self.assertEqual(self.import_payload["source_name"], "mini-app-variant-edit")
         row = self.import_payload["rows"][0]
