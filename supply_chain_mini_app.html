@@ -1416,7 +1416,7 @@
   async function loadProcurement() {
     const [orders,suppliers,replenishment,inventory]=await Promise.all([api("/sc-api/v1/procurement/orders?page_size=50"),api("/sc-api/v1/procurement/suppliers"),api("/sc-api/v1/analytics/replenishment"),api("/sc-api/v1/inventory?page=1&page_size=100")]);
     if(inventory.data_version!=null)inventoryVersion=Number(inventory.data_version);
-    procurementProducts=await fetchAllPages("/sc-api/v1/inventory");
+    procurementProducts=Array.isArray(inventory.items)?inventory.items:[];
     procurementSuppliers=Array.isArray(suppliers.items)?suppliers.items:[];
     renderPurchaseOrderInputs();
     procurementOrders=Array.isArray(orders.items)?orders.items:[];renderProcurementOrders();
