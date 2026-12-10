@@ -40,6 +40,7 @@ class MiniAppBrowserTests(unittest.TestCase):
     def setUp(self):
         self.api_calls = []
         self.import_history = []
+        self.po_payloads = []
         self.context = self.browser.new_context(viewport={"width": 390, "height": 844}, accept_downloads=True)
         self.context.add_init_script("""
             Object.defineProperty(window, "print", {
@@ -78,6 +79,13 @@ class MiniAppBrowserTests(unittest.TestCase):
             route.fulfill(status=401, json={"error": {"message": "Unauthorized"}})
             return
 
+        if request.method == "POST" and path == "/sc-api/v1/procurement/orders/mutate":
+            self.po_payloads.append(json.loads(request.post_data or "{}"))
+            route.fulfill(status=200, json={"data": {"data": {
+                "action": self.po_payloads[-1].get("action"),
+                "message": "Buyurtma qabul qilindi. AVCO yangilandi.",
+            }, "data_version": 2, "replayed": False}})
+            return
         if request.method == "POST" and path == "/sc-api/v1/inventory/import":
             self.import_payload = json.loads(request.post_data or "{}")
             time.sleep(0.25)
@@ -101,7 +109,7 @@ class MiniAppBrowserTests(unittest.TestCase):
             search = query.get("search", [""])[0].lower()
             if search:
                 items = [item for item in items if search in item["sku"].lower() or search in item["name"].lower()]
-            data = {"items": items, "pagination": {"page": 1, "pages": 1, "total": len(items)}}
+            data = {"data_version": 1, "items": items, "pagination": {"page": 1, "pages": 1, "total": len(items)}}
         elif path == "/sc-api/v1/inventory/groups":
             data = {"groups": [{
                 "parent_sku": "TS-01", "name": "Futbolka", "variant_count": 2,
@@ -210,6 +218,29 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertIn("Oylik talab: 18 dona", card.inner_text())
         self.assertIn("Tasdiqlangan kirim: 3 dona", card.inner_text())
         self.assertIn("Xarid signali: 4 dona", card.inner_text())
+
+    def test_purchase_order_create_and_receive_use_versioned_lifecycle(self):
+        from datetime import date, timedelta
+        self.page.on("dialog", lambda dialog: dialog.accept())
+        self._open_app()
+        self._navigate("Xarid")
+        self.page.locator("#po-product option").nth(1).wait_for()
+        self.page.locator("#po-product").select_option("SKU-001")
+        self.page.locator("#po-supplier").select_option("SUP-001")
+        self.page.locator("#po-quantity").fill("2")
+        self.page.locator("#po-price").fill("150")
+        self.page.locator("#po-date").fill((date.today() + timedelta(days=7)).isoformat())
+        self.page.get_by_role("button", name="Draft yaratish").click()
+        self.page.get_by_text("Draft yaratildi. Ombor qoldig‘i o‘zgarmadi.").wait_for()
+        self.assertEqual(self.po_payloads[0]["action"], "create")
+        self.assertEqual(self.po_payloads[0]["sku"], "SKU-001")
+        self.assertEqual(self.po_payloads[0]["expected_version"], 1)
+        self.assertTrue(self.po_payloads[0]["operation_id"])
+        receive = self.page.get_by_role("button", name="Qabul qilish", exact=True)
+        receive.click()
+        self.assertEqual(self.po_payloads[-1]["action"], "receive")
+        self.assertEqual(self.po_payloads[-1]["order_id"], "PO-001")
+        self.assertEqual(self.po_payloads[-1]["expected_version"], 1)
 
     def test_variant_metadata_edit_keeps_stock_quantity_and_unit_unchanged(self):
         self._open_app()
