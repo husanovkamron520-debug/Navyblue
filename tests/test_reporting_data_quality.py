@@ -62,5 +62,45 @@ class ReportingDataQualityTests(unittest.TestCase):
             self.assertIn('s="1"', sheet)
 
 
+    def test_expired_draft_does_not_block_new_replenishment(self):
+        today = __import__("datetime").date(2026, 12, 10)
+        self.assertIsNone(supply_chain._active_draft_for_sku(self.data, "P-001", today=today))
+        self.assertEqual(supply_chain._open_order_quantity(self.data, "P-001"), 0)
+
+    def test_active_draft_blocks_any_second_draft_for_same_sku(self):
+        self.data["orders"][0]["expected_date"] = "2026-12-20"
+        active = supply_chain._active_draft_for_sku(
+            self.data, "P-001", today=__import__("datetime").date(2026, 12, 10)
+        )
+        self.assertEqual(active["id"], "PO-1")
+        self.assertEqual(supply_chain._open_order_quantity(self.data, "P-001"), 2000)
+
+    def test_forecast_ceil_and_overdue_draft_exclusion(self):
+        self.data["products"]["P-001"].update({"quantity": 0, "reorder_point": 10, "unit": "qop"})
+        self.data["demand_history"] = [
+            {"sku": "P-001", "month": "2026-09", "quantity": 100},
+            {"sku": "P-001", "month": "2026-10", "quantity": 101},
+            {"sku": "P-001", "month": "2026-11", "quantity": 102},
+        ]
+        metrics = next(x for x in supply_chain._computed_metrics(self.data) if x["sku"] == "P-001")
+        # The existing draft is overdue and must not reduce the replenishment recommendation.
+        self.assertEqual(metrics["recommended_purchase_quantity"], 112.0)
+        self.assertEqual(metrics["weighted_monthly_demand"], 102.0)
+
+    def test_duplicate_draft_audit_is_read_only_and_lists_candidate_ids(self):
+        self.data["orders"].append(dict(self.data["orders"][0], id="PO-2", created_at="2026-12-03"))
+        before = [dict(x) for x in self.data["orders"]]
+        audit = supply_chain._duplicate_draft_audit(self.data)
+        self.assertEqual(len(audit), 2)
+        self.assertEqual(audit[1][1], "PO-1")
+        self.assertEqual(audit[1][2], "PO-2")
+        self.assertEqual(self.data["orders"], before)
+
+    def test_forecast_heading_uses_compact_date_label(self):
+        tables = supply_chain._report_tables(self.data)
+        self.assertIn("Tugash sanasi", tables["Prognoz"][0])
+        self.assertNotIn("Taxminiy tugash sanasi", tables["Prognoz"][0])
+
+
 if __name__ == "__main__":
     unittest.main()
