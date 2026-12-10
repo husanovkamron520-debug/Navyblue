@@ -276,8 +276,11 @@ _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _MONTH_RE = re.compile(r"\b(\d{4})-(\d{2})\b")
 _UNITS = {"kg": "kg", "kilo": "kg", "kilogramm": "kg", "g": "g", "gr": "g", "gramm": "g", "t": "t", "tonna": "t", "tn": "t",
-          "dona": "dona", "ta": "dona", "sht": "dona", "litr": "L", "l": "L", "L": "L", "metr": "m", "m": "m", "quti": "quti",
-          "paket": "paket", "rulon": "rulon", "pachka": "pachka", "qop": "qop", "bochka": "bochka", "palet": "palet"}
+          "dona": "dona", "ta": "dona", "sht": "dona", "pcs": "dona", "pc": "dona",
+          "litr": "L", "l": "L", "metr": "m", "m": "m", "ml": "ml", "cm": "cm", "mm": "mm", "km": "km",
+          "juft": "juft", "pair": "juft", "quti": "quti", "box": "quti",
+          "paket": "paket", "pack": "paket", "rulon": "rulon", "roll": "rulon",
+          "pachka": "pachka", "qop": "qop", "bochka": "bochka", "palet": "palet"}
 def _convert_movement_quantity(quantity: float, input_unit: str | None, product_unit: str) -> float:
     """Convert compatible physical units; never convert units into variant sizes."""
     source = sc_catalog.normalize_unit(input_unit or product_unit)
@@ -394,7 +397,11 @@ def _find_item(items: dict[str, dict[str, Any]], text: str, id_keys: bool = True
         )).strip()
         if variant_label and _norm(variant_label) in t:
             score += 25
-        variant_hits = _word_hits(variant_label, tokens) if variant_label else set()
+        variant_hits = set()
+        if variant_label:
+            for variant_word in _words(variant_label):
+                if variant_word in tokens:
+                    variant_hits.add(variant_word)
         score += len(variant_hits) * 5
         hits |= variant_hits
         if score > 0:
@@ -492,7 +499,7 @@ def _parse_add_product(data: dict[str, Any], text: str) -> str:
     if qty is None:
         raise ValueError("Miqdorni ham yozing. Masalan: Paxta ipi 1200 kg")
     sku = _next_id(data["products"], "P")
-    product = {"sku": sku, "name": name, "quantity": qty, "unit": unit or "dona", "reorder_point": given.get("reorder_point", 0.0),
+    product = {"sku": sku, "name": name, "quantity": qty, "unit": sc_catalog.normalize_unit(unit, "dona"), "reorder_point": given.get("reorder_point", 0.0),
                "unit_cost": given.get("unit_cost", 0.0), "annual_demand": given.get("annual_demand", 0.0),
                "order_cost": given.get("order_cost", 0.0), "holding_cost": given.get("holding_cost", 0.0),
                **({"safety_stock": given["safety_stock"]} if "safety_stock" in given else {}),
