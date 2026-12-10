@@ -348,6 +348,8 @@
           <label class="kpi-label">Birlik<select id="map-unit" disabled></select></label>
           <label class="kpi-label">Birlik narxi<select id="map-cost" disabled></select></label>
           <label class="kpi-label">Reorder point<select id="map-reorder" disabled></select></label>
+          <label class="kpi-label">Rang (ixtiyoriy)<select id="map-color" disabled></select></label>
+          <label class="kpi-label">O‘lcham (ixtiyoriy)<select id="map-size" disabled></select></label>
         </div>
       </div>
       <div class="grid" id="excel-kpis" style="margin-top:12px">
@@ -1144,7 +1146,9 @@
     quantity:["quantity","qty","stock","on hand","miqdor","soni","qoldiq","ombordagi qoldiq","остаток","количество","кол-во"],
     unit:["unit","uom","unit of measure","measure","birlik","o'lchov birligi","olchov birligi","единица","ед. изм."],
     cost:["unit cost","unit_cost","cost","price","narx","birlik narxi","tannarx","цена","себестоимость"],
-    reorder:["reorder point","reorder_point","rop","min stock","qayta buyurtma","qayta buyurtma nuqtasi","minimal qoldiq","минимальный остаток"]
+    reorder:["reorder point","reorder_point","rop","min stock","qayta buyurtma","qayta buyurtma nuqtasi","minimal qoldiq","минимальный остаток"],
+    color:["color","colour","rang","цвет"],
+    size:["size","variant size","o'lcham","olcham","razmer","размер"]
   };
   function parseCSV(text){
     const rows=[];let row=[],cell="",quoted=false;
@@ -1224,7 +1228,7 @@
     setupExcelMappings(parsed.headers);renderExcelPreview();
     $("excel-file-info").textContent=csvState.fileName+" · "+sheetName+" · "+fmt(parsed.rows.length)+" qator";
   }
-  function selectedMap(){return Object.fromEntries(["sku","name","quantity","unit","cost","reorder"].map(k=>[k,$("map-"+k).value]));}
+  function selectedMap(){return Object.fromEntries(["sku","name","quantity","unit","cost","reorder","color","size"].map(k=>[k,$("map-"+k).value]));}
   function excelNumber(raw){
     if(raw==null)return null;
     if(typeof raw==="number")return Number.isFinite(raw)?raw:null;
@@ -1245,7 +1249,7 @@
       const line=index+2;
       const get=key=>m[key]?String(r[csvState.headers.indexOf(m[key])]??"").trim():"";
       const sku=get("sku"),name=get("name"),rawQty=get("quantity"),qty=excelNumber(rawQty);
-      const unit=get("unit"),rawCost=get("cost"),cost=excelNumber(rawCost),rawReorder=get("reorder"),reorder=excelNumber(rawReorder);
+      const unit=get("unit"),color=get("color"),size=get("size"),rawCost=get("cost"),cost=excelNumber(rawCost),rawReorder=get("reorder"),reorder=excelNumber(rawReorder);
       const issues=[];
       if(!sku)issues.push("SKU bo‘sh");
       if(!name)issues.push("nom bo‘sh");
@@ -1257,7 +1261,7 @@
       if(rawReorder&&(reorder===null||reorder<0))issues.push("reorder point noto‘g‘ri");
       if(unit.length>32)issues.push("birlik nomi juda uzun");
       if(issues.length){errors.push({line,issues:issues.join(", ")});errorByLine.set(line,issues.join(", "));}
-      else valid.push({sku,name,quantity:qty,unit:unit||null,cost,reorder});
+      else valid.push({sku,name,quantity:qty,unit:unit||null,color:color||null,size:size||null,cost,reorder});
     });
     $("excel-rows").textContent=fmt(csvState.rows.length);
     $("excel-valid").textContent=fmt(valid.length);
@@ -1270,13 +1274,13 @@
     const root=$("excel-validation");root.replaceChildren();
     messages.forEach((msg,i)=>{const item=el("div","alert");item.append(el("strong","",msg),el("span",i===1&&errors.length?"pill":"pill good",i===1&&errors.length?"Tekshiruv":"Info"));root.append(item);});
     const head=$("excel-head");head.replaceChildren();const hr=el("tr","");
-    ["SKU","Mahsulot","Miqdor","Birlik","Birlik narxi","Reorder point","Holat"].forEach(v=>hr.append(el("th","",v)));head.append(hr);
+    ["SKU","Mahsulot","Miqdor","Birlik","Rang","O‘lcham","Birlik narxi","Reorder point","Holat"].forEach(v=>hr.append(el("th","",v)));head.append(hr);
     const body=$("excel-preview");body.replaceChildren();
     csvState.rows.slice(0,20).forEach((r,i)=>{
       const get=key=>m[key]?String(r[csvState.headers.indexOf(m[key])]??"").trim():"";
-      const line=i+2,sku=get("sku"),name=get("name"),qty=get("quantity"),unit=get("unit"),cost=get("cost"),reorder=get("reorder");
+      const line=i+2,sku=get("sku"),name=get("name"),qty=get("quantity"),unit=get("unit"),color=get("color"),size=get("size"),cost=get("cost"),reorder=get("reorder");
       const issue=missing.length||errorByLine.has(line);
-      const tr=el("tr","");[sku,name,qty,unit||"— (mavjud qiymat saqlanadi; yangi SKU: pcs)",cost||"—",reorder||"—",issue?"Tekshirish kerak":"Yaroqli"].forEach(v=>tr.append(el("td","",v)));body.append(tr);
+      const tr=el("tr","");[sku,name,qty,unit||"— (dona)",color||"—",size||"—",cost||"—",reorder||"—",issue?"Tekshirish kerak":"Yaroqli"].forEach(v=>tr.append(el("td","",v)));body.append(tr);
     });
     if(csvState.rows.length>20){const tr=el("tr","");tr.append(el("td","muted","Yana "+(csvState.rows.length-20)+" qator preview’da ko‘rsatilmagan"));body.append(tr);}
     renderImportDiff(valid);
@@ -1302,7 +1306,7 @@
   let importPriceSuspects=0;
   async function renderImportDiff(rows){
     const seq=++importPreviewSeq;
-    importRows=rows.map(r=>({sku:r.sku,name:r.name,quantity:r.quantity,unit:r.unit,unit_cost:r.cost,reorder_point:r.reorder}));
+    importRows=rows.map(r=>({sku:r.sku,name:r.name,quantity:r.quantity,unit:r.unit,color:r.color,size:r.size,unit_cost:r.cost,reorder_point:r.reorder}));
     $("excel-import-confirm").disabled=true;
     $("excel-confirm-check").checked=false;
     $("excel-import-status").textContent="Joriy ombor holati olinmoqda…";
@@ -1321,6 +1325,8 @@
         const details=[];
         if(String(old.name||"")!==row.name)details.push("Nom: "+(old.name||"—")+" → "+row.name);
         if(row.unit&&String(old.unit||"")!==row.unit)details.push("Birlik: "+(old.unit||"—")+" → "+row.unit);
+        if(row.color&&String(old.variant_color||"")!==row.color)details.push("Rang: "+(old.variant_color||"—")+" → "+row.color);
+        if(row.size&&String(old.variant_size||"")!==row.size)details.push("O‘lcham: "+(old.variant_size||"—")+" → "+row.size);
         if(Number(old.quantity)!==Number(row.quantity))details.push("Miqdor: "+fmt(old.quantity,2)+" → "+fmt(row.quantity,2));
         if(row.unit_cost!=null&&Number(old.unit_cost)!==Number(row.unit_cost))details.push("Narx: "+fmt(old.unit_cost,2)+" → "+fmt(row.unit_cost,2));
         if(row.reorder_point!=null&&Number(old.reorder_point)!==Number(row.reorder_point))details.push("Reorder: "+fmt(old.reorder_point,2)+" → "+fmt(row.reorder_point,2));
@@ -1399,7 +1405,7 @@
     }
   }
   function setupExcelMappings(headers){
-    ["sku","name","quantity","unit","cost","reorder"].forEach(key=>{
+    ["sku","name","quantity","unit","cost","reorder","color","size"].forEach(key=>{
       const select=$("map-"+key);select.replaceChildren();select.disabled=false;
       select.append(new Option("— Ustun tanlanmagan —",""));
       headers.forEach(h=>select.append(new Option(h,h)));
