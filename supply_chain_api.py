@@ -928,6 +928,77 @@ def list_inventory_groups(snapshot: dict) -> dict:
         )
         group["inventory_value_complete"] = group["inventory_value_rows"] == group["variant_count"]
         result.append(group)
+    replenishment_items = build_replenishment(data)["data"]["items"]
+    replenishment_by_sku = {str(item.get("sku")): item for item in replenishment_items}
+    for group in result:
+        by_unit = {}
+        for variant in group["variants"]:
+            plan = replenishment_by_sku.get(str(variant["sku"]), {})
+            forecast = plan.get("forecast_monthly")
+            quantity = variant.get("quantity")
+            reorder = variant.get("reorder_point")
+            lead_time = plan.get("lead_time_days")
+            if forecast is None:
+                recommendation_status = "missing_forecast"
+            elif quantity is None:
+                recommendation_status = "missing_stock"
+            elif reorder is None:
+                recommendation_status = "missing_reorder_point"
+            elif lead_time is None:
+                recommendation_status = "missing_lead_time"
+            else:
+                recommendation_status = "available"
+            proposed = (plan.get("suggested_order_quantity")
+                        if recommendation_status == "available" else None)
+            variant["planning"] = {
+                "forecast_monthly": forecast,
+                "forecast_status": "available" if forecast is not None else "insufficient_history",
+                "ordered_quantity": plan.get("ordered_quantity", 0.0),
+                "draft_order_quantity": plan.get("draft_order_quantity", 0.0),
+                "lead_time_days": lead_time,
+                "suggested_order_quantity": proposed,
+                "recommendation_status": recommendation_status,
+            }
+            unit = variant.get("unit") or "dona"
+            unit_plan = by_unit.setdefault(unit, {
+                "unit": unit, "variant_count": 0, "forecast_available_count": 0,
+                "forecast_total": 0.0, "ordered_quantity": 0.0,
+                "draft_order_quantity": 0.0, "suggested_order_quantity": 0.0,
+                "recommendation_available_count": 0, "lead_time_days": [],
+            })
+            unit_plan["variant_count"] += 1
+            if forecast is not None:
+                unit_plan["forecast_available_count"] += 1
+                unit_plan["forecast_total"] += forecast
+            unit_plan["ordered_quantity"] += float(plan.get("ordered_quantity") or 0)
+            unit_plan["draft_order_quantity"] += float(plan.get("draft_order_quantity") or 0)
+            if proposed is not None:
+                unit_plan["suggested_order_quantity"] += proposed
+                unit_plan["recommendation_available_count"] += 1
+            if lead_time is not None:
+                unit_plan["lead_time_days"].append(lead_time)
+        planning_by_unit = []
+        for unit_plan in by_unit.values():
+            forecast_complete = unit_plan["forecast_available_count"] == unit_plan["variant_count"]
+            recommendation_complete = unit_plan["recommendation_available_count"] == unit_plan["variant_count"]
+            planning_by_unit.append({
+                "unit": unit_plan["unit"],
+                "variant_count": unit_plan["variant_count"],
+                "forecast_available_count": unit_plan["forecast_available_count"],
+                "forecast_monthly": round(unit_plan["forecast_total"], 4) if forecast_complete else None,
+                "ordered_quantity": round(unit_plan["ordered_quantity"], 4),
+                "draft_order_quantity": round(unit_plan["draft_order_quantity"], 4),
+                "suggested_order_quantity": (round(unit_plan["suggested_order_quantity"], 4)
+                                             if recommendation_complete else None),
+                "lead_time_days": max(unit_plan["lead_time_days"]) if unit_plan["lead_time_days"] else None,
+                "forecast_status": "complete" if forecast_complete else "incomplete",
+                "recommendation_status": "available" if recommendation_complete else "incomplete",
+            })
+        group["planning_by_unit"] = sorted(planning_by_unit, key=lambda item: item["unit"].casefold())
+        group["planning_note"] = (
+            "Xarid miqdori faqat barcha variantlarda talab tarixi, qoldiq, reorder point va yetkazib berish muddati mavjud bo‘lsa ko‘rsatiladi. "
+            "Hisob draft va tasdiqlangan buyurtmalarni hisobga oladi; bu buyurtma yaratmaydigan indikativ tavsiyadir."
+        )
     result.sort(key=lambda item: (item["name"].casefold(), item["parent_sku"].casefold()))
     return _envelope({
         "groups": result,
