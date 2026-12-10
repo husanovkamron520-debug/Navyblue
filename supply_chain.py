@@ -25,6 +25,7 @@ import json
 import io
 import zipfile
 import re
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from types import SimpleNamespace
 from xml.sax.saxutils import escape as xml_escape
 from datetime import datetime, timezone, date, timedelta
@@ -761,6 +762,11 @@ def _parse_order(data: dict[str, Any], text: str) -> str:
             expected = (date.today() + timedelta(days=int(_safe_num(supplier.get("lead_time_days"))))).isoformat()
     if not _finite(qty, price) or qty <= 0 or price < 0:
         raise ValueError("Miqdor noldan katta, narx manfiy bo'lmasin.")
+    qty = _purchase_quantity_for_unit(qty, product.get("unit", "dona"))
+    price = _money_value(price)
+    duplicate = _find_matching_draft_order(data, product.get("sku"), supplier.get("id"), qty, price, expected)
+    if duplicate:
+        raise ValueError(f"Takroriy qoralama bloklandi: {duplicate.get('id')} — shu mahsulot va shartlar bilan draft mavjud.")
     oid = "PO-" + uuid.uuid4().hex[:8].upper()
     data["orders"].append({"id": oid, "sku": product.get("sku"), "supplier_id": supplier.get("id"), "quantity": qty, "unit_price": price,
                            "expected_date": expected, "status": "draft", "created_at": _now()})
@@ -935,6 +941,52 @@ def tenant_permissions_for_action(action: str, source: str = "callback") -> tupl
 
 
 
+
+
+def _money_value(value: Any) -> float:
+    """Normalize monetary values without binary-float tails."""
+    try:
+        return float(Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    except (InvalidOperation, ValueError, TypeError):
+        return 0.0
+
+
+def _report_num(value: Any, places: int = 3) -> float:
+    return round(_safe_num(value), places)
+
+
+def _purchase_quantity_for_unit(quantity: Any, unit: str) -> float:
+    """Round countable purchase units up; preserve measurable units to 3 decimals."""
+    qty = _safe_num(quantity)
+    normalized = str(unit or "").strip().casefold()
+    count_units = {"dona", "ta", "qop", "quti", "pachka", "pcs", "piece", "bag", "box", "unit"}
+    return float(math.ceil(qty)) if normalized in count_units else _report_num(qty, 3)
+
+
+def _find_matching_draft_order(data: dict[str, Any], sku: Any, supplier_id: Any,
+                               quantity: Any, unit_price: Any, expected_date: Any) -> dict[str, Any] | None:
+    target = (str(sku or ""), str(supplier_id or ""), round(_safe_num(quantity), 3),
+              round(_safe_num(unit_price), 2), str(expected_date or ""))
+    for order in data.get("orders", []):
+        if str(order.get("status", "")).casefold() != "draft":
+            continue
+        key = (str(order.get("sku") or ""), str(order.get("supplier_id") or ""),
+               round(_safe_num(order.get("quantity")), 3),
+               round(_safe_num(order.get("unit_price")), 2), str(order.get("expected_date") or ""))
+        if key == target:
+            return order
+    return None
+
+
+def _effective_order_status(order: dict[str, Any], today: date | None = None) -> str:
+    status = str(order.get("status") or "")
+    if status.casefold() == "draft":
+        try:
+            if date.fromisoformat(str(order.get("expected_date") or "")) < (today or date.today()):
+                return "Muddati o‘tgan draft"
+        except ValueError:
+            pass
+    return status
 
 
 def _safe_num(value: Any) -> float:
