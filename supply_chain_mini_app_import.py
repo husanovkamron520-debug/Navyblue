@@ -11,6 +11,8 @@ import math
 import re
 from datetime import datetime, timezone
 
+import supply_chain_catalog as sc_catalog
+
 MAX_ROWS = 10_000
 MAX_SKU = 128
 MAX_NAME = 240
