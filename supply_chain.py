@@ -1003,34 +1003,60 @@ def _report_tables(data: dict[str, Any]) -> dict[str, list[list[Any]]]:
     orders = data.get("orders", [])
     shipments = data.get("shipments", [])
     risks = _risk_assessment(data)
+    inventory_value = sum(_safe_num(p.get("quantity")) * _safe_num(p.get("unit_cost")) for p in products.values())
+    low_stock = [(sku, p) for sku, p in products.items()
+                 if _safe_num(p.get("reorder_point")) > 0 and _safe_num(p.get("quantity")) <= _safe_num(p.get("reorder_point"))]
     summary = [
         ["Ko‘rsatkich", "Qiymat"],
-        ["Mahsulot turlari", len(products)],
-        ["Jami zaxira (birliklar aralash bo‘lishi mumkin)", sum(_safe_num(p.get("quantity")) for p in products.values())],
-        ["Ombor qiymati", sum(_safe_num(p.get("quantity")) * _safe_num(p.get("unit_cost")) for p in products.values())],
-        ["Qayta buyurtma nuqtasiga yetgan mahsulotlar", sum(_safe_num(p.get("quantity")) <= _safe_num(p.get("reorder_point")) for p in products.values())],
+        ["Mahsulot turlari (SKU)", len(products)],
+        ["Ombordagi jami zaxira qiymati (so‘m)", _money_value(inventory_value)],
+        ["ROPdan past yoki teng mahsulotlar", len(low_stock)],
+        ["Ma’lumoti to‘liq bo‘lmagan mahsulotlar", sum(
+            _safe_num(p.get("unit_cost")) <= 0 or _safe_num(p.get("annual_demand")) <= 0
+            or _safe_num(p.get("reorder_point")) <= 0 for p in products.values())],
         ["Yetkazib beruvchilar", len(suppliers)], ["Xarid buyurtmalari", len(orders)],
-        ["Transport yuklari", len(shipments)], ["Risklar", len(risks)],
-        ["Hisobot vaqti (UTC)", _now()],
+        ["Muddati o‘tgan draft buyurtmalar", sum(_effective_order_status(o) == "Muddati o‘tgan draft" for o in orders)],
+        ["Transport yuklari", len(shipments)], ["Risklar", len(risks)], ["Hisobot vaqti (UTC)", _now()],
     ]
-    product_rows = [["SKU", "Nomi", "Miqdor", "Birlik", "Qayta buyurtma nuqtasi", "Birlik narxi", "Yillik talab", "Zaxira qiymati"]]
+    action_rows = [["SKU", "Mahsulot", "Qoldiq", "Birlik", "ROP", "Kamomad", "Holat"]]
+    for sku, p in sorted(low_stock, key=lambda item: _safe_num(item[1].get("quantity")) - _safe_num(item[1].get("reorder_point"))):
+        qty, rop = _safe_num(p.get("quantity")), _safe_num(p.get("reorder_point"))
+        action_rows.append([sku, p.get("name", ""), _report_num(qty), p.get("unit", ""),
+                            _report_num(rop), _report_num(rop - qty), "BUYURTMA KERAK"])
+    quality_rows = [["SKU", "Mahsulot", "Muammo", "Holat"]]
     for sku, p in products.items():
-        product_rows.append([sku, p.get("name", ""), _safe_num(p.get("quantity")), p.get("unit", ""), _safe_num(p.get("reorder_point")), _safe_num(p.get("unit_cost")), _safe_num(p.get("annual_demand")), _safe_num(p.get("quantity"))*_safe_num(p.get("unit_cost"))])
-    supplier_rows = [["ID", "Nomi", "Aloqa", "Yetkazish muddati (kun)", "Reyting"]]
-    supplier_rows += [[sid, v.get("name", ""), v.get("contact", ""), _safe_num(v.get("lead_time_days")), _safe_num(v.get("rating"))] for sid, v in suppliers.items()]
-    order_rows = [["ID", "SKU", "Yetkazib beruvchi ID", "Miqdor", "Birlik narxi", "Jami", "Kutilgan sana", "Holat"]]
-    order_rows += [[o.get("id", ""), o.get("sku", ""), o.get("supplier_id", ""), _safe_num(o.get("quantity")), _safe_num(o.get("unit_price")), _safe_num(o.get("quantity"))*_safe_num(o.get("unit_price")), o.get("expected_date", ""), o.get("status", "")] for o in orders]
+        gaps = []
+        if _safe_num(p.get("unit_cost")) <= 0: gaps.append("Narx kiritilmagan")
+        if _safe_num(p.get("annual_demand")) <= 0: gaps.append("Yillik talab kiritilmagan")
+        if _safe_num(p.get("reorder_point")) <= 0: gaps.append("ROP kiritilmagan")
+        if gaps: quality_rows.append([sku, p.get("name", ""), "; ".join(gaps), "Tekshirish kerak"])
+    product_rows = [["SKU", "Nomi", "Miqdor", "Birlik", "Qayta buyurtma nuqtasi", "Birlik narxi (so‘m)", "Yillik talab", "Zaxira qiymati (so‘m)"]]
+    for sku, p in products.items():
+        qty, cost = _safe_num(p.get("quantity")), _safe_num(p.get("unit_cost"))
+        product_rows.append([sku, p.get("name", ""), _report_num(qty), p.get("unit", ""),
+                             _report_num(p.get("reorder_point")), _money_value(cost),
+                             _report_num(p.get("annual_demand")), _money_value(qty * cost)])
+    supplier_rows = [["ID", "Yetkazib beruvchi", "Aloqa", "Yetkazish muddati (kun)", "Reyting"]]
+    supplier_rows += [[sid, v.get("name", ""), v.get("contact", ""), _report_num(v.get("lead_time_days")), _report_num(v.get("rating"), 2)] for sid, v in suppliers.items()]
+    order_rows = [["Buyurtma ID", "SKU", "Mahsulot", "Yetkazib beruvchi", "Miqdor", "Birlik narxi (so‘m)", "Jami (so‘m)", "Kutilgan sana", "Holat"]]
+    for o in orders:
+        product, supplier = products.get(o.get("sku"), {}), suppliers.get(o.get("supplier_id"), {})
+        qty, price = _safe_num(o.get("quantity")), _safe_num(o.get("unit_price"))
+        order_rows.append([o.get("id", ""), o.get("sku", ""), product.get("name", "Noma’lum mahsulot"),
+                           supplier.get("name", "Noma’lum yetkazib beruvchi"), _report_num(qty),
+                           _money_value(price), _money_value(qty * price), o.get("expected_date", ""),
+                           _effective_order_status(o)])
     shipment_rows = [["ID", "SKU", "Miqdor", "Manzil", "Masofa km", "Transport ID", "Vaqt soat", "Xarajat", "Holat"]]
-    shipment_rows += [[x.get("id", ""), x.get("sku", ""), _safe_num(x.get("quantity")), x.get("destination", ""), _safe_num(x.get("distance_km")), x.get("vehicle_id", ""), _safe_num(x.get("estimated_hours")), _safe_num(x.get("estimated_cost")), x.get("status", "")] for x in shipments]
+    shipment_rows += [[x.get("id", ""), x.get("sku", ""), _report_num(x.get("quantity")), x.get("destination", ""), _report_num(x.get("distance_km")), x.get("vehicle_id", ""), _report_num(x.get("estimated_hours")), _money_value(x.get("estimated_cost")), x.get("status", "")] for x in shipments]
     risk_rows = [["Kategoriya", "Xavf", "Daraja", "Ball", "Ehtimollik", "Ta’sir", "Dalil", "Tavsiya"]]
-    risk_rows += [[r.get("category", ""), r.get("title", ""), r.get("level", ""), r.get("score", 0), r.get("probability", 0), r.get("impact", 0), r.get("evidence", ""), r.get("recommendation", "")] for r in risks]
+    risk_rows += [[r.get("category", ""), r.get("title", ""), r.get("level", ""), _report_num(r.get("score", 0)), _report_num(r.get("probability", 0)), _report_num(r.get("impact", 0)), r.get("evidence", ""), r.get("recommendation", "")] for r in risks]
     demand_rows = [["SKU", "Oy", "Talab", "Kiritilgan"]]
-    demand_rows += [[x.get("sku", ""), x.get("month", ""), _safe_num(x.get("quantity")), x.get("created_at", "")] for x in data.get("demand_history", [])]
+    demand_rows += [[x.get("sku", ""), x.get("month", ""), _report_num(x.get("quantity")), x.get("created_at", "")] for x in data.get("demand_history", [])]
     scenario_rows = [["Nomi", "SKU", "Natija", "Ishlab chiqarish", "Qolgan xomashyo", "Talab kamomadi"]]
     for x in data.get("scenarios", []):
         try:
             res = _simulate_scenario(data, x)
-            scenario_rows.append([x.get("name", ""), x.get("sku", ""), "Hisoblandi", res.get("feasible_qty", 0), res.get("remaining_stock", 0), res.get("demand_gap", 0)])
+            scenario_rows.append([x.get("name", ""), x.get("sku", ""), "Hisoblandi", _report_num(res.get("feasible_qty")), _report_num(res.get("remaining_stock")), _report_num(res.get("demand_gap"))])
         except Exception:
             scenario_rows.append([x.get("name", ""), x.get("sku", ""), "Hisoblab bo‘lmadi", "", "", ""])
     forecast_rows = [["SKU", "Mahsulot", "Qoldiq", "Birlik", "Tarix (oy)", "Prognoz holati", "Oylik talab", "Kunlik talab", "Qoplash (kun)", "Taxminiy tugash sanasi", "Tavsiya xarid"]]
@@ -1038,12 +1064,16 @@ def _report_tables(data: dict[str, Any]) -> dict[str, list[list[Any]]]:
         available = metric.get("forecast_status") == "available"
         cover = metric.get("days_of_stock_cover") if available else None
         stockout_date = (date.today() + timedelta(days=math.ceil(cover))).isoformat() if cover is not None else ""
-        forecast_rows.append([metric["sku"], metric["product"], metric["stock"], metric["unit"],
+        forecast_rows.append([metric["sku"], metric["product"], _report_num(metric.get("stock")), metric["unit"],
             metric["history_months_available"], "Hisoblandi" if available else metric.get("reason", "Ma’lumot yetarli emas"),
-            metric.get("weighted_monthly_demand", ""), metric.get("average_daily_demand", ""), cover if cover is not None else "",
-            stockout_date, metric.get("recommended_purchase_quantity", "")])
-    return {"Dashboard": summary, "Mahsulotlar": product_rows, "Yetkazuvchilar": supplier_rows, "Buyurtmalar": order_rows, "Transport": shipment_rows, "Risklar": risk_rows, "Talab tarixi": demand_rows, "Ishlab chiqarish": scenario_rows, "Prognoz": forecast_rows}
-
+            _report_num(metric.get("weighted_monthly_demand")) if available else "",
+            _report_num(metric.get("average_daily_demand")) if available else "",
+            _report_num(cover) if cover is not None else "", stockout_date,
+            _report_num(metric.get("recommended_purchase_quantity")) if metric.get("recommended_purchase_quantity") is not None else ""])
+    return {"Dashboard": summary, "Diqqat talab qiladi": action_rows, "Ma’lumot sifati": quality_rows,
+            "Mahsulotlar": product_rows, "Yetkazuvchilar": supplier_rows, "Buyurtmalar": order_rows,
+            "Transport": shipment_rows, "Risklar": risk_rows, "Talab tarixi": demand_rows,
+            "Ishlab chiqarish": scenario_rows, "Prognoz": forecast_rows}
 
 def _xlsx_bytes(data: dict[str, Any], only: Any = None) -> bytes:
     """Create a minimal standards-compliant XLSX using only Python stdlib."""
