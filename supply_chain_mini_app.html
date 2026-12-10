@@ -1414,7 +1414,7 @@
     }catch(error){showNotice("Buyurtma holati o‘zgarmadi",error.message||"Amal bajarilmadi.",true);if(/versiya|version/i.test(error.message||""))await loadProcurement().catch(()=>{});}
   }
   async function loadProcurement() {
-    const [orders,suppliers,replenishment,inventory]=await Promise.all([api("/sc-api/v1/procurement/orders?page_size=100"),api("/sc-api/v1/procurement/suppliers"),api("/sc-api/v1/analytics/replenishment"),api("/sc-api/v1/inventory?page=1&page_size=100")]);
+    const [orders,suppliers,replenishment,inventory]=await Promise.all([api("/sc-api/v1/procurement/orders?page_size=50"),api("/sc-api/v1/procurement/suppliers"),api("/sc-api/v1/analytics/replenishment"),api("/sc-api/v1/inventory?page=1&page_size=100")]);
     if(inventory.data_version!=null)inventoryVersion=Number(inventory.data_version);
     procurementProducts=await fetchAllPages("/sc-api/v1/inventory");
     procurementSuppliers=Array.isArray(suppliers.items)?suppliers.items:[];
