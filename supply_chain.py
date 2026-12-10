@@ -1312,7 +1312,7 @@ def _pdf_bytes(data: dict[str, Any], only: Any = None) -> bytes:
             cells = [safe_cell(row[col] if col < len(row) else "", header=(row_index == 0),
                                heading=str(rows[0][col] if col < len(rows[0]) else "")) for col in range(col_count)]
             body.append(cells)
-        table = Table(body, colWidths=widths, repeatRows=1, hAlign="LEFT", splitByRow=0)
+        table = Table(body, colWidths=widths, repeatRows=1, hAlign="LEFT", splitByRow=1)
         commands = [
             ("BACKGROUND", (0, 0), (-1, 0), navy),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),

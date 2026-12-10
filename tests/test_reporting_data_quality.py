@@ -102,5 +102,19 @@ class ReportingDataQualityTests(unittest.TestCase):
         self.assertNotIn("Taxminiy tugash sanasi", tables["Prognoz"][0])
 
 
+    def test_pdf_export_splits_long_tables_across_pages(self):
+        # A realistic inventory with more than one landscape page of product rows
+        # must paginate instead of failing with ReportLab LayoutError.
+        for index in range(3, 58):
+            sku = f"P-{index:03d}"
+            self.data["products"][sku] = {
+                "sku": sku, "name": f"Product {index}", "quantity": 100 + index,
+                "unit": "kg", "reorder_point": 50, "unit_cost": 12000,
+                "annual_demand": 2400,
+            }
+        payload = supply_chain._pdf_bytes(self.data)
+        self.assertTrue(payload.startswith(b"%PDF-"))
+        self.assertGreater(len(payload), 5000)
+
 if __name__ == "__main__":
     unittest.main()
