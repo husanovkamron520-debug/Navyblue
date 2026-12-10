@@ -2771,8 +2771,16 @@ def _dashboard_text(data: dict[str, Any]) -> str:
     num = lambda value: _safe_num(value)
     inventory_value = sum(num(p.get("quantity")) * num(p.get("unit_cost")) for p in products)
     low_stock = sum(num(p.get("quantity")) <= num(p.get("reorder_point")) for p in products)
-    open_orders = sum(o.get("status") in ("draft", "ordered") for o in orders)
-    order_value = sum(num(o.get("quantity")) * num(o.get("unit_price")) for o in orders if o.get("status") != "cancelled")
+    open_orders = sum(
+        o.get("status") == "ordered"
+        or (o.get("status") == "draft" and not _is_overdue_draft(o))
+        for o in orders
+    )
+    order_value = sum(
+        num(o.get("quantity")) * num(o.get("unit_price"))
+        for o in orders
+        if o.get("status") != "cancelled" and not _is_overdue_draft(o)
+    )
     dispatched = sum(x.get("status") == "dispatched" for x in shipments)
     delivered = sum(x.get("status") == "delivered" for x in shipments)
     transport_cost = sum(num(x.get("estimated_cost")) for x in shipments)
@@ -2820,8 +2828,11 @@ def _orders_text(data: dict[str, Any]) -> str:
         supplier = suppliers.get(order.get("supplier_id"), {})
         product = products.get(order.get("sku"), {})
         status = order.get("status", "draft")
+        display_status = _effective_order_status(order)
+        if display_status == "Muddati o‘tgan draft":
+            display_status = "Muddati o‘tgan — yuborilmagan"
         lines.append(
-            f"**{order.get('id', '—')}** · {status_names.get(status, status)}\n"
+            f"**{order.get('id', '—')}** · {display_status if display_status == 'Muddati o‘tgan — yuborilmagan' else status_names.get(status, status)}\n"
             f"{product.get('name', order.get('sku', 'Noma’lum SKU'))} — {order.get('quantity', 0):g} {product.get('unit', 'birlik')} × {order.get('unit_price', 0):,.2f}\n"
             f"Yetkazib beruvchi: {supplier.get('name', order.get('supplier_id', '—'))}\n"
             f"Kutilgan sana: {order.get('expected_date', '—')} | Jami: {order.get('quantity', 0) * order.get('unit_price', 0):,.2f}"
@@ -2837,7 +2848,9 @@ def _orders_keyboard(data: dict[str, Any]) -> InlineKeyboardMarkup:
     for order in sorted(data.get("orders", []), key=lambda x: str(x.get("created_at", "")), reverse=True)[:12]:
         oid = str(order.get("id", ""))
         status = order.get("status")
-        if status == "draft":
+        if status == "draft" and _is_overdue_draft(order):
+            rows.append([InlineKeyboardButton(f"🗑 {oid}: eskirgan draftni bekor qilish", callback_data=f"sc:ord_cancel:{oid}")])
+        elif status == "draft":
             rows.append([InlineKeyboardButton(f"📤 {oid}: buyurtma berish", callback_data=f"sc:ord_ordered:{oid}")])
         elif status == "ordered":
             rows.append([InlineKeyboardButton(f"📥 {oid}: qabul qilish", callback_data=f"sc:ord_received:{oid}"), InlineKeyboardButton("✖ Bekor", callback_data=f"sc:ord_cancel:{oid}")])
@@ -3372,6 +3385,8 @@ async def _callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         if not order:
             return await alert("Buyurtma topilmadi")
         status = order.get("status")
+        if action == "ord_ordered" and status == "draft" and _is_overdue_draft(order):
+            return await alert("Bu draftning kutilgan sanasi o‘tgan. Uni yetkazib beruvchiga yuborib bo‘lmaydi; bekor qiling va yangi sana bilan qayta yarating.")
         if action == "ord_ordered" and status == "draft":
             order["status"] = "ordered"
             order["ordered_at"] = _now()

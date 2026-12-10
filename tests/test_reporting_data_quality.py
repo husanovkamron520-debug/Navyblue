@@ -116,5 +116,36 @@ class ReportingDataQualityTests(unittest.TestCase):
         self.assertTrue(payload.startswith(b"%PDF-"))
         self.assertGreater(len(payload), 5000)
 
+
+    def test_expired_drafts_are_not_open_or_sendable_in_orders_view(self):
+        from datetime import date, timedelta
+        today = date.today()
+        expired = dict(self.data["orders"][0], id="PO-OLD",
+                       expected_date=(today - timedelta(days=1)).isoformat(),
+                       quantity=2000, unit_price=12400.0)
+        active = dict(self.data["orders"][0], id="PO-ACTIVE",
+                      expected_date=(today + timedelta(days=5)).isoformat(),
+                      quantity=100, unit_price=100.0)
+        self.data["orders"] = [expired, active]
+
+        dashboard = supply_chain._dashboard_text(self.data)
+        self.assertIn("Ochiq: **1**", dashboard)
+        self.assertIn("Bekor qilinmagan qiymati: **10,000.00**", dashboard)
+
+        order_text = supply_chain._orders_text(self.data)
+        self.assertIn("Muddati o‘tgan — yuborilmagan", order_text)
+        self.assertIn("Qoralama", order_text)
+
+        keyboard = supply_chain._orders_keyboard(self.data)
+        actions = {
+            button.callback_data
+            for row in keyboard.inline_keyboard
+            for button in row
+            if button.callback_data
+        }
+        self.assertIn("sc:ord_cancel:PO-OLD", actions)
+        self.assertNotIn("sc:ord_ordered:PO-OLD", actions)
+        self.assertIn("sc:ord_ordered:PO-ACTIVE", actions)
+
 if __name__ == "__main__":
     unittest.main()
