@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import threading
 import supply_chain_import
+import supply_chain_catalog as sc_catalog
 import supply_chain_analyst as sc_analyst
 import smart_procurement as sc_procurement
 import supply_chain_persistence as sc_persistence
@@ -275,20 +276,13 @@ _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _MONTH_RE = re.compile(r"\b(\d{4})-(\d{2})\b")
 _UNITS = {"kg": "kg", "kilo": "kg", "kilogramm": "kg", "g": "g", "gr": "g", "gramm": "g", "t": "t", "tonna": "t", "tn": "t",
-          "dona": "dona", "ta": "dona", "sht": "dona", "litr": "litr", "l": "litr", "metr": "m", "m": "m", "quti": "quti",
+          "dona": "dona", "ta": "dona", "sht": "dona", "litr": "L", "l": "L", "L": "L", "metr": "m", "m": "m", "quti": "quti",
           "paket": "paket", "rulon": "rulon", "pachka": "pachka", "qop": "qop", "bochka": "bochka", "palet": "palet"}
-_MASS_TO_KG = {"g": 0.001, "kg": 1.0, "t": 1000.0}
-
-
 def _convert_movement_quantity(quantity: float, input_unit: str | None, product_unit: str) -> float:
-    """Convert mass units to the product's stock unit; reject unrelated unit changes."""
-    source = _UNITS.get(_norm(input_unit), _norm(input_unit)) if input_unit else _UNITS.get(_norm(product_unit), _norm(product_unit))
-    target = _UNITS.get(_norm(product_unit), _norm(product_unit))
-    if source == target:
-        return quantity
-    if source in _MASS_TO_KG and target in _MASS_TO_KG:
-        return quantity * _MASS_TO_KG[source] / _MASS_TO_KG[target]
-    raise ValueError(f"Birlik mos emas: kiritilgan «{input_unit}», ombordagi «{product_unit}». Faqat kg/g/tonna kabi massa birliklari avtomatik aylantiriladi.")
+    """Convert compatible physical units; never convert units into variant sizes."""
+    source = sc_catalog.normalize_unit(input_unit or product_unit)
+    target = sc_catalog.normalize_unit(product_unit)
+    return sc_catalog.convert_quantity(quantity, source, target)
 _MONTHS = {"yanvar": 1, "fevral": 2, "mart": 3, "aprel": 4, "may": 5, "iyun": 6, "iyul": 7, "avgust": 8,
            "sentabr": 9, "sentyabr": 9, "oktabr": 10, "oktyabr": 10, "noyabr": 11, "dekabr": 12}
 _OUT_WORDS = {"ketdi", "ketildi", "chiqdi", "chiqim", "berildi", "sotildi", "ishlatildi", "yuborildi", "jo'natildi", "jonatildi",
@@ -446,7 +440,7 @@ def _parse_add_product(data: dict[str, Any], text: str) -> str:
             raise ValueError("Raqamlar manfiy bo'lmasin.")
         if sku in data["products"]:
             raise ValueError("Bu SKU oldin kiritilgan.")
-        data["products"][sku] = {"sku": sku, "name": name, "quantity": qty, "unit": unit or "dona", "reorder_point": reorder,
+        data["products"][sku] = {"sku": sku, "name": name, "quantity": qty, "unit": sc_catalog.normalize_unit(unit, "dona"), "reorder_point": reorder,
                                  "unit_cost": extra[0], "annual_demand": extra[1], "order_cost": extra[2], "holding_cost": extra[3],
                                  **({"safety_stock": extra[4]} if len(parts) == 10 else {}),
                                  "created_at": _now(), "updated_at": _now()}
