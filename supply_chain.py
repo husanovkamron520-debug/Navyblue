@@ -2832,7 +2832,7 @@ def _orders_text(data: dict[str, Any]) -> str:
         if display_status == "Muddati o‘tgan draft":
             display_status = "Muddati o‘tgan — yuborilmagan"
         lines.append(
-            f"**{order.get('id', '—')}** · {status_names.get(status, status)}\n"
+            f"**{order.get('id', '—')}** · {display_status if display_status == 'Muddati o‘tgan — yuborilmagan' else status_names.get(status, status)}\n"
             f"{product.get('name', order.get('sku', 'Noma’lum SKU'))} — {order.get('quantity', 0):g} {product.get('unit', 'birlik')} × {order.get('unit_price', 0):,.2f}\n"
             f"Yetkazib beruvchi: {supplier.get('name', order.get('supplier_id', '—'))}\n"
             f"Kutilgan sana: {order.get('expected_date', '—')} | Jami: {order.get('quantity', 0) * order.get('unit_price', 0):,.2f}"
