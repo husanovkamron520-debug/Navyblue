@@ -48,6 +48,11 @@ class ReportingDataQualityTests(unittest.TestCase):
         self.assertEqual(tables["Diqqat talab qiladi"][1][0], "P-001")
         self.assertIn("P-036", [row[0] for row in tables["Ma’lumot sifati"][1:]])
 
+    def test_pdf_export_returns_a_real_report_document(self):
+        payload = supply_chain._pdf_bytes(self.data)
+        self.assertTrue(payload.startswith(b"%PDF-"))
+        self.assertGreater(len(payload), 1000)
+
     def test_xlsx_has_styles_and_filterable_sheets(self):
         payload = supply_chain._xlsx_bytes(self.data)
         with zipfile.ZipFile(io.BytesIO(payload)) as archive:
