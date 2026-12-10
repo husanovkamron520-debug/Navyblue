@@ -764,6 +764,9 @@ def _parse_order(data: dict[str, Any], text: str) -> str:
         raise ValueError("Miqdor noldan katta, narx manfiy bo'lmasin.")
     qty = _purchase_quantity_for_unit(qty, product.get("unit", "dona"))
     price = _money_value(price)
+    duplicate = _active_draft_for_sku(data, product.get("sku"))
+    if duplicate:
+        raise ValueError(f"Takroriy qoralama bloklandi: {duplicate.get('id')} — bu mahsulot uchun muddati o‘tmagan draft allaqachon mavjud.")
     duplicate = _find_matching_draft_order(data, product.get("sku"), supplier.get("id"), qty, price, expected)
     if duplicate:
         raise ValueError(f"Takroriy qoralama bloklandi: {duplicate.get('id')} — shu mahsulot va shartlar bilan draft mavjud.")
@@ -963,6 +966,49 @@ def _purchase_quantity_for_unit(quantity: Any, unit: str) -> float:
     return float(math.ceil(qty)) if normalized in count_units else _report_num(qty, 3)
 
 
+def _is_overdue_draft(order: dict[str, Any], today: date | None = None) -> bool:
+    if str(order.get("status", "")).casefold() != "draft":
+        return False
+    try:
+        return date.fromisoformat(str(order.get("expected_date") or "")) < (today or date.today())
+    except (TypeError, ValueError):
+        return False
+
+
+def _active_draft_for_sku(data: dict[str, Any], sku: Any, today: date | None = None) -> dict[str, Any] | None:
+    """Find a current draft for a SKU; expired drafts do not block replenishment."""
+    for order in data.get("orders", []):
+        if (str(order.get("sku")) == str(sku)
+                and str(order.get("status", "")).casefold() == "draft"
+                and not _is_overdue_draft(order, today)):
+            return order
+    return None
+
+
+def _duplicate_draft_audit(data: dict[str, Any]) -> list[list[Any]]:
+    """Read-only audit: report duplicate draft groups without mutating stored orders."""
+    groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
+    for order in data.get("orders", []):
+        if str(order.get("status", "")).casefold() != "draft":
+            continue
+        key = (str(order.get("sku") or ""), str(order.get("supplier_id") or ""),
+               round(_safe_num(order.get("quantity")), 3),
+               round(_safe_num(order.get("unit_price")), 2),
+               str(order.get("expected_date") or ""))
+        groups.setdefault(key, []).append(order)
+    rows = [["SKU", "Saqlanadigan buyurtma", "Dublikat nomzodi", "Miqdor", "Narx", "Sana", "Izoh"]]
+    for key, items in groups.items():
+        if len(items) < 2:
+            continue
+        items.sort(key=lambda x: (str(x.get("created_at") or ""), str(x.get("id") or "")))
+        keeper = items[0]
+        for duplicate in items[1:]:
+            rows.append([key[0], keeper.get("id", ""), duplicate.get("id", ""),
+                         _report_num(key[2]), _money_value(key[3]), key[4],
+                         "Faqat audit; avtomatik o‘chirilmaydi"])
+    return rows
+
+
 def _find_matching_draft_order(data: dict[str, Any], sku: Any, supplier_id: Any,
                                quantity: Any, unit_price: Any, expected_date: Any) -> dict[str, Any] | None:
     target = (str(sku or ""), str(supplier_id or ""), round(_safe_num(quantity), 3),
@@ -1059,7 +1105,7 @@ def _report_tables(data: dict[str, Any]) -> dict[str, list[list[Any]]]:
             scenario_rows.append([x.get("name", ""), x.get("sku", ""), "Hisoblandi", _report_num(res.get("feasible_qty")), _report_num(res.get("remaining_stock")), _report_num(res.get("demand_gap"))])
         except Exception:
             scenario_rows.append([x.get("name", ""), x.get("sku", ""), "Hisoblab bo‘lmadi", "", "", ""])
-    forecast_rows = [["SKU", "Mahsulot", "Qoldiq", "Birlik", "Tarix (oy)", "Prognoz holati", "Oylik talab", "Kunlik talab", "Qoplash (kun)", "Taxminiy tugash sanasi", "Tavsiya xarid"]]
+    forecast_rows = [["SKU", "Mahsulot", "Qoldiq", "Birlik", "Tarix (oy)", "Prognoz holati", "Oylik talab", "Kunlik talab", "Qoplash (kun)", "Tugash sanasi", "Tavsiya xarid"]]
     for metric in _computed_metrics(data):
         available = metric.get("forecast_status") == "available"
         cover = metric.get("days_of_stock_cover") if available else None
@@ -1070,8 +1116,9 @@ def _report_tables(data: dict[str, Any]) -> dict[str, list[list[Any]]]:
             _report_num(metric.get("average_daily_demand")) if available else "",
             _report_num(cover) if cover is not None else "", stockout_date,
             _report_num(metric.get("recommended_purchase_quantity")) if metric.get("recommended_purchase_quantity") is not None else ""])
+    duplicate_rows = _duplicate_draft_audit(data)
     return {"Dashboard": summary, "Diqqat talab qiladi": action_rows, "Ma’lumot sifati": quality_rows,
-            "Mahsulotlar": product_rows, "Yetkazuvchilar": supplier_rows, "Buyurtmalar": order_rows,
+            "Dublikat auditi": duplicate_rows, "Mahsulotlar": product_rows, "Yetkazuvchilar": supplier_rows, "Buyurtmalar": order_rows,
             "Transport": shipment_rows, "Risklar": risk_rows, "Talab tarixi": demand_rows,
             "Ishlab chiqarish": scenario_rows, "Prognoz": forecast_rows}
 
@@ -1215,8 +1262,14 @@ def _pdf_bytes(data: dict[str, Any], only: Any = None) -> bytes:
         Paragraph("Hisobot yaratildi (UTC): " + str(_now()), styles["ReportMetaNB"]),
     ]
 
-    def safe_cell(value: Any, header: bool = False):
-        raw = str(value if value is not None else "")
+    def safe_cell(value: Any, header: bool = False, heading: str = ""):
+        if not header and isinstance(value, (int, float)) and not isinstance(value, bool):
+            if any(token in str(heading).casefold() for token in ("so‘m", "so'm", "narx", "jami", "qiymat", "xarajat")):
+                raw = f"{value:,.0f}".replace(",", " ")
+            else:
+                raw = f"{value:,.3f}".rstrip("0").rstrip(".").replace(",", " ")
+        else:
+            raw = str(value if value is not None else "")
         if font_name == "Helvetica":
             raw = raw.replace("ʻ", "'").replace("ʼ", "'")
         raw = raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -1225,27 +1278,41 @@ def _pdf_bytes(data: dict[str, Any], only: Any = None) -> bytes:
 
     usable_width = page_size[0] - 30*mm
     for index, (sheet_name, rows) in enumerate(tables.items()):
-        if not rows:
+        if not rows or (len(rows) == 1 and sheet_name in {"Transport", "Ishlab chiqarish"}):
             continue
         story.append(Paragraph(sheet_name, styles["SectionNB"]))
         col_count = max((len(row) for row in rows), default=1)
         # Give long descriptive columns more room; keep the table inside the page.
         weights = []
-        for col in range(col_count):
-            heading = str(rows[0][col] if col < len(rows[0]) else "").casefold()
-            if any(word in heading for word in ("tavsiya", "dalil", "muammo", "mahsulot", "yetkazib beruvchi")):
-                weights.append(1.8)
-            elif any(word in heading for word in ("id", "sku", "sana", "holat")):
-                weights.append(0.85)
-            else:
-                weights.append(1.0)
+        custom = {
+            "Talab tarixi": [1.25, 1.1, 1.0, 1.7],
+            "Prognoz": [1.2, 1.7, 1.0, 0.8, 0.9, 2.0, 1.0, 0.9, 0.9, 1.25, 1.15],
+            "Risklar": [1.0, 1.5, 0.8, 0.6, 0.8, 0.6, 3.0, 3.0],
+            "Buyurtmalar": [1.2, 1.0, 1.8, 1.8, 0.9, 1.1, 1.1, 1.0, 0.9],
+        }
+        if sheet_name in custom:
+            weights = custom[sheet_name][:col_count]
+            if len(weights) < col_count:
+                weights.extend([1.0] * (col_count - len(weights)))
+        else:
+            for col in range(col_count):
+                heading = str(rows[0][col] if col < len(rows[0]) else "").casefold()
+                if "sku" in heading:
+                    weights.append(1.2)
+                elif any(word in heading for word in ("tavsiya", "dalil", "muammo", "mahsulot", "yetkazib beruvchi")):
+                    weights.append(1.8)
+                elif any(word in heading for word in ("id", "sana", "holat")):
+                    weights.append(0.9)
+                else:
+                    weights.append(1.0)
         total_weight = sum(weights) or 1
         widths = [usable_width * weight / total_weight for weight in weights]
         body = []
         for row_index, row in enumerate(rows):
-            cells = [safe_cell(row[col] if col < len(row) else "", header=(row_index == 0)) for col in range(col_count)]
+            cells = [safe_cell(row[col] if col < len(row) else "", header=(row_index == 0),
+                               heading=str(rows[0][col] if col < len(rows[0]) else "")) for col in range(col_count)]
             body.append(cells)
-        table = Table(body, colWidths=widths, repeatRows=1, hAlign="LEFT")
+        table = Table(body, colWidths=widths, repeatRows=1, hAlign="LEFT", splitByRow=0)
         commands = [
             ("BACKGROUND", (0, 0), (-1, 0), navy),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
@@ -1737,12 +1804,15 @@ def _ai_snapshot(data: dict[str, Any]) -> dict[str, Any]:
     }
 
 def _open_order_quantity(data: dict[str, Any], sku: str) -> float:
-    """Quantity already committed in draft or placed POs; received/cancelled POs are excluded."""
+    """Count ordered POs and only non-overdue drafts as replenishment commitments."""
+    today = date.today()
     return sum(
         _safe_num(order.get("quantity"))
         for order in data.get("orders", [])
         if str(order.get("sku")) == str(sku)
-        and str(order.get("status", "")).lower() in {"draft", "ordered"}
+        and (str(order.get("status", "")).casefold() == "ordered"
+             or (str(order.get("status", "")).casefold() == "draft"
+                 and not _is_overdue_draft(order, today)))
     )
 
 
@@ -1762,7 +1832,9 @@ def _computed_metrics(data: dict[str, Any]) -> list[dict[str, Any]]:
         else:
             values = [_safe_num(r.get("quantity")) for r in records]
             weights = list(range(1, len(values) + 1))
-            monthly = sum(v * w for v, w in zip(values, weights)) / sum(weights)
+            monthly_raw = sum(v * w for v, w in zip(values, weights)) / sum(weights)
+            unit = str(product.get("unit", "dona"))
+            monthly = _purchase_quantity_for_unit(monthly_raw, unit)
             daily = monthly / 30.0
             cover = stock / daily if daily > 0 else None
             item.update(forecast_status="available", months_used=[r.get("month") for r in records],
@@ -1770,7 +1842,8 @@ def _computed_metrics(data: dict[str, Any]) -> list[dict[str, Any]]:
                         days_of_stock_cover=round(cover, 2) if cover is not None else None,
                         stockout_date=(date.today() + timedelta(days=math.ceil(cover))).isoformat() if cover is not None else None,
                         reorder_point=_safe_num(product.get("reorder_point")),
-                        recommended_purchase_quantity=round(max(0.0, monthly + _safe_num(product.get("reorder_point")) - stock - open_order_qty), 4))
+                        recommended_purchase_quantity=_purchase_quantity_for_unit(
+                            max(0.0, monthly + _safe_num(product.get("reorder_point")) - stock - open_order_qty), unit))
         results.append(item)
     return results
 
@@ -2073,6 +2146,8 @@ def _create_ai_draft_orders(data: dict[str, Any], candidates: list[dict[str, Any
             raise ValueError(f"{item.get('name')}: buyurtma miqdori noto‘g‘ri.")
         lead_days = max(0, int(_safe_num(supplier.get("lead_time_days"))))
         expected_date = (today + timedelta(days=lead_days)).isoformat()
+        if _active_draft_for_sku(data, item["sku"], today):
+            continue
         if _find_matching_draft_order(data, item["sku"], supplier["id"], qty, price, expected_date):
             continue
         prepared.append({
@@ -2083,7 +2158,7 @@ def _create_ai_draft_orders(data: dict[str, Any], candidates: list[dict[str, Any
             "status": "draft", "created_at": _now(), "source": "ai_auto_cart",
         })
     if not prepared:
-        raise ValueError("Savatchadagi barcha buyurtmalar uchun aynan bir xil ochiq draft mavjud. Takroriy buyurtmalar yaratilmadi.")
+        raise ValueError("Har bir mahsulot uchun muddati o‘tmagan draft mavjud yoki takroriy buyurtma bloklandi. Takroriy buyurtmalar yaratilmadi.")
     data.setdefault("orders", []).extend(prepared)
     return [str(order["id"]) for order in prepared]
 
