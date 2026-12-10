@@ -235,7 +235,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertEqual(self.po_payloads[0]["sku"], "SKU-001")
         self.assertEqual(self.po_payloads[0]["expected_version"], 1)
         self.assertTrue(self.po_payloads[0]["operation_id"])
-        receive = self.page.get_by_role("button", name="Qabul qilish", exact=True)
+        receive = self.page.locator("#orders-mobile").get_by_role("button", name="Qabul qilish", exact=True)
         receive.click()
         self.assertEqual(self.po_payloads[-1]["action"], "receive")
         self.assertEqual(self.po_payloads[-1]["order_id"], "PO-001")
