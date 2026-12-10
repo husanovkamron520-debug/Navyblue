@@ -1403,7 +1403,7 @@
   }
   async function runPurchaseOrderAction(action,orderId){
     const order=procurementOrders.find(item=>item.id===orderId);if(!order)return;
-    const labels={mark_ordered:"Buyurtmani yetkazib beruvchiga yuborasizmi?",receive:"Buyurtma to‘liq kelganini tasdiqlaysizmi? Qoldiq va AVCO tannarxi yangilanadi.",cancel:"Buyurtmani bekor qilasizmi? Ombor qoldig‘i o‘zgarmaydi."};
+    const labels={mark_ordered:"Buyurtmani yetkazib beruvchiga yuborasizmi?",receive:"To‘liq qabul: "+order.product_name+" · "+fmt(order.quantity,2)+" "+(order.unit||"birlik")+" · "+money(order.unit_price)+" / birlik. Qoldiq va AVCO tannarxi yangilanadi.",cancel:"Buyurtmani bekor qilasizmi? Ombor qoldig‘i o‘zgarmaydi."};
     if(!confirm(labels[action]||"Amalni tasdiqlaysizmi?"))return;
     try{
       const result=await mutatePurchaseOrder({action,order_id:orderId});
