@@ -104,7 +104,8 @@ class MiniAppBrowserTests(unittest.TestCase):
             data = {"items": items, "pagination": {"page": 1, "pages": 1, "total": len(items)}}
         elif path.startswith("/sc-api/v1/inventory/"):
             data = {"item": {"sku": "SKU-001", "name": "Test Product", "quantity": 5, "unit": "pcs",
-                    "reorder_point": 10, "unit_cost": 100, "annual_demand": 120, "updated_at": "2026-11-26"},
+                    "reorder_point": 10, "unit_cost": 100, "annual_demand": 120, "updated_at": "2026-11-26",
+                    "variant_color": "Qora", "variant_size": "40", "variant_label": "Qora / 40", "parent_sku": "SHOE-01"},
                 "recent_movements": [{"type": "in", "quantity": 5, "created_at": "2026-11-25", "note": "Initial stock"}],
                 "demand_history": [{"month": "2026-10", "quantity": 8}]}
         elif path == "/sc-api/v1/analytics/inventory-finance":
@@ -177,6 +178,27 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#inventory-mobile").evaluate("(e)=>getComputedStyle(e).display"), "none")
         self.assertTrue(all(method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session")
                             for method, path, _query, _auth in self.api_calls))
+
+    def test_variant_metadata_edit_keeps_stock_quantity_and_unit_unchanged(self):
+        self._open_app()
+        self.page.get_by_role("button", name="Ombor").click()
+        self.page.locator("#inventory-mobile .product-card").first.click()
+        self.page.locator("#inventory-detail:not([hidden])").wait_for()
+        self.page.get_by_role("button", name="Variantni tahrirlash").click()
+        self.page.locator("#variant-edit-modal:not([hidden])").wait_for()
+        self.page.locator("#variant-edit-color").fill("Oq")
+        self.page.locator("#variant-edit-size").fill("41")
+        self.page.get_by_role("button", name="Saqlash", exact=True).last.click()
+        self.page.locator("#variant-edit-modal[hidden]").wait_for(timeout=10000)
+        self.assertTrue(hasattr(self, "import_payload"))
+        self.assertEqual(self.import_payload["source_name"], "mini-app-variant-edit")
+        row = self.import_payload["rows"][0]
+        self.assertEqual(row["sku"], "SKU-001")
+        self.assertEqual(row["quantity"], 5)
+        self.assertEqual(row["unit"], "pcs")
+        self.assertEqual(row["color"], "Oq")
+        self.assertEqual(row["size"], "41")
+        self.assertEqual(row["parent_sku"], "SHOE-01")
 
     def test_mobile_bottom_sheet_and_dark_mode_contrast(self):
         self._open_app()
