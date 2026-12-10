@@ -25,6 +25,7 @@ import json
 import io
 import zipfile
 import re
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from types import SimpleNamespace
 from xml.sax.saxutils import escape as xml_escape
 from datetime import datetime, timezone, date, timedelta
@@ -761,6 +762,11 @@ def _parse_order(data: dict[str, Any], text: str) -> str:
             expected = (date.today() + timedelta(days=int(_safe_num(supplier.get("lead_time_days"))))).isoformat()
     if not _finite(qty, price) or qty <= 0 or price < 0:
         raise ValueError("Miqdor noldan katta, narx manfiy bo'lmasin.")
+    qty = _purchase_quantity_for_unit(qty, product.get("unit", "dona"))
+    price = _money_value(price)
+    duplicate = _find_matching_draft_order(data, product.get("sku"), supplier.get("id"), qty, price, expected)
+    if duplicate:
+        raise ValueError(f"Takroriy qoralama bloklandi: {duplicate.get('id')} — shu mahsulot va shartlar bilan draft mavjud.")
     oid = "PO-" + uuid.uuid4().hex[:8].upper()
     data["orders"].append({"id": oid, "sku": product.get("sku"), "supplier_id": supplier.get("id"), "quantity": qty, "unit_price": price,
                            "expected_date": expected, "status": "draft", "created_at": _now()})
@@ -937,6 +943,52 @@ def tenant_permissions_for_action(action: str, source: str = "callback") -> tupl
 
 
 
+def _money_value(value: Any) -> float:
+    """Normalize monetary values without binary-float tails."""
+    try:
+        return float(Decimal(str(value or 0)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    except (InvalidOperation, ValueError, TypeError):
+        return 0.0
+
+
+def _report_num(value: Any, places: int = 3) -> float:
+    return round(_safe_num(value), places)
+
+
+def _purchase_quantity_for_unit(quantity: Any, unit: str) -> float:
+    """Round countable purchase units up; preserve measurable units to 3 decimals."""
+    qty = _safe_num(quantity)
+    normalized = str(unit or "").strip().casefold()
+    count_units = {"dona", "ta", "qop", "quti", "pachka", "pcs", "piece", "bag", "box", "unit"}
+    return float(math.ceil(qty)) if normalized in count_units else _report_num(qty, 3)
+
+
+def _find_matching_draft_order(data: dict[str, Any], sku: Any, supplier_id: Any,
+                               quantity: Any, unit_price: Any, expected_date: Any) -> dict[str, Any] | None:
+    target = (str(sku or ""), str(supplier_id or ""), round(_safe_num(quantity), 3),
+              round(_safe_num(unit_price), 2), str(expected_date or ""))
+    for order in data.get("orders", []):
+        if str(order.get("status", "")).casefold() != "draft":
+            continue
+        key = (str(order.get("sku") or ""), str(order.get("supplier_id") or ""),
+               round(_safe_num(order.get("quantity")), 3),
+               round(_safe_num(order.get("unit_price")), 2), str(order.get("expected_date") or ""))
+        if key == target:
+            return order
+    return None
+
+
+def _effective_order_status(order: dict[str, Any], today: date | None = None) -> str:
+    status = str(order.get("status") or "")
+    if status.casefold() == "draft":
+        try:
+            if date.fromisoformat(str(order.get("expected_date") or "")) < (today or date.today()):
+                return "Muddati o‘tgan draft"
+        except ValueError:
+            pass
+    return status
+
+
 def _safe_num(value: Any) -> float:
     try:
         result = float(value or 0)
@@ -951,34 +1003,60 @@ def _report_tables(data: dict[str, Any]) -> dict[str, list[list[Any]]]:
     orders = data.get("orders", [])
     shipments = data.get("shipments", [])
     risks = _risk_assessment(data)
+    inventory_value = sum(_safe_num(p.get("quantity")) * _safe_num(p.get("unit_cost")) for p in products.values())
+    low_stock = [(sku, p) for sku, p in products.items()
+                 if _safe_num(p.get("reorder_point")) > 0 and _safe_num(p.get("quantity")) <= _safe_num(p.get("reorder_point"))]
     summary = [
         ["Ko‘rsatkich", "Qiymat"],
-        ["Mahsulot turlari", len(products)],
-        ["Jami zaxira (birliklar aralash bo‘lishi mumkin)", sum(_safe_num(p.get("quantity")) for p in products.values())],
-        ["Ombor qiymati", sum(_safe_num(p.get("quantity")) * _safe_num(p.get("unit_cost")) for p in products.values())],
-        ["Qayta buyurtma nuqtasiga yetgan mahsulotlar", sum(_safe_num(p.get("quantity")) <= _safe_num(p.get("reorder_point")) for p in products.values())],
+        ["Mahsulot turlari (SKU)", len(products)],
+        ["Ombordagi jami zaxira qiymati (so‘m)", _money_value(inventory_value)],
+        ["ROPdan past yoki teng mahsulotlar", len(low_stock)],
+        ["Ma’lumoti to‘liq bo‘lmagan mahsulotlar", sum(
+            _safe_num(p.get("unit_cost")) <= 0 or _safe_num(p.get("annual_demand")) <= 0
+            or _safe_num(p.get("reorder_point")) <= 0 for p in products.values())],
         ["Yetkazib beruvchilar", len(suppliers)], ["Xarid buyurtmalari", len(orders)],
-        ["Transport yuklari", len(shipments)], ["Risklar", len(risks)],
-        ["Hisobot vaqti (UTC)", _now()],
+        ["Muddati o‘tgan draft buyurtmalar", sum(_effective_order_status(o) == "Muddati o‘tgan draft" for o in orders)],
+        ["Transport yuklari", len(shipments)], ["Risklar", len(risks)], ["Hisobot vaqti (UTC)", _now()],
     ]
-    product_rows = [["SKU", "Nomi", "Miqdor", "Birlik", "Qayta buyurtma nuqtasi", "Birlik narxi", "Yillik talab", "Zaxira qiymati"]]
+    action_rows = [["Kod", "Mahsulot", "Zaxiradagi son", "Birlik", "Me’yor", "Farq", "Tavsiya"]]
+    for sku, p in sorted(low_stock, key=lambda item: _safe_num(item[1].get("quantity")) - _safe_num(item[1].get("reorder_point"))):
+        qty, rop = _safe_num(p.get("quantity")), _safe_num(p.get("reorder_point"))
+        action_rows.append([sku, p.get("name", ""), _report_num(qty), p.get("unit", ""),
+                            _report_num(rop), _report_num(rop - qty), "BUYURTMA KERAK"])
+    quality_rows = [["SKU", "Mahsulot", "Muammo", "Holat"]]
     for sku, p in products.items():
-        product_rows.append([sku, p.get("name", ""), _safe_num(p.get("quantity")), p.get("unit", ""), _safe_num(p.get("reorder_point")), _safe_num(p.get("unit_cost")), _safe_num(p.get("annual_demand")), _safe_num(p.get("quantity"))*_safe_num(p.get("unit_cost"))])
-    supplier_rows = [["ID", "Nomi", "Aloqa", "Yetkazish muddati (kun)", "Reyting"]]
-    supplier_rows += [[sid, v.get("name", ""), v.get("contact", ""), _safe_num(v.get("lead_time_days")), _safe_num(v.get("rating"))] for sid, v in suppliers.items()]
-    order_rows = [["ID", "SKU", "Yetkazib beruvchi ID", "Miqdor", "Birlik narxi", "Jami", "Kutilgan sana", "Holat"]]
-    order_rows += [[o.get("id", ""), o.get("sku", ""), o.get("supplier_id", ""), _safe_num(o.get("quantity")), _safe_num(o.get("unit_price")), _safe_num(o.get("quantity"))*_safe_num(o.get("unit_price")), o.get("expected_date", ""), o.get("status", "")] for o in orders]
+        gaps = []
+        if _safe_num(p.get("unit_cost")) <= 0: gaps.append("Narx kiritilmagan")
+        if _safe_num(p.get("annual_demand")) <= 0: gaps.append("Yillik talab kiritilmagan")
+        if _safe_num(p.get("reorder_point")) <= 0: gaps.append("ROP kiritilmagan")
+        if gaps: quality_rows.append([sku, p.get("name", ""), "; ".join(gaps), "Tekshirish kerak"])
+    product_rows = [["SKU", "Nomi", "Miqdor", "Birlik", "Qayta buyurtma nuqtasi", "Birlik narxi (so‘m)", "Yillik talab", "Zaxira qiymati (so‘m)"]]
+    for sku, p in products.items():
+        qty, cost = _safe_num(p.get("quantity")), _safe_num(p.get("unit_cost"))
+        product_rows.append([sku, p.get("name", ""), _report_num(qty), p.get("unit", ""),
+                             _report_num(p.get("reorder_point")), _money_value(cost),
+                             _report_num(p.get("annual_demand")), _money_value(qty * cost)])
+    supplier_rows = [["ID", "Yetkazib beruvchi", "Aloqa", "Yetkazish muddati (kun)", "Reyting"]]
+    supplier_rows += [[sid, v.get("name", ""), v.get("contact", ""), _report_num(v.get("lead_time_days")), _report_num(v.get("rating"), 2)] for sid, v in suppliers.items()]
+    order_rows = [["Buyurtma ID", "SKU", "Mahsulot", "Yetkazib beruvchi", "Miqdor", "Birlik narxi (so‘m)", "Jami (so‘m)", "Kutilgan sana", "Holat"]]
+    for o in orders:
+        product, supplier = products.get(o.get("sku"), {}), suppliers.get(o.get("supplier_id"), {})
+        qty, price = _safe_num(o.get("quantity")), _safe_num(o.get("unit_price"))
+        order_rows.append([o.get("id", ""), o.get("sku", ""), product.get("name", "Noma’lum mahsulot"),
+                           supplier.get("name", "Noma’lum yetkazib beruvchi"), _report_num(qty),
+                           _money_value(price), _money_value(qty * price), o.get("expected_date", ""),
+                           _effective_order_status(o)])
     shipment_rows = [["ID", "SKU", "Miqdor", "Manzil", "Masofa km", "Transport ID", "Vaqt soat", "Xarajat", "Holat"]]
-    shipment_rows += [[x.get("id", ""), x.get("sku", ""), _safe_num(x.get("quantity")), x.get("destination", ""), _safe_num(x.get("distance_km")), x.get("vehicle_id", ""), _safe_num(x.get("estimated_hours")), _safe_num(x.get("estimated_cost")), x.get("status", "")] for x in shipments]
+    shipment_rows += [[x.get("id", ""), x.get("sku", ""), _report_num(x.get("quantity")), x.get("destination", ""), _report_num(x.get("distance_km")), x.get("vehicle_id", ""), _report_num(x.get("estimated_hours")), _money_value(x.get("estimated_cost")), x.get("status", "")] for x in shipments]
     risk_rows = [["Kategoriya", "Xavf", "Daraja", "Ball", "Ehtimollik", "Ta’sir", "Dalil", "Tavsiya"]]
-    risk_rows += [[r.get("category", ""), r.get("title", ""), r.get("level", ""), r.get("score", 0), r.get("probability", 0), r.get("impact", 0), r.get("evidence", ""), r.get("recommendation", "")] for r in risks]
+    risk_rows += [[r.get("category", ""), r.get("title", ""), r.get("level", ""), _report_num(r.get("score", 0)), _report_num(r.get("probability", 0)), _report_num(r.get("impact", 0)), r.get("evidence", ""), r.get("recommendation", "")] for r in risks]
     demand_rows = [["SKU", "Oy", "Talab", "Kiritilgan"]]
-    demand_rows += [[x.get("sku", ""), x.get("month", ""), _safe_num(x.get("quantity")), x.get("created_at", "")] for x in data.get("demand_history", [])]
+    demand_rows += [[x.get("sku", ""), x.get("month", ""), _report_num(x.get("quantity")), x.get("created_at", "")] for x in data.get("demand_history", [])]
     scenario_rows = [["Nomi", "SKU", "Natija", "Ishlab chiqarish", "Qolgan xomashyo", "Talab kamomadi"]]
     for x in data.get("scenarios", []):
         try:
             res = _simulate_scenario(data, x)
-            scenario_rows.append([x.get("name", ""), x.get("sku", ""), "Hisoblandi", res.get("feasible_qty", 0), res.get("remaining_stock", 0), res.get("demand_gap", 0)])
+            scenario_rows.append([x.get("name", ""), x.get("sku", ""), "Hisoblandi", _report_num(res.get("feasible_qty")), _report_num(res.get("remaining_stock")), _report_num(res.get("demand_gap"))])
         except Exception:
             scenario_rows.append([x.get("name", ""), x.get("sku", ""), "Hisoblab bo‘lmadi", "", "", ""])
     forecast_rows = [["SKU", "Mahsulot", "Qoldiq", "Birlik", "Tarix (oy)", "Prognoz holati", "Oylik talab", "Kunlik talab", "Qoplash (kun)", "Taxminiy tugash sanasi", "Tavsiya xarid"]]
@@ -986,91 +1064,226 @@ def _report_tables(data: dict[str, Any]) -> dict[str, list[list[Any]]]:
         available = metric.get("forecast_status") == "available"
         cover = metric.get("days_of_stock_cover") if available else None
         stockout_date = (date.today() + timedelta(days=math.ceil(cover))).isoformat() if cover is not None else ""
-        forecast_rows.append([metric["sku"], metric["product"], metric["stock"], metric["unit"],
+        forecast_rows.append([metric["sku"], metric["product"], _report_num(metric.get("stock")), metric["unit"],
             metric["history_months_available"], "Hisoblandi" if available else metric.get("reason", "Ma’lumot yetarli emas"),
-            metric.get("weighted_monthly_demand", ""), metric.get("average_daily_demand", ""), cover if cover is not None else "",
-            stockout_date, metric.get("recommended_purchase_quantity", "")])
-    return {"Dashboard": summary, "Mahsulotlar": product_rows, "Yetkazuvchilar": supplier_rows, "Buyurtmalar": order_rows, "Transport": shipment_rows, "Risklar": risk_rows, "Talab tarixi": demand_rows, "Ishlab chiqarish": scenario_rows, "Prognoz": forecast_rows}
-
+            _report_num(metric.get("weighted_monthly_demand")) if available else "",
+            _report_num(metric.get("average_daily_demand")) if available else "",
+            _report_num(cover) if cover is not None else "", stockout_date,
+            _report_num(metric.get("recommended_purchase_quantity")) if metric.get("recommended_purchase_quantity") is not None else ""])
+    return {"Dashboard": summary, "Diqqat talab qiladi": action_rows, "Ma’lumot sifati": quality_rows,
+            "Mahsulotlar": product_rows, "Yetkazuvchilar": supplier_rows, "Buyurtmalar": order_rows,
+            "Transport": shipment_rows, "Risklar": risk_rows, "Talab tarixi": demand_rows,
+            "Ishlab chiqarish": scenario_rows, "Prognoz": forecast_rows}
 
 def _xlsx_bytes(data: dict[str, Any], only: Any = None) -> bytes:
-    """Create a minimal standards-compliant XLSX using only Python stdlib."""
+    """Create a formatted XLSX using stdlib: header, zebra rows, widths and filters."""
     tables = _report_tables(data)
     if only:
         tables = {name: rows for name, rows in tables.items() if name in only}
     out = io.BytesIO()
+
     def col_name(n: int) -> str:
         result = ""
         while n:
             n, rem = divmod(n - 1, 26)
             result = chr(65 + rem) + result
         return result
+
+    content_types = ('<?xml version="1.0" encoding="UTF-8"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        + ''.join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in range(1, len(tables)+1))
+        + '</Types>')
+    styles = ('<?xml version="1.0" encoding="UTF-8"?>'
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.###"/><numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>'
+        '<fonts count="2"><font><sz val="10"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="10"/><name val="Aptos"/></font></fonts>'
+        '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FF14243A"/><bgColor indexed="64"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F4F8"/><bgColor indexed="64"/></patternFill></fill></fills>'
+        '<borders count="2"><border/><border><bottom style="thin"><color rgb="FFD6DEE8"/></bottom></border></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="6">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
+        '<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'
+        '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
+        '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
+        '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + ''.join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in range(1, len(tables)+1)) + '</Types>')
+        z.writestr("[Content_Types].xml", content_types)
         z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
         sheets = ''.join(f'<sheet name="{xml_escape(name)}" sheetId="{i}" r:id="rId{i}"/>' for i, name in enumerate(tables, 1))
         z.writestr("xl/workbook.xml", f'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>{sheets}</sheets></workbook>')
         rels = ''.join(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in range(1, len(tables)+1))
+        rels += f'<Relationship Id="rId{len(tables)+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
         z.writestr("xl/_rels/workbook.xml.rels", f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{rels}</Relationships>')
-        for i, rows in enumerate(tables.values(), 1):
+        z.writestr("xl/styles.xml", styles)
+        for i, (sheet_name, rows) in enumerate(tables.items(), 1):
             xml_rows = []
+            widths = [min(42, max(12, max((len(str(row[c])) for row in rows if c < len(row)), default=8) + 2)) for c in range(max((len(row) for row in rows), default=1))]
             for r, row in enumerate(rows, 1):
                 cells = []
                 for c, value in enumerate(row, 1):
                     ref = f"{col_name(c)}{r}"
-                    if isinstance(value, (int, float)) and not isinstance(value, bool):
-                        cells.append(f'<c r="{ref}"><v>{value}</v></c>')
+                    header = r == 1
+                    if header:
+                        style_id = 1
+                    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                        heading = str(rows[0][c-1]).casefold() if c-1 < len(rows[0]) else ""
+                        style_id = 5 if any(word in heading for word in ("so‘m", "so'm", "narx", "jami", "qiymat", "xarajat")) else 4
                     else:
-                        cells.append(f'<c r="{ref}" t="inlineStr"><is><t xml:space="preserve">{xml_escape(str(value if value is not None else ""))}</t></is></c>')
+                        style_id = 2 if r % 2 == 0 else 3
+                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                        cells.append(f'<c r="{ref}" s="{style_id}"><v>{_report_num(value, 6)}</v></c>')
+                    else:
+                        cells.append(f'<c r="{ref}" s="{style_id}" t="inlineStr"><is><t xml:space="preserve">{xml_escape(str(value if value is not None else ""))}</t></is></c>')
                 xml_rows.append(f'<row r="{r}">{"".join(cells)}</row>')
-            z.writestr(f"xl/worksheets/sheet{i}.xml", '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + ''.join(xml_rows) + '</sheetData></worksheet>')
+            cols = ''.join(f'<col min="{j}" max="{j}" width="{width}" customWidth="1"/>' for j, width in enumerate(widths, 1))
+            last_col = col_name(max((len(row) for row in rows), default=1))
+            last_row = max(len(rows), 1)
+            sheet_xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                f'<cols>{cols}</cols><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+                f'<sheetData>{"".join(xml_rows)}</sheetData><autoFilter ref="A1:{last_col}{last_row}"/></worksheet>')
+            z.writestr(f"xl/worksheets/sheet{i}.xml", sheet_xml)
     return out.getvalue()
 
-
 def _pdf_bytes(data: dict[str, Any], only: Any = None) -> bytes:
-    """Create a compact text PDF without adding a runtime dependency."""
+    """Create a styled, Unicode-capable PDF report using ReportLab."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_LEFT, TA_CENTER
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether
+
     tables = _report_tables(data)
     if only:
         tables = {name: rows for name, rows in tables.items() if name in only}
-    lines = ["JARVIS SUPPLY CHAIN - HISOBOT", f"Yaratildi (UTC): {_now()}", ""]
-    for sheet, rows in tables.items():
-        lines.extend([f"[{sheet}]", " | ".join(str(x) for x in rows[0])])
-        for row in rows[1:]:
-            lines.append(" | ".join(str(x) for x in row))
-        lines.append("")
-    def ascii_text(value: str) -> str:
-        value = value.replace("‘", "'").replace("’", "'").replace("—", "-").replace("×", "x").replace("–", "-")
-        return value.encode("ascii", "replace").decode("ascii")
-    pages = [lines[i:i+48] for i in range(0, len(lines), 48)] or [[]]
-    objects = []
-    page_ids = []
-    font_id = 3
-    next_id = 4
-    for page_lines in pages:
-        content = "BT /F1 8 Tf 38 805 Td 10 TL "
-        for line in page_lines:
-            safe = ascii_text(str(line)).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")[:180]
-            content += f"({safe}) Tj T* "
-        content += "ET"
-        stream = content.encode("ascii", "replace")
-        content_id, page_id = next_id, next_id + 1
-        next_id += 2
-        objects.append((content_id, f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream"))
-        objects.append((page_id, f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 {font_id} 0 R >> >> /Contents {content_id} 0 R >>".encode()))
-        page_ids.append(page_id)
-    objects.extend([(1, b"<< /Type /Catalog /Pages 2 0 R >>"), (2, (f"<< /Type /Pages /Kids [{' '.join(str(x)+' 0 R' for x in page_ids)}] /Count {len(page_ids)} >>").encode()), (3, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")])
-    objects.sort(key=lambda x: x[0])
-    pdf = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
-    offsets = [0]
-    for oid, body in objects:
-        offsets.append(len(pdf))
-        pdf.extend(f"{oid} 0 obj\n".encode() + body + b"\nendobj\n")
-    xref = len(pdf)
-    pdf.extend(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode())
-    for off in offsets[1:]:
-        pdf.extend(f"{off:010d} 00000 n \n".encode())
-    pdf.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode())
-    return bytes(pdf)
+    out = io.BytesIO()
+    page_size = landscape(A4)
+    navy = colors.HexColor("#14243A")
+    blue = colors.HexColor("#24476B")
+    pale = colors.HexColor("#F1F4F8")
+    border = colors.HexColor("#D6DEE8")
+    muted = colors.HexColor("#66758A")
+    font_name = "Helvetica"
+    bold_font = "Helvetica-Bold"
+    for font_path in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+    ):
+        if os.path.exists(font_path):
+            try:
+                pdfmetrics.registerFont(TTFont("NavyblueUnicode", font_path))
+                font_name = "NavyblueUnicode"
+                bold_font = "NavyblueUnicode"
+                break
+            except Exception:
+                continue
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(
+        name="ReportTitleNB", parent=styles["Title"], fontName=bold_font,
+        fontSize=19, leading=23, textColor=navy, alignment=TA_LEFT, spaceAfter=4*mm
+    ))
+    styles.add(ParagraphStyle(
+        name="ReportMetaNB", parent=styles["Normal"], fontName=font_name,
+        fontSize=8, leading=11, textColor=muted, spaceAfter=5*mm
+    ))
+    styles.add(ParagraphStyle(
+        name="SectionNB", parent=styles["Heading2"], fontName=bold_font,
+        fontSize=11, leading=14, textColor=blue, spaceBefore=4*mm, spaceAfter=2*mm
+    ))
+    styles.add(ParagraphStyle(
+        name="CellNB", parent=styles["BodyText"], fontName=font_name,
+        fontSize=7, leading=9, textColor=navy, wordWrap="CJK"
+    ))
+    styles.add(ParagraphStyle(
+        name="HeadNB", parent=styles["BodyText"], fontName=bold_font,
+        fontSize=7, leading=9, textColor=colors.white, wordWrap="CJK"
+    ))
+    story = [
+        Paragraph("NAVYBLUE · SUPPLY CHAIN", styles["ReportTitleNB"]),
+        Paragraph("Hisobot yaratildi (UTC): " + str(_now()), styles["ReportMetaNB"]),
+    ]
+
+    def safe_cell(value: Any, header: bool = False):
+        raw = str(value if value is not None else "")
+        if font_name == "Helvetica":
+            raw = raw.replace("ʻ", "'").replace("ʼ", "'")
+        raw = raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        raw = raw.replace("\\n", "<br/>").replace("\n", "<br/>")
+        return Paragraph(raw, styles["HeadNB" if header else "CellNB"])
+
+    usable_width = page_size[0] - 30*mm
+    for index, (sheet_name, rows) in enumerate(tables.items()):
+        if not rows:
+            continue
+        story.append(Paragraph(sheet_name, styles["SectionNB"]))
+        col_count = max((len(row) for row in rows), default=1)
+        # Give long descriptive columns more room; keep the table inside the page.
+        weights = []
+        for col in range(col_count):
+            heading = str(rows[0][col] if col < len(rows[0]) else "").casefold()
+            if any(word in heading for word in ("tavsiya", "dalil", "muammo", "mahsulot", "yetkazib beruvchi")):
+                weights.append(1.8)
+            elif any(word in heading for word in ("id", "sku", "sana", "holat")):
+                weights.append(0.85)
+            else:
+                weights.append(1.0)
+        total_weight = sum(weights) or 1
+        widths = [usable_width * weight / total_weight for weight in weights]
+        body = []
+        for row_index, row in enumerate(rows):
+            cells = [safe_cell(row[col] if col < len(row) else "", header=(row_index == 0)) for col in range(col_count)]
+            body.append(cells)
+        table = Table(body, colWidths=widths, repeatRows=1, hAlign="LEFT")
+        commands = [
+            ("BACKGROUND", (0, 0), (-1, 0), navy),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.7, blue),
+            ("LINEBELOW", (0, 1), (-1, -1), 0.35, border),
+        ]
+        for row_index in range(1, len(body)):
+            if row_index % 2 == 0:
+                commands.append(("BACKGROUND", (0, row_index), (-1, row_index), pale))
+        table.setStyle(TableStyle(commands))
+        story.append(table)
+        story.append(Spacer(1, 3*mm))
+        if index < len(tables) - 1 and sheet_name in {"Dashboard", "Diqqat talab qiladi", "Ma’lumot sifati"}:
+            story.append(Spacer(1, 2*mm))
+
+    def draw_page(canvas, doc):
+        canvas.saveState()
+        canvas.setStrokeColor(border)
+        canvas.setLineWidth(0.5)
+        canvas.line(15*mm, 12*mm, page_size[0]-15*mm, 12*mm)
+        canvas.setFont(font_name, 7)
+        canvas.setFillColor(muted)
+        canvas.drawString(15*mm, 7*mm, "Navyblue · Ichki boshqaruv hisoboti")
+        canvas.drawRightString(page_size[0]-15*mm, 7*mm, f"{doc.page}")
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(
+        out, pagesize=page_size, rightMargin=15*mm, leftMargin=15*mm,
+        topMargin=14*mm, bottomMargin=18*mm,
+        title="Navyblue Supply Chain Report", author="Navyblue"
+    )
+    doc.build(story, onFirstPage=draw_page, onLaterPages=draw_page)
+    return out.getvalue()
 
 
 def _forecast_text(data: dict[str, Any]) -> str:
@@ -1852,22 +2065,25 @@ def _create_ai_draft_orders(data: dict[str, Any], candidates: list[dict[str, Any
         supplier = suppliers.get(supplier_id)
         if not isinstance(supplier, dict) or not supplier.get("id"):
             raise ValueError(f"{item.get('name', item['sku'])}: bitta asosiy yetkazib beruvchi aniq belgilanmagan.")
-        price = _safe_num(product.get("unit_cost"))
-        qty = _safe_num(item.get("quantity"))
+        price = _money_value(product.get("unit_cost"))
+        qty = _purchase_quantity_for_unit(item.get("quantity"), product.get("unit", "dona"))
         if price <= 0:
             raise ValueError(f"{item.get('name')}: xarid narxi kiritilmagan. Avval mahsulot narxini to‘ldiring.")
         if qty <= 0 or not math.isfinite(qty):
             raise ValueError(f"{item.get('name')}: buyurtma miqdori noto‘g‘ri.")
         lead_days = max(0, int(_safe_num(supplier.get("lead_time_days"))))
+        expected_date = (today + timedelta(days=lead_days)).isoformat()
+        if _find_matching_draft_order(data, item["sku"], supplier["id"], qty, price, expected_date):
+            continue
         prepared.append({
             "id": "PO-" + uuid.uuid4().hex[:8].upper(),
             "sku": item["sku"], "supplier_id": supplier["id"],
             "quantity": qty, "unit_price": price,
-            "expected_date": (today + timedelta(days=lead_days)).isoformat(),
+            "expected_date": expected_date,
             "status": "draft", "created_at": _now(), "source": "ai_auto_cart",
         })
     if not prepared:
-        raise ValueError("Savatchada qoralama yaratish mumkin bo‘lgan mahsulot yo‘q.")
+        raise ValueError("Savatchadagi barcha buyurtmalar uchun aynan bir xil ochiq draft mavjud. Takroriy buyurtmalar yaratilmadi.")
     data.setdefault("orders", []).extend(prepared)
     return [str(order["id"]) for order in prepared]
 
