@@ -1320,6 +1320,115 @@ def _sc_send_document(chat_id, filename, content, caption):
         raise RuntimeError("Telegram faylni yubora olmadi. Botga /start yozganingizni tekshiring.")
 
 
+def _sc_apply_procurement_mutation(snapshot, payload, actor_id):
+    """Create or transition one PO; receiving updates stock, AVCO and movement atomically."""
+    if not isinstance(snapshot, dict) or not isinstance(payload, dict):
+        raise ValueError("JSON object talab qilinadi.")
+    action = str(payload.get("action") or "").strip().lower()
+    orders = snapshot.get("orders")
+    products = snapshot.get("products")
+    suppliers = snapshot.get("suppliers")
+    if not isinstance(orders, list) or not isinstance(products, dict) or not isinstance(suppliers, dict):
+        raise ValueError("Xarid ma'lumotlari tuzilmasi noto'g'ri.")
+    if action == "create":
+        sku = payload.get("sku")
+        supplier_id = payload.get("supplier_id")
+        qty, price = payload.get("quantity"), payload.get("unit_price")
+        expected_date = payload.get("expected_date")
+        if not isinstance(sku, str) or not sku.strip() or len(sku.strip()) > 128:
+            raise ValueError("SKU noto'g'ri.")
+        if not isinstance(supplier_id, str) or not supplier_id.strip() or len(supplier_id.strip()) > 128:
+            raise ValueError("Yetkazib beruvchi noto'g'ri.")
+        product = products.get(sku.strip())
+        supplier = suppliers.get(supplier_id.strip())
+        if not isinstance(product, dict):
+            raise ValueError("Mahsulot topilmadi.")
+        if not isinstance(supplier, dict):
+            raise ValueError("Yetkazib beruvchi topilmadi.")
+        if isinstance(qty, bool) or not isinstance(qty, (int, float)) or not math.isfinite(float(qty)) or float(qty) <= 0 or float(qty) > 1e9:
+            raise ValueError("Buyurtma miqdori noldan katta bo'lishi kerak.")
+        if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(float(price)) or float(price) <= 0 or float(price) > 1e12:
+            raise ValueError("Birlik xarid narxi noldan katta bo'lishi kerak.")
+        try:
+            expected = date.fromisoformat(str(expected_date))
+        except (TypeError, ValueError):
+            raise ValueError("Kutilgan sana YYYY-MM-DD formatida bo'lishi kerak.")
+        if expected < date.today():
+            raise ValueError("Kutilgan sana o'tmishda bo'lishi mumkin emas.")
+        qty = supply_chain._purchase_quantity_for_unit(qty, str(product.get("unit") or "dona"))
+        active = supply_chain._active_draft_for_sku(snapshot, sku.strip())
+        if active:
+            raise ValueError("Bu SKU uchun faol draft mavjud: " + str(active.get("id") or ""))
+        duplicate = supply_chain._find_matching_draft_order(
+            snapshot, sku.strip(), supplier_id.strip(), qty, price, expected.isoformat())
+        if duplicate:
+            raise ValueError("Shu shartlarda draft buyurtma allaqachon mavjud: " + str(duplicate.get("id") or ""))
+        order = {
+            "id": "PO-" + uuid.uuid4().hex[:8].upper(), "sku": sku.strip(),
+            "supplier_id": supplier_id.strip(), "quantity": qty,
+            "unit_price": supply_chain._money_value(price),
+            "expected_date": expected.isoformat(), "status": "draft",
+            "created_at": supply_chain._now(), "created_by": str(actor_id),
+            "source": "mini_app",
+        }
+        orders.append(order)
+        return {"action": "created", "order": order}
+    order_id = payload.get("order_id")
+    if not isinstance(order_id, str) or not order_id.strip() or len(order_id.strip()) > 128:
+        raise ValueError("Buyurtma ID noto'g'ri.")
+    matches = [item for item in orders if isinstance(item, dict)
+               and str(item.get("id") or "").casefold() == order_id.strip().casefold()]
+    if len(matches) != 1:
+        raise ValueError("Buyurtma topilmadi yoki ID takrorlangan.")
+    order = matches[0]
+    status = str(order.get("status") or "").casefold()
+    if action == "mark_ordered":
+        if status != "draft":
+            raise ValueError("Faqat draft buyurtmani yetkazib beruvchiga yuborish mumkin.")
+        if supply_chain._is_overdue_draft(order):
+            raise ValueError("Muddati o'tgan draftni yuborib bo'lmaydi. Yangi sana bilan qayta yarating.")
+        order["status"] = "ordered"
+        order["ordered_at"] = supply_chain._now()
+        return {"action": "ordered", "order_id": order_id.strip(), "status": "ordered"}
+    if action == "receive":
+        if status != "ordered":
+            raise ValueError("Faqat ordered holatidagi buyurtmani qabul qilish mumkin. Takroriy qabul bloklandi.")
+        message = supply_chain._receive_purchase_order(snapshot, order)
+        return {"action": "received", "order_id": order_id.strip(), "status": "received",
+                "message": message, "quantity_added": order.get("quantity"),
+                "unit_cost_after": order.get("received_unit_cost")}
+    if action == "cancel":
+        if status not in ("draft", "ordered"):
+            raise ValueError("Faqat draft yoki ordered buyurtmani bekor qilish mumkin.")
+        order["status"] = "cancelled"
+        order["cancelled_at"] = supply_chain._now()
+        return {"action": "cancelled", "order_id": order_id.strip(), "status": "cancelled"}
+    raise ValueError("Buyurtma amali noto'g'ri.")
+
+
+def _sc_procurement_mutation_legacy(payload, request_hash):
+    """Owner dataset: persist a PO transition with the shared JSONB-CAS adapter."""
+    if not USE_DB:
+        raise sc_persistence.PersistenceError("Xarid buyurtmasi uchun Supabase saqlash xizmati kerak.")
+    def mutate(snapshot):
+        return _sc_apply_procurement_mutation(snapshot, payload, "owner-mini-app")
+    with _storage_save_lock:
+        result = _get_sc_commit_adapter().commit(
+            expected_version=payload["expected_version"],
+            operation_id=payload["operation_id"],
+            request_hash=request_hash,
+            mutate=mutate)
+        try:
+            latest = _sc_storage_load()
+        except Exception:
+            with _cache_lock:
+                _cache.pop(_SC_STORAGE_KEY, None)
+        else:
+            with _cache_lock:
+                _cache[_SC_STORAGE_KEY] = copy.deepcopy(latest)
+        return result
+
+
 def _sc_apply_inventory_adjust(snapshot, payload, actor_id):
     """Quick stock correction recorded as an in/out movement. mode=delta (+50 / -10) or mode=set (90)."""
     if not isinstance(snapshot, dict) or not isinstance(payload, dict):
@@ -1727,6 +1836,80 @@ def run_health_server():
                 logger.exception("Supply Chain API DELETE endpoint failed")
                 self._sc_error("internal_error", "Ichki server xatosi.", 500)
 
+        def _sc_procurement_mutation(self):
+            if not _SC_STORAGE_READY.is_set():
+                self._sc_error("not_ready", "Ma'lumotlar bazasi hali tayyor emas.", 503)
+                return
+            tenant_context = self._sc_tenant_context("procurement.write")
+            if tenant_context is False:
+                return
+            is_tenant_request = tenant_context is not None
+            if not is_tenant_request and (
+                    not OWNER_CHAT_ID
+                    or not _SC_SESSIONS.authenticate(self._sc_bearer(), OWNER_CHAT_ID)):
+                self._sc_error("unauthorized", "Sessiya yaroqsiz yoki muddati tugagan.", 401)
+                return
+            if not _SC_API_LIMITER.allow("procurement-write"):
+                self._sc_error("rate_limited", "Xarid amallari limiti tugadi.", 429)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 8192 or "application/json" not in self.headers.get("Content-Type", "").lower():
+                    self._sc_error("invalid_request", "JSON so'rov hajmi yoki formati noto'g'ri.", 400)
+                    return
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    self._sc_error("invalid_request", "So'rov to'liq kelmadi.", 400)
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("JSON object talab qilinadi.")
+                expected, operation_id = payload.get("expected_version"), payload.get("operation_id")
+                if isinstance(expected, bool) or not isinstance(expected, int) or expected < 1:
+                    raise ValueError("Ma'lumot versiyasi noto'g'ri.")
+                if not isinstance(operation_id, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", operation_id):
+                    raise ValueError("Amal identifikatori noto'g'ri.")
+                action = str(payload.get("action") or "").strip().lower()
+                if action not in ("create", "mark_ordered", "receive", "cancel"):
+                    raise ValueError("Buyurtma amali noto'g'ri.")
+                normalized = {key: value for key, value in payload.items() if key not in ("operation_id",)}
+                request_hash = hashlib.sha256(json.dumps(
+                    {"action": "procurement_mutation", "payload": normalized},
+                    sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                ).encode("utf-8")).hexdigest()
+                if is_tenant_request:
+                    store = sc_tenants.TenantStore(_db_request)
+                    if action == "receive":
+                        store.require_permission(tenant_context["company_id"], tenant_context["user_id"], "inventory.write")
+                    mutation = store.mutate_snapshot(
+                        tenant_context["company_id"], tenant_context["user_id"], "procurement.write",
+                        lambda snapshot: _sc_apply_procurement_mutation(
+                            snapshot, payload, tenant_context["user_id"]),
+                        expected_version=expected, operation_id=operation_id,
+                        request_hash=request_hash)
+                    result = {"data": mutation["result"], "data_version": mutation["version"],
+                              "replayed": mutation.get("replayed", False)}
+                else:
+                    result = {"data": _sc_procurement_mutation_legacy(payload, request_hash)}
+                self._sc_json({"data": result, "meta": {"request_id": uuid.uuid4().hex}, "error": None})
+            except sc_tenants.TenantOperationConflict as exc:
+                self._sc_error("idempotency_conflict", str(exc), 409)
+            except (sc_tenants.PermissionDenied, sc_tenants.MembershipRequired):
+                self._sc_error("forbidden", "Bu amal uchun procurement.write va qabul qilishda inventory.write ruxsati kerak.", 403)
+            except sc_tenants.SnapshotVersionConflict:
+                self._sc_error("version_conflict", "Ma'lumotlar o'zgargan. Yangilang va qayta urinib ko'ring.", 409)
+            except sc_persistence.VersionConflict:
+                self._sc_error("version_conflict", "Ma'lumotlar o'zgargan. Yangilang va qayta urinib ko'ring.", 409)
+            except (ValueError, UnicodeDecodeError, json.JSONDecodeError, TypeError, OverflowError) as exc:
+                self._sc_error("invalid_request", str(exc) or "So'rov noto'g'ri.", 400)
+            except sc_persistence.CommitOutcomeUnknown:
+                self._sc_error("outcome_unknown", "Saqlash natijasi noaniq. Avval buyurtmalarni yangilang; qayta yuborishga shoshilmang.", 503)
+            except sc_persistence.PersistenceError as exc:
+                self._sc_error("storage_error", str(exc), 503)
+            except Exception:
+                logger.exception("Supply Chain procurement mutation failed")
+                self._sc_error("internal_error", "Ichki server xatosi.", 500)
+
         def _sc_inventory_adjust(self):
             if not _SC_STORAGE_READY.is_set():
                 self._sc_error("not_ready", "Ma'lumotlar bazasi hali tayyor emas.", 503)
@@ -1923,6 +2106,9 @@ def run_health_server():
                 self._sc_error("internal_error", "Hisobotni tayyorlab bo'lmadi.", 500)
 
         def _sc_api_post(self, parsed):
+            if parsed.path == "/sc-api/v1/procurement/orders/mutate":
+                self._sc_procurement_mutation()
+                return
             if parsed.path == "/sc-api/v1/inventory/adjust":
                 self._sc_inventory_adjust()
                 return
