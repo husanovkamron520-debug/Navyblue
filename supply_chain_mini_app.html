@@ -190,11 +190,11 @@
     .product-form-grid input,.variant-entry input{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px}
     .variant-entry-list{display:grid;gap:9px}
     .variant-entry{display:grid;grid-template-columns:1fr 1fr 1fr 34px;gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:12px}
-    .variant-entry .variant-sku{grid-column:1/4}.variant-entry .variant-remove{height:38px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--red);font-size:18px}
+    .variant-entry label:nth-child(4){grid-column:1/4}.variant-entry .variant-remove{height:38px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--red);font-size:18px}
     .product-modal-actions{display:flex;gap:8px;margin-top:14px}.product-modal-actions button{flex:1}
     :root.tg-dark .group-card,:root.tg-dark .group-variant{background:#152337;border-color:var(--line)}
     :root.tg-dark .group-kpis span{background:#1a2a3e;border-color:var(--line)}
-    @media(max-width:600px){.product-modal{padding:0}.product-modal-card{border-radius:20px 20px 0 0;padding:15px 13px calc(15px + env(safe-area-inset-bottom,0px));max-height:92dvh}.product-form-grid{grid-template-columns:1fr 1fr}.variant-entry{grid-template-columns:1fr 1fr 34px}.variant-entry .variant-sku{grid-column:1/3}.variant-entry .variant-remove{grid-column:3;grid-row:1/2}.inventory-mode-switch button{flex:1}}
+    @media(max-width:600px){.product-modal{padding:0}.product-modal-card{border-radius:20px 20px 0 0;padding:15px 13px calc(15px + env(safe-area-inset-bottom,0px));max-height:92dvh}.product-form-grid{grid-template-columns:1fr 1fr}.variant-entry{grid-template-columns:1fr 1fr 34px}.variant-entry label:nth-child(3){grid-column:1}.variant-entry label:nth-child(4){grid-column:2/4}.variant-entry .variant-remove{grid-column:3;grid-row:1/2}.inventory-mode-switch button{flex:1}}
     @media(min-width:761px){.product-modal{align-items:center}.product-modal-card{border-radius:20px}}
 
   </style>
@@ -742,10 +742,10 @@
     const size=row.querySelector("[data-field='size']").value.trim();
     const sku=row.querySelector("[data-field='sku']");
     if(sku.dataset.auto!=="1")return;
-    const suffix=[productSkuSlug(color),productSkuSlug(size)].filter(Boolean).join("-");
     const index=[...$("product-variant-rows").children].indexOf(row)+1;
+    const parts=[color,size].filter(Boolean),slugs=parts.map(productSkuSlug);
+    const suffix=parts.length?(slugs.every(Boolean)?slugs.join("-"):"V"+index):"";
     sku.value=parent?(suffix?parent+"-"+suffix:parent):"";
-    if(suffix&&!sku.value.endsWith(suffix))sku.value=parent+"-V"+index;
   }
   function addProductVariantRow(values={}){
     const row=el("div","variant-entry");
@@ -1837,7 +1837,7 @@
   });
   $("prev").addEventListener("click",()=>{if(page>1){page--;loadInventory().catch(e=>showNotice("Xatolik",e.message,true));}});
   $("next").addEventListener("click",()=>{if(page<totalPages){page++;loadInventory().catch(e=>showNotice("Xatolik",e.message,true));}});
-  ["search","status","sort"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",()=>{page=1;clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadInventory().catch(e=>showNotice("Xatolik",e.message,true)),id==="search"?250:0);}));
+  ["search","status","sort"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",()=>{page=1;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{const task=inventoryDisplayMode==="groups"?loadInventoryGroups():loadInventory();task.catch(e=>showNotice("Xatolik",e.message,true));},id==="search"?250:0);}));
   $("retry").addEventListener("click",async()=>{try{hideNotice();if(!token)await authenticate();await refreshAll();}catch(e){showNotice("Kirish amalga oshmadi",e.message,true);}});
   (async()=>{try{if(await authenticate())await refreshAll();}catch(e){$("connection").textContent="Xatolik";showNotice("Kirish amalga oshmadi",e.message,true);}})();
 })();
