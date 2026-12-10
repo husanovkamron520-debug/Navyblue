@@ -258,7 +258,7 @@ class MiniAppBrowserTests(unittest.TestCase):
             "processed": 3, "created": 1, "updated": 1, "unchanged": 1,
         }]
         self._open_app()
-        self.page.get_by_role("button", name="Excel Workspace").click()
+        self._navigate("Excel Workspace")
         history = self.page.locator("#excel-history")
         self.page.locator("#excel-history").filter(has_text="stock.xlsx").wait_for(timeout=10000)
         self.assertIn("stock.xlsx", history.inner_text())
