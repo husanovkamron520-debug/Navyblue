@@ -1991,6 +1991,11 @@
   $("analytics-stock-filter").addEventListener("change",()=>renderStockChart(analyticsState.replenishment?.items||[]));
   $("analytics-chart-limit").addEventListener("change",()=>renderStockChart(analyticsState.replenishment?.items||[]));
   $("procurement-refresh").addEventListener("click",()=>loadProcurement().catch(e=>showNotice("Xatolik",e.message,true)));
+  $("po-create").addEventListener("click",createPurchaseOrder);
+  $("orders-table").addEventListener("click",event=>{const button=event.target.closest("button[data-action]");if(button)runPurchaseOrderAction(button.dataset.action,button.dataset.orderId);});
+  $("orders-mobile").addEventListener("click",event=>{const button=event.target.closest("button[data-action]");if(button)runPurchaseOrderAction(button.dataset.action,button.dataset.orderId);});
+  $("orders-search").addEventListener("input",renderProcurementOrders);
+  $("orders-status-filter").addEventListener("change",renderProcurementOrders);
   $("logistics-refresh").addEventListener("click",()=>loadLogistics().catch(e=>showNotice("Xatolik",e.message,true)));
   $("reports-refresh").addEventListener("click",()=>$("report-status").textContent="Hisobotlar yangilandi. Eksport paytida eng yangi ma’lumot olinadi.");
   $("export-inventory").addEventListener("click",()=>exportReport("inventory"));
