@@ -348,9 +348,9 @@ def _take_unit(text: str) -> tuple[str | None, str]:
         unit = _UNITS.get(token)
         if not unit:
             continue
-        # "Futbolka L 5 dona" dagi L — kiyim o'lchami. L faqat
-        # "Yog' 20 L" kabi miqdordan keyin turganda litr birligi hisoblanadi.
-        if token == "l" and not re.search(r"\d+(?:[.,]\d+)?\s*$", normalized[:m.start()]):
+        # "Futbolka L 5 dona" va "Futbolka M 5 dona" dagi L/M — kiyim
+        # o'lchami. Yakka harfli L/M faqat sondan keyin birlik hisoblanadi.
+        if token in {"l", "m"} and not re.search(r"\d+(?:[.,]\d+)?\s*$", normalized[:m.start()]):
             continue
         return unit, normalized[:m.start()] + " " + normalized[m.end():]
     return None, text
