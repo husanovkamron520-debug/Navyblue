@@ -659,10 +659,13 @@ def list_purchase_orders(snapshot: dict, status: str = "all", page: int = 1, pag
             product = {}
         rows.append({"id": str(order.get("id") or ""), "sku": str(order.get("sku") or ""),
                      "product_name": str(product.get("name") or order.get("sku") or ""),
+                     "variant_label": str(product.get("variant_label") or ""),
                      "supplier_name": str(supplier.get("name") or ""),
-                     "quantity": _number(order.get("quantity")), "unit_price": _number(order.get("unit_price")),
+                     "quantity": _number(order.get("quantity")), "unit": str(product.get("unit") or ""),
+                     "unit_price": _number(order.get("unit_price")),
                      "expected_date": order.get("expected_date"), "status": str(order.get("status") or ""),
-                     "created_at": order.get("created_at")})
+                     "created_at": order.get("created_at"), "ordered_at": order.get("ordered_at"),
+                     "received_at": order.get("received_at")})
     rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
     return _envelope(_page_items(rows, page, page_size), _safe_version(data))
 
