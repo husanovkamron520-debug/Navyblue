@@ -80,6 +80,79 @@
     :root.tg-dark .danger{background:#3a2024;border-color:#704047;color:#ffb1b1}:root.tg-dark .nav button{background:#152337;color:var(--muted);border-color:var(--line)}
     :root.tg-dark .nav button.active{background:#31577d;color:#fff;border-color:#31577d}:root.tg-dark .more-menu button{background:#152337;color:var(--ink);border-color:var(--line)}
 
+
+    /* Mobile navigation: icon-first, borderless and visually quiet. */
+    #app-nav button{display:flex;align-items:center;justify-content:center;gap:5px}
+    #app-nav button svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+    #app-nav button span{font-size:12px}
+    #app-nav button.active{color:var(--blue);background:transparent;border-color:transparent;box-shadow:none}
+    #app-nav button.desktop-secondary{display:none}
+    .more-menu[hidden]{display:none!important}
+    .more-menu:not([hidden]){position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;margin:0;padding:16px 12px calc(12px + env(safe-area-inset-bottom,0px));background:rgba(4,12,23,.56);border:0;border-radius:0}
+    .more-sheet{width:100%;max-width:520px;background:var(--white);border:1px solid var(--line);border-radius:20px 20px 14px 14px;padding:16px;display:grid;grid-template-columns:1fr;gap:8px;box-shadow:0 -8px 32px rgba(0,0,0,.2)}
+    .more-sheet-head{display:flex;align-items:center;justify-content:space-between;padding:0 2px 8px}
+    .more-sheet-head button{width:34px;height:34px;border:0;border-radius:50%;background:var(--paper);color:var(--ink);font-size:22px}
+    .more-sheet>button{width:100%;text-align:left;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:12px;padding:13px;font-weight:650}
+    .tenant-summary{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    .tenant-summary-info{display:flex;align-items:center;gap:10px;min-width:0}
+    .tenant-building{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--paper);color:var(--blue);font-size:22px;flex:none}
+    .tenant-summary-info strong,.tenant-summary-info span{display:block}
+    .tenant-summary-info strong{font-size:14px;overflow-wrap:anywhere}
+    .tenant-summary-info div span{font-size:11px;color:var(--muted);margin-top:2px}
+    .tenant-manage-button{border:1px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);padding:9px 12px;font-weight:700;white-space:nowrap}
+    .tenant-management[hidden]{display:none!important}
+    .tenant-management:not([hidden]){position:fixed;inset:0;z-index:70;background:rgba(4,12,23,.62);display:flex;align-items:flex-end;justify-content:center;padding:12px}
+    .tenant-modal-card{width:100%;max-width:620px;max-height:88dvh;overflow:auto;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:16px}
+    .tenant-modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+    .tenant-modal-head h2{font-size:17px;margin:0}.tenant-modal-head p{font-size:12px;color:var(--muted);margin:3px 0 0}
+    .tenant-modal-close{width:36px;height:36px;border:0;border-radius:50%;background:var(--white);color:var(--ink);font-size:23px;flex:none}
+    .tenant-management .tenant-tools .card{background:var(--white)}
+    .tenant-management .tenant-tools .card input{background:var(--paper);color:var(--ink);border-color:var(--line)}
+    .product-card .product-row{gap:12px;padding-right:48px}
+    .product-card .stock{margin-right:10px;max-width:42%;text-align:right;overflow-wrap:anywhere}
+    .product-card .row-actions{right:8px}
+    :root.tg-dark{color-scheme:dark}
+    :root.tg-dark body{background:var(--paper);color:var(--ink)}
+    :root.tg-dark .card,:root.tg-dark .product-card,:root.tg-dark .table-wrap,:root.tg-dark .sheet-card,:root.tg-dark .live-chart-card{background:var(--white)!important;color:var(--ink);border-color:var(--line)}
+    :root.tg-dark .retry,:root.tg-dark button.retry{background:#2563eb!important;color:#fff!important;border-color:#2563eb!important}
+    :root.tg-dark .retry:disabled{opacity:.55}
+    :root.tg-dark textarea,:root.tg-dark input,:root.tg-dark select{background:#101d2e!important;color:var(--ink)!important;border-color:var(--line)!important}
+    :root.tg-dark textarea::placeholder,:root.tg-dark input::placeholder{color:#94a3b8!important;opacity:1}
+    :root.tg-dark .chart-title,:root.tg-dark .live-chart-title,:root.tg-dark .tenant-modal-head h2{color:var(--ink)!important}
+    :root.tg-dark .chart-sub,:root.tg-dark .live-chart-sub,:root.tg-dark .live-bar-value,:root.tg-dark .live-column-label{color:var(--muted)!important}
+    :root.tg-dark .live-empty{background:#1a2a3e!important;color:var(--muted)!important}
+    :root.tg-dark .live-bar-track{background:#26384e!important}
+    :root.tg-dark .live-column-label{color:#cbd5e1!important}
+    :root.tg-dark #live-demand-product{background:#101d2e!important;color:var(--ink)!important}
+    :root.tg-dark #live-xy-scatter svg text{fill:#cbd5e1!important}
+    :root.tg-dark #live-xy-scatter svg line{stroke:#40536b!important}
+    :root.tg-dark #live-xy-scatter svg circle{stroke:#152337!important}
+    :root.tg-dark .nav button,:root.tg-dark #app-nav button{background:transparent!important;color:var(--muted)!important;border:0!important}
+    :root.tg-dark #app-nav button.active{color:#60a5fa!important}
+    :root.tg-dark .more-sheet,:root.tg-dark .tenant-modal-card{background:#101d2e!important;color:var(--ink)!important;border-color:var(--line)}
+    :root.tg-dark .more-sheet>button,:root.tg-dark .more-sheet-head button,:root.tg-dark .tenant-manage-button,:root.tg-dark .tenant-modal-close{background:#1a2a3e!important;color:var(--ink)!important;border-color:var(--line)}
+    :root.tg-dark .tenant-building{background:#1a2a3e;color:#93c5fd}
+    :root.tg-dark .alert{background:#332b1e;border-color:#59472b;color:#f3e6cf}
+    :root.tg-dark .pill{background:#4a3820;color:#f0c77f}
+    @media(max-width:760px){
+      #app-nav{gap:2px;padding:7px 5px calc(7px + env(safe-area-inset-bottom,0px))}
+      #app-nav button{flex:1 1 0;min-width:0;min-height:48px;padding:5px 1px;border:0!important;border-radius:9px;background:transparent!important;flex-direction:column;gap:2px}
+      #app-nav button svg{width:19px;height:19px}
+      #app-nav button span{font-size:10px;line-height:1.15;font-weight:650;white-space:nowrap}
+      #app-nav button.active{color:#2563eb!important;background:transparent!important}
+      #app-nav button.desktop-secondary{display:none!important}
+      .tenant-management:not([hidden]){align-items:flex-end;padding:0}
+      .tenant-modal-card{border-radius:20px 20px 0 0;max-height:90dvh;padding:16px 14px calc(16px + env(safe-area-inset-bottom,0px))}
+      .tenant-management .two{grid-template-columns:1fr}
+      .tenant-summary{padding:2px 0}
+    }
+    @media(min-width:761px){
+      #app-nav button.desktop-secondary{display:flex}
+      #app-nav button svg{display:none}
+      .more-menu:not([hidden]){align-items:center}
+      .tenant-management:not([hidden]){align-items:center}
+    }
+
   </style>
 </head>
 <body>
@@ -90,59 +163,72 @@
     <div class="sub" id="welcome">Ombor va ta’minot zanjiri boshqaruvi</div>
   </header>
   <section class="card tenant-panel" id="tenant-panel" hidden>
-    <div class="section-head" style="margin-top:0">
-      <div><h2>Korxona boshqaruvi</h2><p>Tanlangan korxona va xodimlar kirish huquqi</p></div>
-      <span class="pill" id="tenant-role">—</span>
+    <div class="tenant-summary" id="tenant-summary" hidden>
+      <div class="tenant-summary-info"><span class="tenant-building" aria-hidden="true">▦</span><div><strong id="tenant-company-label">Korxona</strong><span id="tenant-summary-role">—</span></div></div>
+      <button class="tenant-manage-button" id="tenant-manage-open" type="button"><span aria-hidden="true">⚙</span> Boshqarish</button>
     </div>
-    <div class="toolbar">
-      <select id="tenant-company" aria-label="Korxonani tanlang"><option value="">Korxonani tanlang</option></select>
-      <button class="retry" id="tenant-select" type="button">Ulanish</button>
-    </div>
-    <div class="two tenant-tools">
-      <div class="card">
-        <strong>Yangi korxona</strong>
-        <p class="muted">Yangi alohida ombor yaratish</p>
-        <input id="tenant-company-name" maxlength="160" placeholder="Korxona nomi">
-        <button class="retry" id="tenant-create" type="button">Korxona yaratish</button>
+    <div class="tenant-management" id="tenant-management" hidden>
+      <div class="tenant-modal-card">
+        <div class="tenant-modal-head"><div><h2>Korxona boshqaruvi</h2><p>Korxona va xodimlar sozlamalari</p></div><button class="tenant-modal-close" id="tenant-manage-close" type="button" aria-label="Yopish">×</button></div>
+        <div class="section-head" style="margin-top:0">
+          <div><h2>Korxona tanlash</h2><p>Tanlangan korxona va xodimlar kirish huquqi</p></div>
+          <span class="pill" id="tenant-role">—</span>
+        </div>
+        <div class="toolbar">
+          <select id="tenant-company" aria-label="Korxonani tanlang"><option value="">Korxonani tanlang</option></select>
+          <button class="retry" id="tenant-select" type="button">Ulanish</button>
+        </div>
+        <div class="two tenant-tools">
+          <div class="card">
+            <strong>Yangi korxona</strong>
+            <p class="muted">Yangi alohida ombor yaratish</p>
+            <input id="tenant-company-name" maxlength="160" placeholder="Korxona nomi">
+            <button class="retry" id="tenant-create" type="button">Korxona yaratish</button>
+          </div>
+          <div class="card">
+            <strong>Taklif orqali qo‘shilish</strong>
+            <p class="muted">Korxona egasidan olingan kodni kiriting</p>
+            <input id="tenant-invite-code" maxlength="128" placeholder="Taklif kodi">
+            <button class="retry" id="tenant-join" type="button">Korxonaga qo‘shilish</button>
+          </div>
+        </div>
+        <div class="tenant-tools" id="tenant-owner-tools" hidden>
+          <div class="divider"></div>
+          <strong>Xodimga kirish huquqi berish</strong>
+          <div class="toolbar">
+            <select id="tenant-invite-role">
+              <option value="warehouse">Ombor xodimi</option>
+              <option value="purchasing">Xarid mutaxassisi</option>
+              <option value="transport">Logistika xodimi</option>
+              <option value="viewer">Faqat ko‘rish</option>
+              <option value="admin">Administrator</option>
+            </select>
+            <button class="retry" id="tenant-invite-create" type="button">Taklif kodi yaratish</button>
+          </div>
+          <div class="alert" id="tenant-invite-result" hidden></div>
+          <button class="retry" id="tenant-migrate" type="button" hidden>Eski ombor ma’lumotlarini ko‘chirish</button>
+        </div>
+        <p class="muted" id="tenant-status" aria-live="polite"></p>
       </div>
-      <div class="card">
-        <strong>Taklif orqali qo‘shilish</strong>
-        <p class="muted">Korxona egasidan olingan kodni kiriting</p>
-        <input id="tenant-invite-code" maxlength="128" placeholder="Taklif kodi">
-        <button class="retry" id="tenant-join" type="button">Korxonaga qo‘shilish</button>
-      </div>
     </div>
-    <div class="tenant-tools" id="tenant-owner-tools" hidden>
-      <div class="divider"></div>
-      <strong>Xodimga kirish huquqi berish</strong>
-      <div class="toolbar">
-        <select id="tenant-invite-role">
-          <option value="warehouse">Ombor xodimi</option>
-          <option value="purchasing">Xarid mutaxassisi</option>
-          <option value="transport">Logistika xodimi</option>
-          <option value="viewer">Faqat ko‘rish</option>
-          <option value="admin">Administrator</option>
-        </select>
-        <button class="retry" id="tenant-invite-create" type="button">Taklif kodi yaratish</button>
-      </div>
-      <div class="alert" id="tenant-invite-result" hidden></div>
-      <button class="retry" id="tenant-migrate" type="button" hidden>Eski ombor ma’lumotlarini ko‘chirish</button>
-    </div>
-    <p class="muted" id="tenant-status" aria-live="polite"></p>
-  </section>
-  <nav class="nav" id="app-nav" aria-label="Asosiy bo‘limlar">
-    <button class="active" data-view="dashboard">Dashboard</button>
-    <button data-view="inventory">Ombor</button>
-    <button data-view="procurement">Xarid</button>
-    <button data-view="analytics">Analytics</button>
-    <button data-view="logistics">Logistika</button>
-    <button data-view="excel">Excel Workspace</button>
-    <button data-view="reports">Hisobotlar</button>
-    <button data-view="ai" id="ai-nav" hidden>AI</button>
-    <button type="button" id="more-nav" aria-expanded="false">Boshqalar ▾</button>
+  </section>  <nav class="nav" id="app-nav" aria-label="Asosiy bo‘limlar">
+    <button class="active" data-view="dashboard"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span>Dashboard</span></button>
+    <button data-view="inventory"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7.5 12 3l9 4.5v9L12 21l-9-4.5zM3 7.5l9 4.5 9-4.5M12 12v9"/></svg><span>Ombor</span></button>
+    <button data-view="procurement"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4h2l2.2 11.2a2 2 0 0 0 2 1.6h8.6a2 2 0 0 0 2-1.6L21 8H6M10 21h.01M18 21h.01"/></svg><span>Xarid</span></button>
+    <button data-view="analytics"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20V11M10 20V4M16 20v-7M22 20H2"/></svg><span>Analytics</span></button>
+    <button data-view="ai" id="ai-nav" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0-3 11.2V17h6v-2.8A6 6 0 0 0 12 3ZM9 21h6M9 17h6"/></svg><span>AI</span></button>
+    <button type="button" id="more-nav" aria-expanded="false"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg><span>Boshqalar</span></button>
+    <button class="desktop-secondary" data-view="logistics"><span>Logistika</span></button>
+    <button class="desktop-secondary" data-view="excel"><span>Excel Workspace</span></button>
+    <button class="desktop-secondary" data-view="reports"><span>Hisobotlar</span></button>
   </nav>
   <div id="more-menu" class="more-menu" hidden aria-label="Qo‘shimcha bo‘limlar">
-    <button data-view="logistics" type="button">Logistika</button><button data-view="excel" type="button">Excel Workspace</button><button data-view="reports" type="button">Hisobotlar</button>
+    <div class="more-sheet">
+      <div class="more-sheet-head"><strong>Boshqa bo‘limlar</strong><button type="button" id="more-close" aria-label="Yopish">×</button></div>
+      <button data-view="logistics" type="button">Logistika</button>
+      <button data-view="excel" type="button">Excel Workspace</button>
+      <button data-view="reports" type="button">Hisobotlar</button>
+    </div>
   </div>
   <main id="app-main">
     <section id="dashboard-view">
@@ -363,6 +449,7 @@
   }
   function showTenantPanel(message="") {
     $("tenant-panel").hidden=false;
+    if(!tenantMode){$("tenant-summary").hidden=true;$("tenant-management").hidden=false;}
     if(message)$("tenant-status").textContent=message;
   }
   function setAppVisible(visible) {
@@ -387,6 +474,11 @@
     if(!data.session?.token||!data.selected)throw new Error("Korxona sessiyasi yaratilmadi.");
     token=data.session.token;tenantCompanyId=data.selected.company_id;
     tenantRole=data.selected.role||"";tenantMode=true;
+    const selectedCompany=tenantCompanies.find(row=>row.company_id===tenantCompanyId);
+    const companyName=selectedCompany?.sc_companies?.name||"Tanlangan korxona";
+    $("tenant-company-label").textContent=companyName;
+    $("tenant-summary-role").textContent=tenantRole;
+    $("tenant-summary").hidden=false;$("tenant-management").hidden=true;
     $("ai-nav").hidden=false;
     $("tenant-role").textContent=tenantRole;
     $("tenant-owner-tools").hidden=!(tenantRole==="owner"||tenantRole==="admin");
@@ -470,12 +562,14 @@
       if(!session.ok)throw new Error(payload.error?.message||"Kirish amalga oshmadi");
       token=payload.data.token;tenantMode=false;tenantCompanyId="";tenantRole="";
       $("tenant-role").textContent="Legacy owner";$("tenant-owner-tools").hidden=true;
+      $("tenant-summary").hidden=true;$("tenant-management").hidden=false;
       $("tenant-migrate").hidden=true;$("detail-delete").hidden=false;
       $("excel-file").disabled=false;
       $("tenant-status").textContent="Hozir eski ombor ma’lumotlari ochiq. Yangi korxona yaratib, ma’lumotlarni alohida snapshot’ga ko‘chirishingiz mumkin.";
       $("connection").textContent="Ulangan";setAppVisible(true);return true;
     }catch(error){
       token="";tenantMode=false;
+      $("tenant-summary").hidden=true;$("tenant-management").hidden=false;
       $("tenant-role").textContent="Taklif kerak";
       $("tenant-status").textContent="Kirish uchun korxona egasidan taklif kodi oling yoki tizim egasi bilan bog‘laning.";
       $("connection").textContent="Korxonaga qo‘shiling";setAppVisible(false);return false;
@@ -1372,10 +1466,15 @@
   }
   document.querySelectorAll(".nav button[data-view], .more-menu button[data-view]").forEach(b=>b.addEventListener("click",()=>{$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");switchView(b.dataset.view);}));
   $("more-nav").addEventListener("click",()=>{const open=$("more-menu").hidden;$("more-menu").hidden=!open;$("more-nav").setAttribute("aria-expanded",String(open));});
+  $("more-close").addEventListener("click",()=>{$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");});
   $("orders-search").addEventListener("input",renderProcurementOrders);$("orders-status-filter").addEventListener("change",renderProcurementOrders);
   function applyTelegramTheme(){if(!tg)return;const p=tg.themeParams||{};const dark=(tg.colorScheme||"light")==="dark";document.documentElement.classList.toggle("tg-dark",dark);const map={bg_color:"--paper",secondary_bg_color:"--white",text_color:"--ink",hint_color:"--muted",link_color:"--blue",button_color:"--navy2",destructive_text_color:"--red"};Object.entries(map).forEach(([key,variable])=>{if(p[key])document.documentElement.style.setProperty(variable,p[key]);});if(p.bg_color)document.querySelector('meta[name="theme-color"]')?.setAttribute("content",p.bg_color);}
   applyTelegramTheme();try{tg?.onEvent("themeChanged",applyTelegramTheme);}catch(_){}
   document.addEventListener("click",event=>{if(!$("more-menu").contains(event.target)&&event.target!==$("more-nav")){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");}});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");if(tenantMode)$("tenant-management").hidden=true;}});
+  $("tenant-manage-open").addEventListener("click",()=>{$("tenant-management").hidden=false;});
+  $("tenant-manage-close").addEventListener("click",()=>{$("tenant-management").hidden=true;});
+  $("tenant-management").addEventListener("click",event=>{if(event.target===$("tenant-management")&&tenantMode)$("tenant-management").hidden=true;});
   $("tenant-select").addEventListener("click",async()=>{
     try{await activateTenantCompany($("tenant-company").value);await refreshAll();}
     catch(error){$("tenant-status").textContent="Korxonaga ulanib bo‘lmadi: "+error.message;}
