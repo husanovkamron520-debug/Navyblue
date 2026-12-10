@@ -171,6 +171,12 @@
     .inventory-mode-switch button{border:1px solid var(--line);background:var(--white);color:var(--muted);border-radius:10px;padding:9px 12px;font-weight:700}
     .inventory-mode-switch button.active{background:var(--navy);color:#fff;border-color:var(--navy)}
     .group-list{display:grid;gap:10px}.group-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--white)}
+    .group-planning{margin:9px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+    .group-planning>strong{display:block;font-size:12px;color:var(--ink);margin-bottom:7px}
+    .group-planning-metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .group-planning-metrics span{font-size:11px;color:var(--ink);overflow-wrap:anywhere}
+    .group-planning>small{display:block;font-size:10px;color:var(--muted);margin-top:7px}
+    :root.tg-dark .group-planning{background:#1a2a3e;border-color:var(--line)}
     .group-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
     .group-card-head strong{display:block;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
     .group-card-head small,.group-meta{display:block;color:var(--muted);font-size:11px;margin-top:3px}
@@ -736,6 +742,22 @@
       kpis.append(el("span","",qtyText),el("span","","Ombor qiymati: "+money(group.inventory_value)),
         el("span","",fmt(group.low_stock_count)+" ta kam zaxira"));
       card.append(kpis);
+      (group.planning_by_unit||[]).forEach(plan=>{
+        const planning=el("div","group-planning"),heading=el("strong","","Talab va xarid rejasi · "+plan.unit);
+        const details=el("div","group-planning-metrics");
+        details.append(
+          el("span","","Oylik talab: "+(plan.forecast_monthly==null?"tarix yetarli emas":fmt(plan.forecast_monthly,2)+" "+plan.unit)),
+          el("span","","Tasdiqlangan kirim: "+fmt(plan.ordered_quantity,2)+" "+plan.unit),
+          el("span","","Draft: "+fmt(plan.draft_order_quantity,2)+" "+plan.unit),
+          el("span","","Xarid signali: "+(plan.suggested_order_quantity==null?"hisoblanmadi":fmt(plan.suggested_order_quantity,2)+" "+plan.unit))
+        );
+        planning.append(heading,details);
+        if(plan.recommendation_status!=="available")
+          planning.append(el("small","", "Aniq tavsiya uchun har bir variantda talab tarixi, qoldiq, reorder point va yetkazib berish muddati kerak."));
+        else
+          planning.append(el("small","","Indikativ hisob · buyurtma avtomatik yaratilmaydi."));
+        card.append(planning);
+      });
       const variants=el("div","group-variants");
       (group.variants||[]).forEach(item=>{
         const row=el("div","group-variant"),left=el("div","");
