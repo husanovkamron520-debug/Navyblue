@@ -102,6 +102,25 @@ class MiniAppBrowserTests(unittest.TestCase):
             if search:
                 items = [item for item in items if search in item["sku"].lower() or search in item["name"].lower()]
             data = {"items": items, "pagination": {"page": 1, "pages": 1, "total": len(items)}}
+        elif path == "/sc-api/v1/inventory/groups":
+            data = {"groups": [{
+                "parent_sku": "TS-01", "name": "Futbolka", "variant_count": 2,
+                "quantity_by_unit": [{"unit": "dona", "quantity": 7}],
+                "inventory_value": 140000, "low_stock_count": 1,
+                "variants": [
+                    {"sku": "TS-BLK-L", "name": "Futbolka", "variant_label": "Qora / L",
+                     "variant_color": "Qora", "variant_size": "L", "quantity": 2,
+                     "unit": "dona", "reorder_point": 1},
+                    {"sku": "TS-WHT-M", "name": "Futbolka", "variant_label": "Oq / M",
+                     "variant_color": "Oq", "variant_size": "M", "quantity": 5,
+                     "unit": "dona", "reorder_point": 2},
+                ],
+                "planning_by_unit": [{
+                    "unit": "dona", "forecast_monthly": 18, "ordered_quantity": 3,
+                    "draft_order_quantity": 2, "suggested_order_quantity": 4,
+                    "recommendation_status": "available",
+                }],
+            }], "summary": {"group_count": 1, "variant_count": 2, "inventory_value": 140000}}
         elif path.startswith("/sc-api/v1/inventory/"):
             data = {"item": {"sku": "SKU-001", "name": "Test Product", "quantity": 5, "unit": "pcs",
                     "reorder_point": 10, "unit_cost": 100, "annual_demand": 120, "updated_at": "2026-11-26",
@@ -178,6 +197,19 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#inventory-mobile").evaluate("(e)=>getComputedStyle(e).display"), "none")
         self.assertTrue(all(method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session")
                             for method, path, _query, _auth in self.api_calls))
+
+    def test_grouped_inventory_shows_parent_forecast_and_inbound_summary(self):
+        self._open_app()
+        self.page.get_by_role("button", name="Ombor").click()
+        self.page.get_by_role("button", name="Mahsulot guruhlari").click()
+        self.page.locator("#inventory-groups .group-card").wait_for()
+        card = self.page.locator("#inventory-groups .group-card").first
+        self.assertIn("Futbolka", card.inner_text())
+        self.assertIn("Ota SKU: TS-01", card.inner_text())
+        self.assertIn("Talab va xarid rejasi", card.inner_text())
+        self.assertIn("Oylik talab: 18 dona", card.inner_text())
+        self.assertIn("Tasdiqlangan kirim: 3 dona", card.inner_text())
+        self.assertIn("Xarid signali: 4 dona", card.inner_text())
 
     def test_variant_metadata_edit_keeps_stock_quantity_and_unit_unchanged(self):
         self._open_app()
