@@ -1350,10 +1350,71 @@
     if(errorFor("Qayta to‘ldirish"))rl.append(el("div","muted","API xatosi: "+errorFor("Qayta to‘ldirish")));
     else if(!replenishment.items.length)rl.append(el("div","muted","Mahsulotlar topilmadi."));
   }
-  let procurementOrders=[];
-  function renderProcurementOrders(){const q=($("orders-search")?.value||"").trim().toLocaleLowerCase();const openOnly=$("orders-status-filter")?.value==="open";const rows=procurementOrders.filter(o=>(!openOnly||["draft","ordered"].includes(String(o.status||"").toLowerCase()))&&[o.id,o.product_name,o.sku,o.supplier_name,o.status].some(v=>String(v||"").toLocaleLowerCase().includes(q)));const table=$("orders-table");table.replaceChildren();const mobile=$("orders-mobile");mobile.replaceChildren();rows.forEach(o=>{const tr=el("tr","");[o.id,o.product_name,o.supplier_name,fmt(o.quantity,1),o.expected_date||"—",o.status].forEach(v=>tr.append(el("td","",v)));table.append(tr);const card=el("article","product-card");card.append(el("div","name",o.product_name),el("div","muted",o.id+" · "+o.supplier_name),el("div","product-meta","Miqdor "+fmt(o.quantity,1)+" · "+(o.expected_date||"—")+" · "+o.status));mobile.append(card);});if(!rows.length){const tr=el("tr","");tr.append(el("td","muted",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));table.append(tr);mobile.append(el("div","notice",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));}}
+  let procurementOrders=[],procurementProducts=[],procurementSuppliers=[];
+  function poActionButtons(order){
+    const actions=[];
+    if(order.status==="draft")actions.push(["mark_ordered","Yetkazib beruvchiga yuborish"],["cancel","Bekor qilish"]);
+    if(order.status==="ordered")actions.push(["receive","Qabul qilish"],["cancel","Bekor qilish"]);
+    return actions.map(([action,label])=>{const button=el("button","po-action",label);button.type="button";button.dataset.action=action;button.dataset.orderId=order.id;return button;});
+  }
+  function renderProcurementOrders(){
+    const q=($("orders-search")?.value||"").trim().toLocaleLowerCase();
+    const openOnly=$("orders-status-filter")?.value==="open";
+    const rows=procurementOrders.filter(o=>(!openOnly||["draft","ordered"].includes(String(o.status||"").toLowerCase()))&&[o.id,o.product_name,o.sku,o.supplier_name,o.status].some(v=>String(v||"").toLocaleLowerCase().includes(q)));
+    const table=$("orders-table"),mobile=$("orders-mobile");table.replaceChildren();mobile.replaceChildren();
+    rows.forEach(o=>{
+      const tr=el("tr","");
+      [o.id,o.product_name+(o.variant_label?" · "+o.variant_label:"")+" ("+o.sku+")",o.supplier_name,fmt(o.quantity,2)+" "+(o.unit||""),o.expected_date||"—",o.status].forEach(v=>tr.append(el("td","",v)));
+      const actionCell=el("td","");poActionButtons(o).forEach(button=>actionCell.append(button));tr.append(actionCell);table.append(tr);
+      const card=el("article","product-card");
+      card.append(el("div","name",o.product_name+(o.variant_label?" · "+o.variant_label:"")),el("div","muted",o.id+" · "+o.sku+" · "+o.supplier_name),el("div","product-meta","Miqdor "+fmt(o.quantity,2)+" "+(o.unit||"")+" · "+(o.expected_date||"—")+" · "+o.status));
+      const actions=el("div","toolbar");poActionButtons(o).forEach(button=>actions.append(button));if(actions.children.length)card.append(actions);mobile.append(card);
+    });
+    if(!rows.length){const tr=el("tr","");tr.append(el("td","muted",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));table.append(tr);mobile.append(el("div","notice",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));}
+  }
+  function renderPurchaseOrderInputs(){
+    const productSelect=$("po-product"),supplierSelect=$("po-supplier");
+    const previousProduct=productSelect.value,previousSupplier=supplierSelect.value;
+    productSelect.replaceChildren(new Option("Mahsulotni tanlang",""));
+    procurementProducts.forEach(p=>productSelect.append(new Option((p.name||p.sku)+(p.variant_label?" · "+p.variant_label:"")+" · "+p.sku+" ("+(p.unit||"birlik noma’lum")+")",p.sku)));
+    supplierSelect.replaceChildren(new Option("Yetkazib beruvchini tanlang",""));
+    procurementSuppliers.forEach(v=>supplierSelect.append(new Option(v.name+" · "+v.id,v.id)));
+    if(procurementProducts.some(p=>p.sku===previousProduct))productSelect.value=previousProduct;
+    if(procurementSuppliers.some(v=>v.id===previousSupplier))supplierSelect.value=previousSupplier;
+    $("po-create-card").hidden=tenantMode&&!["owner","admin","purchasing"].includes(tenantRole);
+  }
+  async function mutatePurchaseOrder(payload){
+    if(inventoryVersion==null)throw new Error("Ma’lumot versiyasi olinmadi. Xarid bo‘limini yangilang.");
+    const operationId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("po-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+    return api("/sc-api/v1/procurement/orders/mutate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,expected_version:inventoryVersion,operation_id:operationId})});
+  }
+  async function createPurchaseOrder(){
+    const status=$("po-create-status"),button=$("po-create");
+    const payload={action:"create",sku:$("po-product").value,supplier_id:$("po-supplier").value,quantity:Number($("po-quantity").value),unit_price:Number($("po-price").value),expected_date:$("po-date").value};
+    if(!payload.sku||!payload.supplier_id||!payload.expected_date||!Number.isFinite(payload.quantity)||payload.quantity<=0||!Number.isFinite(payload.unit_price)||payload.unit_price<=0){status.textContent="Barcha maydonlarni to‘g‘ri to‘ldiring.";return;}
+    button.disabled=true;status.textContent="Draft yaratilmoqda…";
+    try{await mutatePurchaseOrder(payload);$("po-quantity").value="";$("po-price").value="";status.textContent="Draft yaratildi. Ombor qoldig‘i o‘zgarmadi.";await loadProcurement();}
+    catch(error){status.textContent=error.message||"Buyurtma yaratilmadi.";if(/versiya|version/i.test(error.message||""))await loadProcurement().catch(()=>{});}
+    finally{button.disabled=false;}
+  }
+  async function runPurchaseOrderAction(action,orderId){
+    const order=procurementOrders.find(item=>item.id===orderId);if(!order)return;
+    const labels={mark_ordered:"Buyurtmani yetkazib beruvchiga yuborasizmi?",receive:"Buyurtma to‘liq kelganini tasdiqlaysizmi? Qoldiq va AVCO tannarxi yangilanadi.",cancel:"Buyurtmani bekor qilasizmi? Ombor qoldig‘i o‘zgarmaydi."};
+    if(!confirm(labels[action]||"Amalni tasdiqlaysizmi?"))return;
+    try{
+      const result=await mutatePurchaseOrder({action,order_id:orderId});
+      const message=result?.data?.message||({mark_ordered:"Buyurtma Ordered holatiga o‘tkazildi.",cancel:"Buyurtma bekor qilindi.",receive:"Buyurtma qabul qilindi."}[action]);
+      showNotice("Xarid buyurtmasi",message||"Amal bajarildi.",false);
+      await loadProcurement();await loadDashboard();
+      if(currentView==="inventory"){if(inventoryDisplayMode==="groups")await loadInventoryGroups();else await loadInventory();}
+    }catch(error){showNotice("Buyurtma holati o‘zgarmadi",error.message||"Amal bajarilmadi.",true);if(/versiya|version/i.test(error.message||""))await loadProcurement().catch(()=>{});}
+  }
   async function loadProcurement() {
-    const [orders,suppliers,replenishment]=await Promise.all([api("/sc-api/v1/procurement/orders?page_size=50"),api("/sc-api/v1/procurement/suppliers"),api("/sc-api/v1/analytics/replenishment")]);
+    const [orders,suppliers,replenishment,inventory]=await Promise.all([api("/sc-api/v1/procurement/orders?page_size=100"),api("/sc-api/v1/procurement/suppliers"),api("/sc-api/v1/analytics/replenishment"),api("/sc-api/v1/inventory?page=1&page_size=100")]);
+    if(inventory.data_version!=null)inventoryVersion=Number(inventory.data_version);
+    procurementProducts=await fetchAllPages("/sc-api/v1/inventory");
+    procurementSuppliers=Array.isArray(suppliers.items)?suppliers.items:[];
+    renderPurchaseOrderInputs();
     procurementOrders=Array.isArray(orders.items)?orders.items:[];renderProcurementOrders();
     const summary=$("procurement-capital-summary");summary.replaceChildren();
     const allItems=replenishment.items||[];
