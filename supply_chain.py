@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 import threading
 import supply_chain_import
+import supply_chain_catalog as sc_catalog
 import supply_chain_analyst as sc_analyst
 import smart_procurement as sc_procurement
 import supply_chain_persistence as sc_persistence
@@ -275,20 +276,16 @@ _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
 _DATE_RE = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
 _MONTH_RE = re.compile(r"\b(\d{4})-(\d{2})\b")
 _UNITS = {"kg": "kg", "kilo": "kg", "kilogramm": "kg", "g": "g", "gr": "g", "gramm": "g", "t": "t", "tonna": "t", "tn": "t",
-          "dona": "dona", "ta": "dona", "sht": "dona", "litr": "litr", "l": "litr", "metr": "m", "m": "m", "quti": "quti",
-          "paket": "paket", "rulon": "rulon", "pachka": "pachka", "qop": "qop", "bochka": "bochka", "palet": "palet"}
-_MASS_TO_KG = {"g": 0.001, "kg": 1.0, "t": 1000.0}
-
-
+          "dona": "dona", "ta": "dona", "sht": "dona", "pcs": "dona", "pc": "dona",
+          "litr": "L", "l": "L", "metr": "m", "m": "m", "ml": "ml", "cm": "cm", "mm": "mm", "km": "km",
+          "juft": "juft", "pair": "juft", "quti": "quti", "box": "quti",
+          "paket": "paket", "pack": "paket", "rulon": "rulon", "roll": "rulon",
+          "pachka": "pachka", "qop": "qop", "bochka": "bochka", "palet": "palet"}
 def _convert_movement_quantity(quantity: float, input_unit: str | None, product_unit: str) -> float:
-    """Convert mass units to the product's stock unit; reject unrelated unit changes."""
-    source = _UNITS.get(_norm(input_unit), _norm(input_unit)) if input_unit else _UNITS.get(_norm(product_unit), _norm(product_unit))
-    target = _UNITS.get(_norm(product_unit), _norm(product_unit))
-    if source == target:
-        return quantity
-    if source in _MASS_TO_KG and target in _MASS_TO_KG:
-        return quantity * _MASS_TO_KG[source] / _MASS_TO_KG[target]
-    raise ValueError(f"Birlik mos emas: kiritilgan «{input_unit}», ombordagi «{product_unit}». Faqat kg/g/tonna kabi massa birliklari avtomatik aylantiriladi.")
+    """Convert compatible physical units; never convert units into variant sizes."""
+    source = sc_catalog.normalize_unit(input_unit or product_unit)
+    target = sc_catalog.normalize_unit(product_unit)
+    return sc_catalog.convert_quantity(quantity, source, target)
 _MONTHS = {"yanvar": 1, "fevral": 2, "mart": 3, "aprel": 4, "may": 5, "iyun": 6, "iyul": 7, "avgust": 8,
            "sentabr": 9, "sentyabr": 9, "oktabr": 10, "oktyabr": 10, "noyabr": 11, "dekabr": 12}
 _OUT_WORDS = {"ketdi", "ketildi", "chiqdi", "chiqim", "berildi", "sotildi", "ishlatildi", "yuborildi", "jo'natildi", "jonatildi",
@@ -344,14 +341,19 @@ def _all_numbers(text: str) -> list[float]:
 
 
 def _take_unit(text: str) -> tuple[str | None, str]:
-    """Matndagi birlikni (kg, dona, ...) topadi va olib tashlaydi."""
-    for m in re.finditer(r"(?<![\w'])([A-Za-z']{1,10})(?![\w'])", _apos(text)):
-        unit = _UNITS.get(m.group(1).casefold())
-        if unit:
-            t = _apos(text)
-            return unit, t[:m.start()] + " " + t[m.end():]
+    """Matndagi aniq birlikni topadi; yalang'och L o'lcham bo'lishi mumkin."""
+    normalized = _apos(text)
+    for m in re.finditer(r"(?<![\w'])([A-Za-z']{1,10})(?![\w'])", normalized):
+        token = m.group(1).casefold()
+        unit = _UNITS.get(token)
+        if not unit:
+            continue
+        # "Futbolka L 5 dona" va "Futbolka M 5 dona" dagi L/M — kiyim
+        # o'lchami. Yakka harfli L/M faqat sondan keyin birlik hisoblanadi.
+        if token in {"l", "m"} and not re.search(r"\d+(?:[.,]\d+)?\s*$", normalized[:m.start()]):
+            continue
+        return unit, normalized[:m.start()] + " " + normalized[m.end():]
     return None, text
-
 
 def _clean_name(text: str) -> str:
     text = re.sub(r"[,;:|=]+", " ", text)
@@ -395,6 +397,18 @@ def _find_item(items: dict[str, dict[str, Any]], text: str, id_keys: bool = True
         name_hits = _word_hits(name, tokens)
         score += len(name_hits) * 3
         hits |= name_hits
+        variant_label = str(item.get("variant_label") or " ".join(
+            str(item.get(field) or "") for field in ("variant_color", "variant_size")
+        )).strip()
+        if variant_label and _norm(variant_label) in t:
+            score += 25
+        variant_hits = set()
+        if variant_label:
+            for variant_word in _words(variant_label):
+                if variant_word in tokens:
+                    variant_hits.add(variant_word)
+        score += len(variant_hits) * 5
+        hits |= variant_hits
         if score > 0:
             scored.append((score, item, hits))
     if not scored:
@@ -411,7 +425,7 @@ def _need_product(data: dict[str, Any], text: str) -> tuple[dict[str, Any], set[
     if product:
         return product, hits
     if ambiguous:
-        names = " / ".join(str(p.get("name")) for p in ambiguous[:5])
+        names = " / ".join(str(p.get("name")) + ((" — " + str(p.get("variant_label"))) if p.get("variant_label") else "") for p in ambiguous[:5])
         raise ValueError(f"Qaysi mahsulot? Bir nechtasi mos keldi: {names}. Nomini aniqroq yozing.")
     have = ", ".join(str(p.get("name")) for p in list(data["products"].values())[:8]) or "hali mahsulot yo'q"
     raise ValueError(f"Mahsulot topilmadi. Mavjud mahsulotlar: {have}. Yangisini «➕ Mahsulot» orqali qo'shing.")
@@ -446,7 +460,7 @@ def _parse_add_product(data: dict[str, Any], text: str) -> str:
             raise ValueError("Raqamlar manfiy bo'lmasin.")
         if sku in data["products"]:
             raise ValueError("Bu SKU oldin kiritilgan.")
-        data["products"][sku] = {"sku": sku, "name": name, "quantity": qty, "unit": unit or "dona", "reorder_point": reorder,
+        data["products"][sku] = {"sku": sku, "name": name, "quantity": qty, "unit": sc_catalog.normalize_unit(unit, "dona"), "reorder_point": reorder,
                                  "unit_cost": extra[0], "annual_demand": extra[1], "order_cost": extra[2], "holding_cost": extra[3],
                                  **({"safety_stock": extra[4]} if len(parts) == 10 else {}),
                                  "created_at": _now(), "updated_at": _now()}
@@ -490,7 +504,7 @@ def _parse_add_product(data: dict[str, Any], text: str) -> str:
     if qty is None:
         raise ValueError("Miqdorni ham yozing. Masalan: Paxta ipi 1200 kg")
     sku = _next_id(data["products"], "P")
-    product = {"sku": sku, "name": name, "quantity": qty, "unit": unit or "dona", "reorder_point": given.get("reorder_point", 0.0),
+    product = {"sku": sku, "name": name, "quantity": qty, "unit": sc_catalog.normalize_unit(unit, "dona"), "reorder_point": given.get("reorder_point", 0.0),
                "unit_cost": given.get("unit_cost", 0.0), "annual_demand": given.get("annual_demand", 0.0),
                "order_cost": given.get("order_cost", 0.0), "holding_cost": given.get("holding_cost", 0.0),
                **({"safety_stock": given["safety_stock"]} if "safety_stock" in given else {}),
@@ -538,9 +552,19 @@ def _parse_move(data: dict[str, Any], text: str, default: str) -> str:
     else:
         action = _movement_direction(text, default)
         product, hits = _need_product(data, text)
-        rest = _remove_words(text, hits | {_norm(product.get("sku"))})
+        numeric_size = str(product.get("variant_size") or "").strip()
+        has_numeric_size = bool(re.fullmatch(r"\d+(?:[.,]\d+)?", numeric_size))
+        move_hits = set(hits)
+        if has_numeric_size:
+            move_hits.discard(numeric_size)
+        rest = _remove_words(text, move_hits | {_norm(product.get("sku"))})
+        if has_numeric_size:
+            rest = re.sub(r"(?<![\w])" + re.escape(numeric_size) + r"(?![\w])", " ", rest, count=1)
+        input_unit, rest = _take_unit(rest)
         qty_v, rest = _first_number(rest)
         qty = qty_v if qty_v is not None else math.nan
+        if input_unit and math.isfinite(qty):
+            qty = _convert_movement_quantity(qty, input_unit, str(product.get("unit") or "dona"))
         note = text.strip()
     if not math.isfinite(qty) or qty <= 0:
         raise ValueError("Miqdorni yozing. Masalan: 200 kg paxta ketdi")
@@ -809,6 +833,83 @@ def _receive_purchase_order(data: dict[str, Any], order: dict[str, Any]) -> str:
     })
     return (f"Buyurtma qabul qilindi. Omborga {qty:g} birlik qo'shildi.\n"
             f"AVCO: {_f(previous_cost)} → {_f(new_cost)} so'm/birlik.")
+
+
+def apply_purchase_order_mutation(data: dict[str, Any], payload: dict[str, Any], actor_id: Any = "") -> dict[str, Any]:
+    """Validated Mini App PO lifecycle mutation; receiving is atomic on the caller's snapshot."""
+    if not isinstance(data, dict) or not isinstance(payload, dict):
+        raise ValueError("JSON object talab qilinadi.")
+    orders, products, suppliers = data.get("orders"), data.get("products"), data.get("suppliers")
+    if not isinstance(orders, list) or not isinstance(products, dict) or not isinstance(suppliers, dict):
+        raise ValueError("Xarid ma'lumotlari tuzilmasi noto'g'ri.")
+    action = str(payload.get("action") or "").strip().lower()
+    if action == "create":
+        sku, supplier_id = payload.get("sku"), payload.get("supplier_id")
+        qty, price, expected_date = payload.get("quantity"), payload.get("unit_price"), payload.get("expected_date")
+        if not isinstance(sku, str) or not sku.strip() or len(sku.strip()) > 128:
+            raise ValueError("SKU noto'g'ri.")
+        if not isinstance(supplier_id, str) or not supplier_id.strip() or len(supplier_id.strip()) > 128:
+            raise ValueError("Yetkazib beruvchi noto'g'ri.")
+        product, supplier = products.get(sku.strip()), suppliers.get(supplier_id.strip())
+        if not isinstance(product, dict):
+            raise ValueError("Mahsulot topilmadi.")
+        if not isinstance(supplier, dict):
+            raise ValueError("Yetkazib beruvchi topilmadi.")
+        if isinstance(qty, bool) or not isinstance(qty, (int, float)) or not math.isfinite(float(qty)) or not 0 < float(qty) <= 1e9:
+            raise ValueError("Buyurtma miqdori noldan katta bo'lishi kerak.")
+        if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(float(price)) or not 0 < float(price) <= 1e12:
+            raise ValueError("Birlik xarid narxi noldan katta bo'lishi kerak.")
+        try:
+            expected = date.fromisoformat(str(expected_date))
+        except (TypeError, ValueError):
+            raise ValueError("Kutilgan sana YYYY-MM-DD formatida bo'lishi kerak.")
+        if expected < date.today():
+            raise ValueError("Kutilgan sana o'tmishda bo'lishi mumkin emas.")
+        qty = _purchase_quantity_for_unit(qty, str(product.get("unit") or "dona"))
+        active = _active_draft_for_sku(data, sku.strip())
+        if active:
+            raise ValueError("Bu SKU uchun faol draft mavjud: " + str(active.get("id") or ""))
+        duplicate = _find_matching_draft_order(data, sku.strip(), supplier_id.strip(), qty, price, expected.isoformat())
+        if duplicate:
+            raise ValueError("Shu shartlarda draft buyurtma allaqachon mavjud: " + str(duplicate.get("id") or ""))
+        order = {
+            "id": "PO-" + uuid.uuid4().hex[:8].upper(), "sku": sku.strip(),
+            "supplier_id": supplier_id.strip(), "quantity": qty,
+            "unit_price": _money_value(price), "expected_date": expected.isoformat(),
+            "status": "draft", "created_at": _now(), "created_by": str(actor_id),
+            "source": "mini_app",
+        }
+        orders.append(order)
+        return {"action": "created", "order": order}
+    order_id = payload.get("order_id")
+    if not isinstance(order_id, str) or not order_id.strip() or len(order_id.strip()) > 128:
+        raise ValueError("Buyurtma ID noto'g'ri.")
+    matches = [item for item in orders if isinstance(item, dict)
+               and str(item.get("id") or "").casefold() == order_id.strip().casefold()]
+    if len(matches) != 1:
+        raise ValueError("Buyurtma topilmadi yoki ID takrorlangan.")
+    order = matches[0]
+    status = str(order.get("status") or "").casefold()
+    if action == "mark_ordered":
+        if status != "draft":
+            raise ValueError("Faqat draft buyurtmani yetkazib beruvchiga yuborish mumkin.")
+        if _is_overdue_draft(order):
+            raise ValueError("Muddati o'tgan draftni yuborib bo'lmaydi. Yangi sana bilan qayta yarating.")
+        order["status"], order["ordered_at"] = "ordered", _now()
+        return {"action": "ordered", "order_id": order_id.strip(), "status": "ordered"}
+    if action == "receive":
+        if status != "ordered":
+            raise ValueError("Faqat ordered holatidagi buyurtmani qabul qilish mumkin. Takroriy qabul bloklandi.")
+        message = _receive_purchase_order(data, order)
+        return {"action": "received", "order_id": order_id.strip(), "status": "received",
+                "message": message, "quantity_added": order.get("quantity"),
+                "unit_cost_after": order.get("received_unit_cost")}
+    if action == "cancel":
+        if status not in ("draft", "ordered"):
+            raise ValueError("Faqat draft yoki ordered buyurtmani bekor qilish mumkin.")
+        order["status"], order["cancelled_at"] = "cancelled", _now()
+        return {"action": "cancelled", "order_id": order_id.strip(), "status": "cancelled"}
+    raise ValueError("Buyurtma amali noto'g'ri.")
 
 
 def _parse_shipment(data: dict[str, Any], text: str) -> str:

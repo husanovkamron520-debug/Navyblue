@@ -64,6 +64,7 @@
     .archive-icon{border:1px solid var(--line);background:var(--paper);color:var(--muted);border-radius:9px;width:34px;height:34px;font-size:19px;line-height:1}
     .product-card{position:relative;padding:11px}.product-card .product-row{align-items:flex-start;padding-right:30px}.product-card .name{white-space:normal;overflow-wrap:anywhere}.product-card .row-actions{position:absolute;right:9px;top:8px}
     #inventory-view .toolbar select#status{min-width:145px}#inventory-view .toolbar input#search{min-width:160px;flex:1.5}#orders-search{width:100%;flex:1 1 100%}
+    .po-action{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:8px;padding:7px 9px;font-size:11px;font-weight:650;margin:2px;white-space:normal}.po-action:disabled{opacity:.55;cursor:not-allowed}#orders-table td:last-child{min-width:150px}.product-card .toolbar{flex-wrap:wrap;margin-top:8px}.product-card .toolbar .po-action{flex:1 1 120px}
     .alert[role="button"]{cursor:pointer;transition:transform .12s ease,border-color .12s ease}.alert[role="button"]:active{transform:scale(.99)}.alert[role="button"]:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
     @media(max-width:760px){body{padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}.shell{padding-bottom:12px}
       #app-nav{position:fixed;z-index:40;left:0;right:0;bottom:0;margin:0;padding:8px 7px calc(8px + env(safe-area-inset-bottom,0px));background:var(--white);border-top:1px solid var(--line);box-shadow:0 -5px 20px rgba(16,35,63,.09);gap:4px;justify-content:space-around}
@@ -166,6 +167,43 @@
     :root.tg-dark .live-chart-card select{background:#101d2e!important;color:var(--ink)!important;border-color:var(--line)!important}
     :root.tg-dark .live-chart-card .live-bar-track{background:#26384e!important}
 
+
+    .inventory-mode-switch{display:flex;gap:8px;margin:0 0 12px}
+    .inventory-mode-switch button{border:1px solid var(--line);background:var(--white);color:var(--muted);border-radius:10px;padding:9px 12px;font-weight:700}
+    .inventory-mode-switch button.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+    .group-list{display:grid;gap:10px}.group-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--white)}
+    .group-planning{margin:9px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--paper)}
+    .group-planning>strong{display:block;font-size:12px;color:var(--ink);margin-bottom:7px}
+    .group-planning-metrics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+    .group-planning-metrics span{font-size:11px;color:var(--ink);overflow-wrap:anywhere}
+    .group-planning>small{display:block;font-size:10px;color:var(--muted);margin-top:7px}
+    :root.tg-dark .group-planning{background:#1a2a3e;border-color:var(--line)}
+    .group-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+    .group-card-head strong{display:block;font-size:14px;color:var(--ink);overflow-wrap:anywhere}
+    .group-card-head small,.group-meta{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+    .group-kpis{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+    .group-kpis span{background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:7px 9px;font-size:11px;color:var(--ink)}
+    .group-variants{display:grid;gap:6px;margin-top:9px}
+    .group-variant{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 9px;border-radius:9px;background:var(--paper)}
+    .group-variant strong{display:block;font-size:12px;overflow-wrap:anywhere}.group-variant small{display:block;color:var(--muted);font-size:10px}
+    .group-variant>span{font-size:12px;font-weight:700;text-align:right;white-space:nowrap}
+    .product-modal{position:fixed;inset:0;z-index:80;background:rgba(4,12,23,.62);display:flex;align-items:flex-end;justify-content:center;padding:10px}
+    .product-modal[hidden]{display:none!important}
+    .product-modal-card{width:100%;max-width:680px;max-height:94dvh;overflow:auto;background:var(--white);color:var(--ink);border:1px solid var(--line);border-radius:20px;padding:16px}
+    .product-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px}
+    .product-modal-head h2{font-size:17px;margin:0}.product-modal-head p{font-size:12px;color:var(--muted);margin:4px 0 0}
+    .product-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .product-form-grid label,.variant-entry label{display:grid;gap:5px;font-size:11px;font-weight:700;color:var(--muted);min-width:0}
+    .product-form-grid input,.variant-entry input{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px}
+    .variant-entry-list{display:grid;gap:9px}
+    .variant-entry{display:grid;grid-template-columns:1fr 1fr 1fr 34px;gap:8px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:12px}
+    .variant-entry label:nth-child(4){grid-column:1/4}.variant-entry .variant-remove{height:38px;border:1px solid var(--line);border-radius:9px;background:var(--paper);color:var(--red);font-size:18px}
+    .product-modal-actions{display:flex;gap:8px;margin-top:14px}.product-modal-actions button{flex:1}
+    :root.tg-dark .group-card,:root.tg-dark .group-variant{background:#152337;border-color:var(--line)}
+    :root.tg-dark .group-kpis span{background:#1a2a3e;border-color:var(--line)}
+    @media(max-width:600px){.product-modal{padding:0}.product-modal-card{border-radius:20px 20px 0 0;padding:15px 13px calc(15px + env(safe-area-inset-bottom,0px));max-height:92dvh}.product-form-grid{grid-template-columns:1fr 1fr}.variant-entry{grid-template-columns:1fr 1fr 34px}.variant-entry label:nth-child(3){grid-column:1}.variant-entry label:nth-child(4){grid-column:2/4}.variant-entry .variant-remove{grid-column:3;grid-row:1/2}.inventory-mode-switch button{flex:1}}
+    @media(min-width:761px){.product-modal{align-items:center}.product-modal-card{border-radius:20px}}
+
   </style>
 </head>
 <body>
@@ -258,7 +296,9 @@
       </div>
     </section>
     <section id="inventory-view" hidden>
-      <div class="section-head"><div><h2>Ombor zaxiralari</h2><p id="inventory-count">Mahsulotlar ro‘yxati</p></div><button class="retry" id="inventory-refresh">Yangilash</button></div>
+      <div class="section-head"><div><h2>Ombor zaxiralari</h2><p id="inventory-count">Mahsulotlar ro‘yxati</p></div><div class="row-actions"><button class="retry" id="product-create-open" type="button">+ Mahsulot qo‘shish</button><button class="retry" id="inventory-refresh" type="button">Yangilash</button></div></div>
+      <div class="inventory-mode-switch"><button class="active" id="inventory-view-skus" type="button">SKU ro‘yxati</button><button id="inventory-view-groups" type="button">Mahsulot guruhlari</button></div>
+      <div class="card group-panel" id="inventory-groups" hidden><div class="section-head" style="margin-top:0"><div><h3>Ota mahsulotlar</h3><p>Variantlar bir joyda; miqdor faqat bir xil birlikda jamlanadi.</p></div><span class="pill" id="group-count">—</span></div><div id="inventory-groups-list" class="group-list"><div class="muted">Yuklanmoqda…</div></div></div>
       <div class="toolbar"><input id="search" type="search" placeholder="SKU yoki mahsulot nomi…" autocomplete="off"><select id="status"><option value="all">Barcha holat</option><option value="low">Kam zaxira</option><option value="healthy">Me’yorda</option><option value="high">Juda yuqori</option></select><select id="sort"><option value="name">Nom bo‘yicha</option><option value="quantity">Miqdor bo‘yicha</option><option value="value">Qiymat bo‘yicha</option></select></div>
       <div class="muted" id="long-hint" style="font-size:12px;margin:0 0 8px">Mahsulotni bosib turing: miqdorni o‘zgartirish yoki tanlash.</div>
       <div class="bulkbar" id="bulkbar"><span class="muted" id="bulk-count">Hech narsa tanlanmagan</span><button class="retry" id="bulk-all" type="button">Hammasini tanlash</button><button class="retry" id="bulk-clear" type="button" hidden>Bekor qilish</button><button class="danger" id="bulk-archive" type="button" disabled>Arxivlash</button><button class="danger hard" id="bulk-delete" type="button" disabled>O‘chirish</button></div>
@@ -266,7 +306,38 @@
       <div class="table-wrap"><table class="table"><thead><tr><th class="selcol"><input type="checkbox" id="select-page" class="sel" aria-label="Sahifadagilarni belgilash"></th><th>SKU / Mahsulot</th><th>Miqdor</th><th>Qayta buyurtma</th><th>Birlik qiymati</th><th>Holat</th><th>Amal</th></tr></thead><tbody id="inventory-table"></tbody></table></div>
       <div class="mobile-list" id="inventory-mobile"></div>
       <div class="pager"><span id="page-info">—</span><div><button id="prev">Oldingi</button> <button id="next">Keyingi</button></div></div>
-      <div class="card detail-panel" id="inventory-detail" hidden aria-live="polite"><div class="section-head" style="margin-top:0"><div><h2 id="detail-name">Mahsulot tafsilotlari</h2><p id="detail-sku"></p></div><div class="row-actions"><button class="danger" id="detail-delete" type="button">Arxivlash</button><button class="retry" id="detail-close" type="button">Yopish</button></div></div><div class="detail-grid" id="detail-stats"></div><div class="detail-section"><h3>So‘nggi kirim-chiqimlar</h3><div class="table-wrap" style="display:block"><table class="table" style="min-width:460px"><thead><tr><th>Amal</th><th>Miqdor</th><th>Sana</th><th>Izoh</th></tr></thead><tbody id="detail-movements"></tbody></table></div></div><div class="detail-section"><h3>Talab tarixi</h3><div class="table-wrap" style="display:block"><table class="table" style="min-width:360px"><thead><tr><th>Oy</th><th>Talab miqdori</th></tr></thead><tbody id="detail-demand"></tbody></table></div></div><div class="muted" id="detail-updated" style="font-size:11px;margin-top:12px"></div></div>
+      <div class="card detail-panel" id="inventory-detail" hidden aria-live="polite"><div class="section-head" style="margin-top:0"><div><h2 id="detail-name">Mahsulot tafsilotlari</h2><p id="detail-sku"></p></div><div class="row-actions"><button class="retry" id="detail-edit" type="button">Variantni tahrirlash</button><button class="danger" id="detail-delete" type="button">Arxivlash</button><button class="retry" id="detail-close" type="button">Yopish</button></div></div><div class="detail-grid" id="detail-stats"></div><div class="detail-section"><h3>So‘nggi kirim-chiqimlar</h3><div class="table-wrap" style="display:block"><table class="table" style="min-width:460px"><thead><tr><th>Amal</th><th>Miqdor</th><th>Sana</th><th>Izoh</th></tr></thead><tbody id="detail-movements"></tbody></table></div></div><div class="detail-section"><h3>Talab tarixi</h3><div class="table-wrap" style="display:block"><table class="table" style="min-width:360px"><thead><tr><th>Oy</th><th>Talab miqdori</th></tr></thead><tbody id="detail-demand"></tbody></table></div></div><div class="muted" id="detail-updated" style="font-size:11px;margin-top:12px"></div></div>
+      <div class="product-modal" id="product-create-modal" hidden>
+        <div class="product-modal-card" role="dialog" aria-modal="true" aria-labelledby="product-modal-title">
+          <div class="product-modal-head"><div><h2 id="product-modal-title">Mahsulot va variantlar</h2><p>Har bir rang/o‘lcham alohida SKU va alohida qoldiq bilan saqlanadi.</p></div><button class="tenant-modal-close" id="product-create-close" type="button" aria-label="Yopish">×</button></div>
+          <div class="product-form-grid">
+            <label>Mahsulot nomi<input id="product-parent-name" maxlength="240" placeholder="Masalan: Futbolka"></label>
+            <label>Ota SKU<input id="product-parent-sku" maxlength="128" placeholder="Masalan: F001"></label>
+            <label>Ombor birligi<input id="product-parent-unit" maxlength="32" value="dona" placeholder="dona, kg, L, m, juft…"></label>
+            <label>Birlik tannarxi (UZS)<input id="product-parent-cost" type="number" min="0" step="any" placeholder="Ixtiyoriy"></label>
+            <label>Qayta buyurtma chegarasi<input id="product-parent-reorder" type="number" min="0" step="any" placeholder="Ixtiyoriy"></label>
+          </div>
+          <div class="section-head"><div><h3>Variantlar</h3><p>Masalan: Qora / L, Oq / M yoki Qora / 40.</p></div><button class="retry" id="product-variant-add" type="button">+ Variant</button></div>
+          <div id="product-variant-rows" class="variant-entry-list"></div>
+          <div class="muted" id="product-create-status" aria-live="polite"></div>
+          <div class="product-modal-actions"><button class="retry" id="product-create-save" type="button">Saqlash</button><button class="danger" id="product-create-cancel" type="button">Bekor qilish</button></div>
+        </div>
+      </div>
+      <div class="product-modal" id="variant-edit-modal" hidden>
+        <div class="product-modal-card" role="dialog" aria-modal="true" aria-labelledby="variant-edit-title">
+          <div class="product-modal-head"><div><h2 id="variant-edit-title">Variantni tahrirlash</h2><p>SKU, ombor miqdori va birligi o‘zgarmaydi. Faqat mahsulot ma’lumotlari yangilanadi.</p></div><button class="tenant-modal-close" id="variant-edit-close" type="button" aria-label="Yopish">×</button></div>
+          <div class="product-form-grid">
+            <label>Mahsulot nomi<input id="variant-edit-name" maxlength="240"></label>
+            <label>Ota SKU<input id="variant-edit-parent" maxlength="128"></label>
+            <label>Rang<input id="variant-edit-color" maxlength="128" placeholder="Masalan: Qora"></label>
+            <label>O‘lcham<input id="variant-edit-size" maxlength="128" placeholder="L, M, 40, 41…"></label>
+            <label>Birlik tannarxi (UZS)<input id="variant-edit-cost" type="number" min="0" step="any"></label>
+            <label>Qayta buyurtma chegarasi<input id="variant-edit-reorder" type="number" min="0" step="any"></label>
+          </div>
+          <div class="muted" id="variant-edit-status" aria-live="polite"></div>
+          <div class="product-modal-actions"><button class="retry" id="variant-edit-save" type="button">Saqlash</button><button class="danger" id="variant-edit-cancel" type="button">Bekor qilish</button></div>
+        </div>
+      </div>
     </section>
     <section id="analytics-view" hidden>
       <div class="section-head"><div><h2>Talab va zaxira tahlili</h2><p>Amaldagi Supply Chain hisoblash qoidalari asosida</p></div><button class="retry" id="analytics-refresh">Yangilash</button></div>
@@ -326,7 +397,19 @@
     <section id="procurement-view" hidden>
       <div class="section-head"><div><h2>Xarid va yetkazib beruvchilar</h2><p>Buyurtmalar holati va ta’minotchi ko‘rsatkichlari</p></div><button class="retry" id="procurement-refresh">Yangilash</button></div>
       <div class="card" style="margin-bottom:12px"><div class="chart-title">Xarid ehtiyoji va kutilayotgan zaxira</div><div class="chart-sub">Draft — hali tasdiqlanmagan; Ordered — yetkazib berishga yuborilgan. Xarid tavsiyasi ikkisini ham hisobga oladi. Ortiqcha zaxira indikatori esa 90 kunlik prognoz va tasdiqlangan inbound asosida hisoblanadi.</div><div id="procurement-capital-summary" class="alert-list"></div><div id="procurement-replenishment" class="alert-list"></div></div>
-      <div class="card"><div class="chart-title">Xarid buyurtmalari</div><div class="toolbar" style="margin-top:10px"><input id="orders-search" type="search" placeholder="Mahsulot, SKU yoki buyurtma bo‘yicha qidirish…" autocomplete="off"><select id="orders-status-filter" aria-label="Buyurtma holati"><option value="all">Barcha buyurtmalar</option><option value="open">Faqat ochiq buyurtmalar</option></select></div><div class="table-wrap" style="display:block;margin-top:12px"><table class="table"><thead><tr><th>Buyurtma</th><th>Mahsulot</th><th>Yetkazib beruvchi</th><th>Miqdor</th><th>Sana</th><th>Holat</th></tr></thead><tbody id="orders-table"></tbody></table></div><div class="mobile-list" id="orders-mobile"></div></div>
+      <div class="card" style="margin-bottom:12px" id="po-create-card">
+        <div class="chart-title">Yangi xarid buyurtmasi</div>
+        <div class="chart-sub">Buyurtma avval Draft bo‘ladi. Ombor qoldig‘i faqat Ordered buyurtma qabul qilinganda oshadi.</div>
+        <div class="grid" style="grid-template-columns:repeat(2,minmax(0,1fr));margin-top:12px">
+          <label class="kpi-label" style="grid-column:1/-1">Mahsulot / variant<select id="po-product" style="display:block;width:100%;margin-top:5px"></select></label>
+          <label class="kpi-label" style="grid-column:1/-1">Yetkazib beruvchi<select id="po-supplier" style="display:block;width:100%;margin-top:5px"></select></label>
+          <label class="kpi-label">Miqdor<input id="po-quantity" type="number" min="0.001" step="any" inputmode="decimal" placeholder="Miqdor" style="display:block;width:100%;margin-top:5px"></label>
+          <label class="kpi-label">Birlik narxi (UZS)<input id="po-price" type="number" min="1" step="any" inputmode="decimal" placeholder="Narx" style="display:block;width:100%;margin-top:5px"></label>
+          <label class="kpi-label" style="grid-column:1/-1">Kutilgan yetkazish sanasi<input id="po-date" type="date" style="display:block;width:100%;margin-top:5px"></label>
+        </div>
+        <div class="toolbar" style="margin-top:10px"><button id="po-create" class="primary">Draft yaratish</button><span id="po-create-status" class="muted" role="status"></span></div>
+      </div>
+      <div class="card"><div class="chart-title">Xarid buyurtmalari</div><div class="toolbar" style="margin-top:10px"><input id="orders-search" type="search" placeholder="Mahsulot, SKU yoki buyurtma bo‘yicha qidirish…" autocomplete="off"><select id="orders-status-filter" aria-label="Buyurtma holati"><option value="all">Barcha buyurtmalar</option><option value="open">Faqat ochiq buyurtmalar</option></select></div><div class="table-wrap" style="display:block;margin-top:12px"><table class="table"><thead><tr><th>Buyurtma</th><th>Mahsulot</th><th>Yetkazib beruvchi</th><th>Miqdor</th><th>Sana</th><th>Holat</th><th>Amal</th></tr></thead><tbody id="orders-table"></tbody></table></div><div class="mobile-list" id="orders-mobile"></div></div>
       <div class="card" style="margin-top:12px"><div class="chart-title">Yetkazib beruvchilar</div><div id="suppliers-list" class="alert-list"></div></div>
     </section>
     <section id="excel-view" hidden>
@@ -348,6 +431,9 @@
           <label class="kpi-label">Birlik<select id="map-unit" disabled></select></label>
           <label class="kpi-label">Birlik narxi<select id="map-cost" disabled></select></label>
           <label class="kpi-label">Reorder point<select id="map-reorder" disabled></select></label>
+          <label class="kpi-label">Rang (ixtiyoriy)<select id="map-color" disabled></select></label>
+          <label class="kpi-label">O‘lcham (ixtiyoriy)<select id="map-size" disabled></select></label>
+          <label class="kpi-label">Asosiy SKU (ixtiyoriy)<select id="map-parent_sku" disabled></select></label>
         </div>
       </div>
       <div class="grid" id="excel-kpis" style="margin-top:12px">
@@ -421,6 +507,8 @@
   let tenantCompanies = [], tenantCompanyId = "", tenantRole = "", tenantMode = false;
   let inventoryBaseline = null, importVersion = null, importRows = [], importPreviewSeq = 0;
   let inventoryVersion = null, pendingImportOperationId = null, pendingImportFingerprint = null;
+  let inventoryDisplayMode = "skus", productExistingRows = [];
+  let currentDetailItem = null;
   const pendingArchiveOperations = new Map();
   const fmt = (n, digits=0) => n == null || !Number.isFinite(Number(n)) ? "—" : new Intl.NumberFormat("uz-UZ",{maximumFractionDigits:digits}).format(Number(n));
   const money = n => n == null ? "—" : fmt(n,0) + " UZS";
@@ -497,6 +585,8 @@
     $("tenant-owner-tools").hidden=!(tenantRole==="owner"||tenantRole==="admin");
     $("tenant-migrate").hidden=tenantRole!=="owner";
     $("detail-delete").hidden=!["owner","admin","warehouse"].includes(tenantRole);
+    $("product-create-open").hidden=!["owner","admin","warehouse"].includes(tenantRole);
+    $("detail-edit").hidden=!["owner","admin","warehouse"].includes(tenantRole);
     const canWriteInventory=["owner","admin","warehouse"].includes(tenantRole);
     $("excel-file").disabled=!canWriteInventory;$("excel-import-confirm").disabled=true;
     $("connection").textContent="Korxona ulandi";
@@ -618,10 +708,267 @@
   function makeProductCard(p) {
     const c=el("article","product-card"),row=el("div","product-row"),left=el("div","");
     left.append(el("div","name",p.name||p.sku),el("div","muted",p.sku));
+    if(p.variant_label)left.append(el("div","muted",p.variant_label));
     const level=p.stock_level||"unknown";const qty=el("div","stock "+(level==="low"?"low":level==="high"?"high":"ok"),fmt(p.quantity,1)+" "+(p.unit||""));
     row.append(left,qty);c.append(row);
     const meta=el("div","product-meta");meta.append(el("span","","Reorder: "+fmt(p.reorder_point,1)),el("span","","Birlik: "+money(p.unit_cost)));if(level==="high")meta.append(el("strong","stock high","Reorder chegarasidan "+fmt(p.reorder_multiple,1)+" baravar yuqori · tekshirish kerak"));c.append(meta);c.setAttribute("role","button");c.tabIndex=0;c.setAttribute("aria-label",(p.name||p.sku)+" tafsilotlarini ochish");c.addEventListener("click",()=>openInventoryDetail(p.sku));c.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openInventoryDetail(p.sku);}});const actions=el("div","row-actions");const del=el("button","archive-icon","⋮");del.type="button";del.title="Mahsulotni arxivlash";del.setAttribute("aria-label",(p.name||p.sku)+" — arxivlash");del.disabled=tenantMode&&!["owner","admin","warehouse"].includes(tenantRole);del.addEventListener("click",event=>{event.stopPropagation();archiveInventoryProduct(p.sku,p.name||p.sku);});actions.append(del);c.append(actions);const pick=el("label","select-row");pick.append(makeSelectBox(p.sku),el("span","","Tanlash"));pick.addEventListener("click",event=>event.stopPropagation());c.dataset.sku=p.sku;c.dataset.name=p.name||p.sku;c.prepend(pick);return c;
   }
+
+  function setInventoryDisplayMode(mode){
+    inventoryDisplayMode=mode==="groups"?"groups":"skus";
+    const grouped=inventoryDisplayMode==="groups";
+    $("inventory-view-skus").classList.toggle("active",!grouped);
+    $("inventory-view-groups").classList.toggle("active",grouped);
+    $("inventory-groups").hidden=!grouped;
+    $("inventory-table").closest(".table-wrap").hidden=grouped;
+    $("inventory-mobile").hidden=grouped;
+    $("inventory-mobile").style.display=grouped?"none":"";
+    $("page-info").closest(".pager").hidden=grouped;
+    $("long-hint").hidden=grouped;
+    $("bulkbar").hidden=grouped;
+    $("bulk-status").hidden=grouped;
+    if(grouped){$("inventory-detail").hidden=true;loadInventoryGroups().catch(error=>showNotice("Guruhlar yuklanmadi",error.message,true));}
+    else loadInventory().catch(error=>showNotice("Ombor yuklanmadi",error.message,true));
+  }
+  function renderInventoryGroups(groups){
+    const root=$("inventory-groups-list");root.replaceChildren();
+    const query=$("search").value.trim().toLocaleLowerCase();
+    const status=$("status").value;
+    const rows=(groups||[]).filter(group=>{
+      if(status==="low"&&!group.low_stock_count)return false;
+      if(status==="healthy"&&!group.healthy_stock_count)return false;
+      if(status==="high"&&!group.high_stock_count)return false;
+      if(!query)return true;
+      return [group.name,group.parent_sku,...(group.variants||[]).flatMap(v=>[v.sku,v.variant_label,v.variant_color,v.variant_size])]
+        .some(value=>String(value||"").toLocaleLowerCase().includes(query));
+    });
+    $("group-count").textContent=fmt(rows.length)+" / "+fmt((groups||[]).length)+" guruh";
+    $("inventory-count").textContent=fmt(rows.length)+" ta ota mahsulot · "+fmt(rows.reduce((sum,g)=>sum+g.variant_count,0))+" ta SKU";
+    if(!rows.length){root.append(el("div","viz-empty","Bu qidiruv bo‘yicha mahsulot guruhi topilmadi."));return;}
+    rows.forEach(group=>{
+      const card=el("article","group-card"),head=el("div","group-card-head"),title=el("div","");
+      title.append(el("strong","",group.name||group.parent_sku),el("small","", "Ota SKU: "+group.parent_sku+" · "+fmt(group.variant_count)+" ta variant"));
+      const value=el("strong","",money(group.inventory_value));
+      head.append(title,value);card.append(head);
+      const qtyText=(group.quantity_by_unit||[]).map(row=>fmt(row.quantity,2)+" "+row.unit).join(" · ")||"Qoldiq noma’lum";
+      const kpis=el("div","group-kpis");
+      kpis.append(el("span","",qtyText),el("span","","Ombor qiymati: "+money(group.inventory_value)),
+        el("span","",fmt(group.low_stock_count)+" ta kam zaxira"));
+      card.append(kpis);
+      (group.planning_by_unit||[]).forEach(plan=>{
+        const planning=el("div","group-planning"),heading=el("strong","","Talab va xarid rejasi · "+plan.unit);
+        const details=el("div","group-planning-metrics");
+        details.append(
+          el("span","","Oylik talab: "+(plan.forecast_monthly==null?"tarix yetarli emas":fmt(plan.forecast_monthly,2)+" "+plan.unit)),
+          el("span","","Tasdiqlangan kirim: "+fmt(plan.ordered_quantity,2)+" "+plan.unit),
+          el("span","","Draft: "+fmt(plan.draft_order_quantity,2)+" "+plan.unit),
+          el("span","","Xarid signali: "+(plan.suggested_order_quantity==null?"hisoblanmadi":fmt(plan.suggested_order_quantity,2)+" "+plan.unit))
+        );
+        planning.append(heading,details);
+        if(plan.recommendation_status!=="available")
+          planning.append(el("small","", "Aniq tavsiya uchun har bir variantda talab tarixi, qoldiq, reorder point va yetkazib berish muddati kerak."));
+        else
+          planning.append(el("small","","Indikativ hisob · buyurtma avtomatik yaratilmaydi."));
+        card.append(planning);
+      });
+      const variants=el("div","group-variants");
+      (group.variants||[]).forEach(item=>{
+        const row=el("div","group-variant"),left=el("div","");
+        left.append(el("strong","",item.variant_label||item.name||item.sku),
+          el("small","",item.sku+" · "+(item.unit||"dona")+" · Reorder: "+fmt(item.reorder_point,2)));
+        row.append(left,el("span","",fmt(item.quantity,2)+" "+(item.unit||"")));
+        row.tabIndex=0;row.setAttribute("role","button");
+        row.addEventListener("click",()=>openInventoryDetail(item.sku));
+        row.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openInventoryDetail(item.sku);}});
+        variants.append(row);
+      });
+      card.append(variants);root.append(card);
+    });
+  }
+  async function loadInventoryGroups(){
+    $("inventory-groups-list").replaceChildren(el("div","muted","Mahsulot guruhlari yuklanmoqda…"));
+    const result=await api("/sc-api/v1/inventory/groups");
+    if(result.data_version!=null)inventoryVersion=Number(result.data_version);
+    renderInventoryGroups(result.groups||[]);
+  }
+  function productSkuSlug(value){
+    return String(value||"").trim().toUpperCase().replace(/[^A-Z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+  }
+  function refreshVariantSku(row){
+    const parent=$("product-parent-sku").value.trim();
+    const color=row.querySelector("[data-field='color']").value.trim();
+    const size=row.querySelector("[data-field='size']").value.trim();
+    const sku=row.querySelector("[data-field='sku']");
+    if(sku.dataset.auto!=="1")return;
+    const index=[...$("product-variant-rows").children].indexOf(row)+1;
+    const parts=[color,size].filter(Boolean),slugs=parts.map(productSkuSlug);
+    const suffix=parts.length?(slugs.every(Boolean)?slugs.join("-"):"V"+index):"";
+    sku.value=parent?(suffix?parent+"-"+suffix:parent):"";
+  }
+  function addProductVariantRow(values={}){
+    const row=el("div","variant-entry");
+    const makeField=(caption,key,type="text",value="")=>{
+      const label=el("label","",caption),input=el("input","");
+      input.type=type;input.dataset.field=key;input.value=value;
+      if(type==="number"){input.min="0";input.step="any";}
+      label.append(input);return label;
+    };
+    const color=makeField("Rang","color","text",values.color||"");
+    const size=makeField("O‘lcham","size","text",values.size||"");
+    const quantity=makeField("Boshlang‘ich qoldiq","quantity","number",values.quantity??0);
+    const skuLabel=makeField("Avtomatik SKU","sku","text",values.sku||"");
+    const sku=skuLabel.querySelector("input");sku.readOnly=true;sku.classList.add("variant-sku");sku.dataset.auto="1";
+    const remove=el("button","variant-remove","×");remove.type="button";remove.setAttribute("aria-label","Variant qatorini olib tashlash");
+    remove.addEventListener("click",()=>{row.remove();[...$("product-variant-rows").children].forEach(refreshVariantSku);});
+    [color,size].forEach(label=>label.querySelector("input").addEventListener("input",()=>refreshVariantSku(row)));
+    row.append(color,size,quantity,skuLabel,remove);$("product-variant-rows").append(row);refreshVariantSku(row);
+  }
+  function closeProductCreateModal(){
+    $("product-create-modal").hidden=true;
+    $("product-create-status").textContent="";
+  }
+  async function openProductCreateModal(){
+    if(!canEditStock()){showNotice("Ruxsat yo‘q","Bu rol mahsulot yaratish huquqiga ega emas.",false);return;}
+    $("product-create-modal").hidden=false;$("product-create-status").textContent="Ombor versiyasi tekshirilmoqda…";
+    $("product-create-save").disabled=true;
+    try{
+      const first=await api("/sc-api/v1/inventory?page=1&page_size=100");
+      inventoryVersion=Number(first.data_version||1);
+      productExistingRows=[...(first.items||[])];
+      const pages=Number(first.pagination?.pages||1);
+      for(let pageNo=2;pageNo<=pages;pageNo++){
+        const next=await api("/sc-api/v1/inventory?page="+pageNo+"&page_size=100");
+        productExistingRows.push(...(next.items||[]));
+      }
+      $("product-variant-rows").replaceChildren();addProductVariantRow();
+      $("product-create-status").textContent="Tayyor. Har bir variant uchun rang/o‘lcham va boshlang‘ich qoldiqni kiriting.";
+      $("product-create-save").disabled=false;
+      $("product-parent-name").focus();
+    }catch(error){$("product-create-status").textContent="Ombor ma’lumotlari olinmadi: "+error.message;}
+  }
+  function optionalProductNumber(id,label){
+    const raw=$(id).value.trim();if(!raw)return null;
+    const value=Number(raw);
+    if(!Number.isFinite(value)||value<0)throw new Error(label+" musbat yoki 0 bo‘lishi kerak.");
+    return value;
+  }
+  async function saveProductVariants(){
+    const button=$("product-create-save");
+    if(button.disabled)return;
+    button.disabled=true;
+    try{
+      if(!canEditStock())throw new Error("Bu rol mahsulot yaratish huquqiga ega emas.");
+      const name=$("product-parent-name").value.trim(),parentSku=$("product-parent-sku").value.trim();
+      const unit=$("product-parent-unit").value.trim();
+      if(name.length<2||name.length>240)throw new Error("Mahsulot nomi 2–240 belgi bo‘lishi kerak.");
+      if(!parentSku||parentSku.length>128||!/^[A-Za-z0-9._-]+$/.test(parentSku))throw new Error("Ota SKU 1–128 belgi bo‘lsin; faqat lotin harflari, raqam, nuqta, chiziqcha va pastki chiziq ishlating.");
+      if(!unit||unit.length>32)throw new Error("Ombor birligini kiriting (masalan dona, kg, L, m yoki juft).");
+      const unitCost=optionalProductNumber("product-parent-cost","Birlik tannarxi");
+      const reorderPoint=optionalProductNumber("product-parent-reorder","Qayta buyurtma chegarasi");
+      const entries=[...$("product-variant-rows").querySelectorAll(".variant-entry")];
+      if(!entries.length)throw new Error("Kamida bitta variant qatori kerak.");
+      const rows=[],seen=new Set(),existing=new Map(productExistingRows.map(item=>[String(item.sku).toLocaleLowerCase(),item]));
+      const existingGroup=productExistingRows.filter(item=>String(item.parent_sku||item.sku).toLocaleLowerCase()===parentSku.toLocaleLowerCase());
+      if(existingGroup.length){
+        if(existingGroup.some(item=>String(item.name||"").toLocaleLowerCase()!==name.toLocaleLowerCase()))
+          throw new Error("Bu ota SKU boshqa mahsulot nomi bilan ishlatilgan.");
+        const unitKey=value=>({pcs:"dona",pc:"dona",sht:"dona",ta:"dona",pair:"juft",lt:"l",liter:"l",litre:"l",kilo:"kg"}[String(value||"dona").trim().toLocaleLowerCase()]||String(value||"dona").trim().toLocaleLowerCase());
+        if(existingGroup.some(item=>unitKey(item.unit)!==unitKey(unit)))
+          throw new Error("Bir ota mahsulot variantlarida ombor birligi bir xil bo‘lishi kerak.");
+      }
+      entries.forEach((entry,index)=>{
+        const color=entry.querySelector("[data-field='color']").value.trim();
+        const size=entry.querySelector("[data-field='size']").value.trim();
+        const quantity=Number(entry.querySelector("[data-field='quantity']").value);
+        const sku=entry.querySelector("[data-field='sku']").value.trim();
+        if(!Number.isFinite(quantity)||quantity<0)throw new Error((index+1)+"-variant qoldig‘i noto‘g‘ri.");
+        if(entries.length>1&&!color&&!size)throw new Error((index+1)+"-variantda rang yoki o‘lcham bo‘lishi kerak.");
+        if((color||size)&&!sku)throw new Error((index+1)+"-variant SKU yaratilmadi. Ota SKU yoki rang/o‘lchamni tekshiring.");
+        if(!sku)throw new Error("SKU yaratilmadi.");
+        const key=sku.toLocaleLowerCase();
+        if(seen.has(key))throw new Error("Bir xil SKU takrorlandi: "+sku);
+        if(existing.has(key))throw new Error("Bu SKU omborda allaqachon mavjud: "+sku);
+        seen.add(key);
+        rows.push({sku,name,quantity,unit,color:color||null,size:size||null,parent_sku:parentSku,
+          unit_cost:unitCost,reorder_point:reorderPoint});
+      });
+      if(!inventoryVersion||inventoryVersion<1)throw new Error("Ombor versiyasi eskirgan. Oynani yopib qayta oching.");
+      const operationId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("product-"+Date.now()+"-"+Math.random().toString(36).slice(2,10));
+      const result=await api("/sc-api/v1/inventory/import",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({operation_id:operationId,expected_version:inventoryVersion,
+          source_name:"mini-app-product-create",source_sheet:"Product variants",rows})});
+      $("product-create-status").textContent="Saqlandi: "+fmt(result.created||rows.length)+" ta SKU yaratildi.";
+      closeProductCreateModal();page=1;setInventoryDisplayMode("groups");
+    }catch(error){$("product-create-status").textContent="Saqlanmadi: "+error.message;}
+    finally{button.disabled=false;}
+  }
+
+
+  function closeVariantEditModal(){
+    $("variant-edit-modal").hidden=true;
+    $("variant-edit-status").textContent="";
+  }
+  function openVariantEditModal(){
+    const item=currentDetailItem;
+    if(!canEditStock()||!item||item.quantity==null){
+      showNotice("Tahrirlash mumkin emas","Avval mahsulot qoldig‘ini tekshiring. Noma’lum qoldiqli SKU metadata tahriri uchun ochilmaydi.",false);
+      return;
+    }
+    $("variant-edit-name").value=item.name||"";
+    $("variant-edit-parent").value=item.parent_sku||"";
+    $("variant-edit-color").value=item.variant_color||"";
+    $("variant-edit-size").value=item.variant_size||"";
+    $("variant-edit-cost").value=item.unit_cost??"";
+    $("variant-edit-reorder").value=item.reorder_point??"";
+    $("variant-edit-status").textContent="SKU: "+item.sku+" · Qoldiq: "+fmt(item.quantity,2)+" "+(item.unit||"");
+    $("variant-edit-modal").hidden=false;
+    $("variant-edit-save").disabled=false;
+  }
+  function readOptionalEditNumber(id,label){
+    const raw=$(id).value.trim();
+    if(!raw)return null;
+    const value=Number(raw);
+    if(!Number.isFinite(value)||value<0)throw new Error(label+" 0 yoki undan katta son bo‘lishi kerak.");
+    return value;
+  }
+  async function saveVariantEdit(){
+    const button=$("variant-edit-save");
+    if(button.disabled||!currentDetailItem)return;
+    button.disabled=true;
+    try{
+      if(!canEditStock())throw new Error("Bu rol variantni tahrirlash huquqiga ega emas.");
+      const sku=currentDetailItem.sku;
+      const name=$("variant-edit-name").value.trim();
+      const parentSku=$("variant-edit-parent").value.trim();
+      const color=$("variant-edit-color").value.trim();
+      const size=$("variant-edit-size").value.trim();
+      if(name.length<2||name.length>240)throw new Error("Mahsulot nomi 2–240 belgi bo‘lishi kerak.");
+      if(parentSku&&(parentSku.length>128||!/^[A-Za-z0-9._-]+$/.test(parentSku)))
+        throw new Error("Ota SKU formati noto‘g‘ri.");
+      if(color.length>128||size.length>128)throw new Error("Rang yoki o‘lcham 128 belgidan oshmasin.");
+      const unitCost=readOptionalEditNumber("variant-edit-cost","Birlik tannarxi");
+      const reorder=readOptionalEditNumber("variant-edit-reorder","Qayta buyurtma chegarasi");
+      $("variant-edit-status").textContent="So‘nggi ombor versiyasi tekshirilmoqda…";
+      const latest=await api("/sc-api/v1/inventory/"+encodeURIComponent(sku));
+      const item=latest.item;
+      if(!item||item.quantity==null||!Number.isFinite(Number(item.quantity)))
+        throw new Error("Mahsulot qoldig‘i noma’lum. Avval aniq qoldiqni kiriting.");
+      inventoryVersion=Number(latest.data_version||inventoryVersion||1);
+      const operationId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("variant-edit-"+Date.now()+"-"+Math.random().toString(36).slice(2,10));
+      const row={sku,name,quantity:Number(item.quantity),unit:item.unit||"dona",
+        color:color||null,size:size||null,parent_sku:parentSku||null,
+        unit_cost:unitCost,reorder_point:reorder};
+      await api("/sc-api/v1/inventory/import",{method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({operation_id:operationId,expected_version:inventoryVersion,
+          source_name:"mini-app-variant-edit",source_sheet:"Variant details",rows:[row]})});
+      closeVariantEditModal();
+      await refreshAll();
+      await openInventoryDetail(sku);
+      if(tg&&tg.HapticFeedback)tg.HapticFeedback.notificationOccurred("success");
+    }catch(error){$("variant-edit-status").textContent="Saqlanmadi: "+error.message;}
+    finally{button.disabled=false;}
+  }
+
   async function openInventoryDetail(sku){
     const panel=$("inventory-detail");panel.hidden=false;
     $("detail-name").textContent="Yuklanmoqda…";$("detail-sku").textContent=sku;
@@ -631,7 +978,10 @@
       const data=await api("/sc-api/v1/inventory/"+encodeURIComponent(sku));
       const item=data.item;
       if(!item)throw new Error("Mahsulot topilmadi yoki o‘chirilgan.");
+      currentDetailItem=item;
+      $("detail-edit").hidden=!canEditStock()||item.quantity==null;
       $("detail-name").textContent=item.name||item.sku;$("detail-sku").textContent=item.sku;
+      if(item.variant_label)$("detail-name").textContent+=" · "+item.variant_label;
       [["Joriy zaxira",fmt(item.quantity,2)+" "+(item.unit||"")],["Reorder point",fmt(item.reorder_point,2)],["Birlik narxi",money(item.unit_cost)],["Yillik talab",fmt(item.annual_demand,2)]].forEach(([label,value])=>{const box=el("div","detail-stat");box.append(el("span","kpi-label",label),el("strong","",value));$("detail-stats").append(box);});
       const movements=$("detail-movements");
       if(!data.recent_movements.length){const tr=el("tr","");tr.append(el("td","muted","Hozircha kirim-chiqim tarixi yo‘q"));movements.append(tr);}
@@ -813,7 +1163,7 @@
     if(!data.items.length){const tr=el("tr","");tr.append(el("td","muted","Mahsulot topilmadi"));table.append(tr);mobile.append(el("div","notice","Mahsulot topilmadi"));updateBulkBar();return;}
     data.items.forEach(p=>{
       const tr=el("tr","");const selectCell=el("td","selcol");selectCell.append(makeSelectBox(p.sku));tr.append(selectCell);const status=p.stock_level==="low"?"Kam":p.stock_level==="high"?"Juda yuqori":p.stock_level==="healthy"?"Me’yorda":"Noma’lum";
-      [p.sku+" · "+p.name,fmt(p.quantity,1)+" "+(p.unit||""),fmt(p.reorder_point,1),money(p.unit_cost),status+(p.reorder_multiple!=null&&p.stock_level==="high"?" · "+fmt(p.reorder_multiple,1)+"x":"")].forEach((v,i)=>{const td=el("td",i===0?"sku":i===4?"stock "+(status==="Kam"?"low":status==="Juda yuqori"?"high":"ok"):"",v);if(i===0){td.tabIndex=0;td.setAttribute("role","button");td.setAttribute("aria-label",p.sku+" tafsilotlarini ochish");td.addEventListener("click",()=>openInventoryDetail(p.sku));td.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openInventoryDetail(p.sku);}});}tr.append(td);});const actionCell=el("td","");const del=el("button","danger","Arxivlash");del.type="button";del.disabled=tenantMode&&!["owner","admin","warehouse"].includes(tenantRole);del.addEventListener("click",event=>{event.stopPropagation();archiveInventoryProduct(p.sku,p.name||p.sku);});actionCell.append(del);tr.append(actionCell);tr.classList.add("clickable-row");tr.dataset.sku=p.sku;tr.dataset.name=p.name||p.sku;inventoryBySku[p.sku]=p;table.append(tr);mobile.append(makeProductCard(p));
+      [p.sku+" · "+p.name+(p.variant_label?" · "+p.variant_label:""),fmt(p.quantity,1)+" "+(p.unit||""),fmt(p.reorder_point,1),money(p.unit_cost),status+(p.reorder_multiple!=null&&p.stock_level==="high"?" · "+fmt(p.reorder_multiple,1)+"x":"")].forEach((v,i)=>{const td=el("td",i===0?"sku":i===4?"stock "+(status==="Kam"?"low":status==="Juda yuqori"?"high":"ok"):"",v);if(i===0){td.tabIndex=0;td.setAttribute("role","button");td.setAttribute("aria-label",p.sku+" tafsilotlarini ochish");td.addEventListener("click",()=>openInventoryDetail(p.sku));td.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();openInventoryDetail(p.sku);}});}tr.append(td);});const actionCell=el("td","");const del=el("button","danger","Arxivlash");del.type="button";del.disabled=tenantMode&&!["owner","admin","warehouse"].includes(tenantRole);del.addEventListener("click",event=>{event.stopPropagation();archiveInventoryProduct(p.sku,p.name||p.sku);});actionCell.append(del);tr.append(actionCell);tr.classList.add("clickable-row");tr.dataset.sku=p.sku;tr.dataset.name=p.name||p.sku;inventoryBySku[p.sku]=p;table.append(tr);mobile.append(makeProductCard(p));
     });
     updateBulkBar();
   }
@@ -1001,10 +1351,74 @@
     if(errorFor("Qayta to‘ldirish"))rl.append(el("div","muted","API xatosi: "+errorFor("Qayta to‘ldirish")));
     else if(!replenishment.items.length)rl.append(el("div","muted","Mahsulotlar topilmadi."));
   }
-  let procurementOrders=[];
-  function renderProcurementOrders(){const q=($("orders-search")?.value||"").trim().toLocaleLowerCase();const openOnly=$("orders-status-filter")?.value==="open";const rows=procurementOrders.filter(o=>(!openOnly||["draft","ordered"].includes(String(o.status||"").toLowerCase()))&&[o.id,o.product_name,o.sku,o.supplier_name,o.status].some(v=>String(v||"").toLocaleLowerCase().includes(q)));const table=$("orders-table");table.replaceChildren();const mobile=$("orders-mobile");mobile.replaceChildren();rows.forEach(o=>{const tr=el("tr","");[o.id,o.product_name,o.supplier_name,fmt(o.quantity,1),o.expected_date||"—",o.status].forEach(v=>tr.append(el("td","",v)));table.append(tr);const card=el("article","product-card");card.append(el("div","name",o.product_name),el("div","muted",o.id+" · "+o.supplier_name),el("div","product-meta","Miqdor "+fmt(o.quantity,1)+" · "+(o.expected_date||"—")+" · "+o.status));mobile.append(card);});if(!rows.length){const tr=el("tr","");tr.append(el("td","muted",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));table.append(tr);mobile.append(el("div","notice",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));}}
+  let procurementOrders=[],procurementProducts=[],procurementSuppliers=[];
+  function poActionButtons(order){
+    const canManage=!tenantMode||["owner","admin","purchasing"].includes(tenantRole);
+    const canReceive=!tenantMode||["owner","admin"].includes(tenantRole);
+    if(!canManage)return [];
+    const actions=[];
+    if(order.status==="draft")actions.push(["mark_ordered","Yetkazib beruvchiga yuborish"],["cancel","Bekor qilish"]);
+    if(order.status==="ordered"){if(canReceive)actions.push(["receive","Qabul qilish"]);actions.push(["cancel","Bekor qilish"]);}
+    return actions.map(([action,label])=>{const button=el("button","po-action",label);button.type="button";button.dataset.action=action;button.dataset.orderId=order.id;return button;});
+  }
+  function renderProcurementOrders(){
+    const q=($("orders-search")?.value||"").trim().toLocaleLowerCase();
+    const openOnly=$("orders-status-filter")?.value==="open";
+    const rows=procurementOrders.filter(o=>(!openOnly||["draft","ordered"].includes(String(o.status||"").toLowerCase()))&&[o.id,o.product_name,o.sku,o.supplier_name,o.status].some(v=>String(v||"").toLocaleLowerCase().includes(q)));
+    const table=$("orders-table"),mobile=$("orders-mobile");table.replaceChildren();mobile.replaceChildren();
+    rows.forEach(o=>{
+      const tr=el("tr","");
+      [o.id,o.product_name+(o.variant_label?" · "+o.variant_label:"")+" ("+o.sku+")",o.supplier_name,fmt(o.quantity,2)+" "+(o.unit||""),o.expected_date||"—",o.status].forEach(v=>tr.append(el("td","",v)));
+      const actionCell=el("td","");poActionButtons(o).forEach(button=>actionCell.append(button));tr.append(actionCell);table.append(tr);
+      const card=el("article","product-card");
+      card.append(el("div","name",o.product_name+(o.variant_label?" · "+o.variant_label:"")),el("div","muted",o.id+" · "+o.sku+" · "+o.supplier_name),el("div","product-meta","Miqdor "+fmt(o.quantity,2)+" "+(o.unit||"")+" · "+(o.expected_date||"—")+" · "+o.status));
+      const actions=el("div","toolbar");poActionButtons(o).forEach(button=>actions.append(button));if(actions.children.length)card.append(actions);mobile.append(card);
+    });
+    if(!rows.length){const tr=el("tr","");tr.append(el("td","muted",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));table.append(tr);mobile.append(el("div","notice",q?"Qidiruv bo‘yicha buyurtma topilmadi":"Buyurtmalar topilmadi"));}
+  }
+  function renderPurchaseOrderInputs(){
+    const productSelect=$("po-product"),supplierSelect=$("po-supplier");
+    const previousProduct=productSelect.value,previousSupplier=supplierSelect.value;
+    productSelect.replaceChildren(new Option("Mahsulotni tanlang",""));
+    procurementProducts.forEach(p=>productSelect.append(new Option((p.name||p.sku)+(p.variant_label?" · "+p.variant_label:"")+" · "+p.sku+" ("+(p.unit||"birlik noma’lum")+")",p.sku)));
+    supplierSelect.replaceChildren(new Option("Yetkazib beruvchini tanlang",""));
+    procurementSuppliers.forEach(v=>supplierSelect.append(new Option(v.name+" · "+v.id,v.id)));
+    if(procurementProducts.some(p=>p.sku===previousProduct))productSelect.value=previousProduct;
+    if(procurementSuppliers.some(v=>v.id===previousSupplier))supplierSelect.value=previousSupplier;
+    $("po-create-card").hidden=tenantMode&&!["owner","admin","purchasing"].includes(tenantRole);
+  }
+  async function mutatePurchaseOrder(payload){
+    if(inventoryVersion==null)throw new Error("Ma’lumot versiyasi olinmadi. Xarid bo‘limini yangilang.");
+    const operationId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():("po-"+Date.now()+"-"+Math.random().toString(36).slice(2));
+    return api("/sc-api/v1/procurement/orders/mutate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...payload,expected_version:inventoryVersion,operation_id:operationId})});
+  }
+  async function createPurchaseOrder(){
+    const status=$("po-create-status"),button=$("po-create");
+    const payload={action:"create",sku:$("po-product").value,supplier_id:$("po-supplier").value,quantity:Number($("po-quantity").value),unit_price:Number($("po-price").value),expected_date:$("po-date").value};
+    if(!payload.sku||!payload.supplier_id||!payload.expected_date||!Number.isFinite(payload.quantity)||payload.quantity<=0||!Number.isFinite(payload.unit_price)||payload.unit_price<=0){status.textContent="Barcha maydonlarni to‘g‘ri to‘ldiring.";return;}
+    button.disabled=true;status.textContent="Draft yaratilmoqda…";
+    try{await mutatePurchaseOrder(payload);$("po-quantity").value="";$("po-price").value="";status.textContent="Draft yaratildi. Ombor qoldig‘i o‘zgarmadi.";await loadProcurement();}
+    catch(error){status.textContent=error.message||"Buyurtma yaratilmadi.";if(/versiya|version/i.test(error.message||""))await loadProcurement().catch(()=>{});}
+    finally{button.disabled=false;}
+  }
+  async function runPurchaseOrderAction(action,orderId){
+    const order=procurementOrders.find(item=>item.id===orderId);if(!order)return;
+    const labels={mark_ordered:"Buyurtmani yetkazib beruvchiga yuborasizmi?",receive:"To‘liq qabul: "+order.product_name+" · "+fmt(order.quantity,2)+" "+(order.unit||"birlik")+" · "+money(order.unit_price)+" / birlik. Qoldiq va AVCO tannarxi yangilanadi.",cancel:"Buyurtmani bekor qilasizmi? Ombor qoldig‘i o‘zgarmaydi."};
+    if(!confirm(labels[action]||"Amalni tasdiqlaysizmi?"))return;
+    try{
+      const result=await mutatePurchaseOrder({action,order_id:orderId});
+      const message=result?.data?.message||({mark_ordered:"Buyurtma Ordered holatiga o‘tkazildi.",cancel:"Buyurtma bekor qilindi.",receive:"Buyurtma qabul qilindi."}[action]);
+      showNotice("Xarid buyurtmasi",message||"Amal bajarildi.",false);
+      await loadProcurement();await loadDashboard();
+      if(currentView==="inventory"){if(inventoryDisplayMode==="groups")await loadInventoryGroups();else await loadInventory();}
+    }catch(error){showNotice("Buyurtma holati o‘zgarmadi",error.message||"Amal bajarilmadi.",true);if(/versiya|version/i.test(error.message||""))await loadProcurement().catch(()=>{});}
+  }
   async function loadProcurement() {
-    const [orders,suppliers,replenishment]=await Promise.all([api("/sc-api/v1/procurement/orders?page_size=50"),api("/sc-api/v1/procurement/suppliers"),api("/sc-api/v1/analytics/replenishment")]);
+    const [orders,suppliers,replenishment,inventory]=await Promise.all([api("/sc-api/v1/procurement/orders?page_size=50"),api("/sc-api/v1/procurement/suppliers"),api("/sc-api/v1/analytics/replenishment"),api("/sc-api/v1/inventory?page=1&page_size=100")]);
+    if(inventory.data_version!=null)inventoryVersion=Number(inventory.data_version);
+    procurementProducts=Array.isArray(inventory.items)?inventory.items:[];
+    procurementSuppliers=Array.isArray(suppliers.items)?suppliers.items:[];
+    renderPurchaseOrderInputs();
     procurementOrders=Array.isArray(orders.items)?orders.items:[];renderProcurementOrders();
     const summary=$("procurement-capital-summary");summary.replaceChildren();
     const allItems=replenishment.items||[];
@@ -1071,8 +1485,8 @@
       let title,headers,rows,path;
       if(kind==="inventory"){
         title="Ombor hisoboti";path="/sc-api/v1/inventory";
-        headers=["SKU","Mahsulot","Miqdor","Birlik","Reorder point","Birlik narxi"];
-        rows=(await fetchAllPages(path)).map(x=>[x.sku,x.name,x.quantity,x.unit,x.reorder_point,x.unit_cost]);
+        headers=["SKU","Mahsulot","Rang","O‘lcham","Miqdor","Birlik","Reorder point","Birlik narxi"];
+        rows=(await fetchAllPages(path)).map(x=>[x.sku,x.name,x.variant_color||"",x.variant_size||"",x.quantity,x.unit,x.reorder_point,x.unit_cost]);
       }else if(kind==="orders"){
         title="Xarid buyurtmalari hisoboti";path="/sc-api/v1/procurement/orders";
         headers=["Buyurtma ID","Mahsulot","Yetkazib beruvchi","Miqdor","Kutilgan sana","Holat"];
@@ -1120,8 +1534,8 @@
     try{
       let filename,headers,rows,path;
       if(kind==="inventory"){
-        path="/sc-api/v1/inventory";filename="supply-chain-inventory";headers=["SKU","Mahsulot","Miqdor","Birlik","Reorder point","Birlik narxi"];
-        const items=await fetchAllPages(path);rows=items.map(x=>[x.sku,x.name,x.quantity,x.unit,x.reorder_point,x.unit_cost]);
+        path="/sc-api/v1/inventory";filename="supply-chain-inventory";headers=["SKU","Mahsulot","Rang","O‘lcham","Miqdor","Birlik","Reorder point","Birlik narxi"];
+        const items=await fetchAllPages(path);rows=items.map(x=>[x.sku,x.name,x.variant_color||"",x.variant_size||"",x.quantity,x.unit,x.reorder_point,x.unit_cost]);
       }else if(kind==="orders"){
         path="/sc-api/v1/procurement/orders";filename="supply-chain-purchase-orders";headers=["Buyurtma ID","Mahsulot","Yetkazib beruvchi","Miqdor","Kutilgan sana","Holat"];
         const items=await fetchAllPages(path);rows=items.map(x=>[x.id,x.product_name,x.supplier_name,x.quantity,x.expected_date,x.status]);
@@ -1144,7 +1558,10 @@
     quantity:["quantity","qty","stock","on hand","miqdor","soni","qoldiq","ombordagi qoldiq","остаток","количество","кол-во"],
     unit:["unit","uom","unit of measure","measure","birlik","o'lchov birligi","olchov birligi","единица","ед. изм."],
     cost:["unit cost","unit_cost","cost","price","narx","birlik narxi","tannarx","цена","себестоимость"],
-    reorder:["reorder point","reorder_point","rop","min stock","qayta buyurtma","qayta buyurtma nuqtasi","minimal qoldiq","минимальный остаток"]
+    reorder:["reorder point","reorder_point","rop","min stock","qayta buyurtma","qayta buyurtma nuqtasi","minimal qoldiq","минимальный остаток"],
+    color:["color","colour","rang","цвет"],
+    size:["size","variant size","o'lcham","olcham","razmer","размер"],
+    parent_sku:["parent sku","parent_sku","asosiy sku","ota sku","product group sku"]
   };
   function parseCSV(text){
     const rows=[];let row=[],cell="",quoted=false;
@@ -1224,7 +1641,7 @@
     setupExcelMappings(parsed.headers);renderExcelPreview();
     $("excel-file-info").textContent=csvState.fileName+" · "+sheetName+" · "+fmt(parsed.rows.length)+" qator";
   }
-  function selectedMap(){return Object.fromEntries(["sku","name","quantity","unit","cost","reorder"].map(k=>[k,$("map-"+k).value]));}
+  function selectedMap(){return Object.fromEntries(["sku","name","quantity","unit","cost","reorder","color","size","parent_sku"].map(k=>[k,$("map-"+k).value]));}
   function excelNumber(raw){
     if(raw==null)return null;
     if(typeof raw==="number")return Number.isFinite(raw)?raw:null;
@@ -1245,7 +1662,7 @@
       const line=index+2;
       const get=key=>m[key]?String(r[csvState.headers.indexOf(m[key])]??"").trim():"";
       const sku=get("sku"),name=get("name"),rawQty=get("quantity"),qty=excelNumber(rawQty);
-      const unit=get("unit"),rawCost=get("cost"),cost=excelNumber(rawCost),rawReorder=get("reorder"),reorder=excelNumber(rawReorder);
+      const unit=get("unit"),color=get("color"),size=get("size"),parent_sku=get("parent_sku"),rawCost=get("cost"),cost=excelNumber(rawCost),rawReorder=get("reorder"),reorder=excelNumber(rawReorder);
       const issues=[];
       if(!sku)issues.push("SKU bo‘sh");
       if(!name)issues.push("nom bo‘sh");
@@ -1257,7 +1674,7 @@
       if(rawReorder&&(reorder===null||reorder<0))issues.push("reorder point noto‘g‘ri");
       if(unit.length>32)issues.push("birlik nomi juda uzun");
       if(issues.length){errors.push({line,issues:issues.join(", ")});errorByLine.set(line,issues.join(", "));}
-      else valid.push({sku,name,quantity:qty,unit:unit||null,cost,reorder});
+      else valid.push({sku,name,quantity:qty,unit:unit||null,color:color||null,size:size||null,parent_sku:parent_sku||null,cost,reorder});
     });
     $("excel-rows").textContent=fmt(csvState.rows.length);
     $("excel-valid").textContent=fmt(valid.length);
@@ -1270,13 +1687,13 @@
     const root=$("excel-validation");root.replaceChildren();
     messages.forEach((msg,i)=>{const item=el("div","alert");item.append(el("strong","",msg),el("span",i===1&&errors.length?"pill":"pill good",i===1&&errors.length?"Tekshiruv":"Info"));root.append(item);});
     const head=$("excel-head");head.replaceChildren();const hr=el("tr","");
-    ["SKU","Mahsulot","Miqdor","Birlik","Birlik narxi","Reorder point","Holat"].forEach(v=>hr.append(el("th","",v)));head.append(hr);
+    ["SKU","Mahsulot","Miqdor","Birlik","Rang","O‘lcham","Asosiy SKU","Birlik narxi","Reorder point","Holat"].forEach(v=>hr.append(el("th","",v)));head.append(hr);
     const body=$("excel-preview");body.replaceChildren();
     csvState.rows.slice(0,20).forEach((r,i)=>{
       const get=key=>m[key]?String(r[csvState.headers.indexOf(m[key])]??"").trim():"";
-      const line=i+2,sku=get("sku"),name=get("name"),qty=get("quantity"),unit=get("unit"),cost=get("cost"),reorder=get("reorder");
+      const line=i+2,sku=get("sku"),name=get("name"),qty=get("quantity"),unit=get("unit"),color=get("color"),size=get("size"),parentSku=get("parent_sku"),cost=get("cost"),reorder=get("reorder");
       const issue=missing.length||errorByLine.has(line);
-      const tr=el("tr","");[sku,name,qty,unit||"— (mavjud qiymat saqlanadi; yangi SKU: pcs)",cost||"—",reorder||"—",issue?"Tekshirish kerak":"Yaroqli"].forEach(v=>tr.append(el("td","",v)));body.append(tr);
+      const tr=el("tr","");[sku,name,qty,unit||"— (dona)",color||"—",size||"—",parentSku||"—",cost||"—",reorder||"—",issue?"Tekshirish kerak":"Yaroqli"].forEach(v=>tr.append(el("td","",v)));body.append(tr);
     });
     if(csvState.rows.length>20){const tr=el("tr","");tr.append(el("td","muted","Yana "+(csvState.rows.length-20)+" qator preview’da ko‘rsatilmagan"));body.append(tr);}
     renderImportDiff(valid);
@@ -1302,7 +1719,7 @@
   let importPriceSuspects=0;
   async function renderImportDiff(rows){
     const seq=++importPreviewSeq;
-    importRows=rows.map(r=>({sku:r.sku,name:r.name,quantity:r.quantity,unit:r.unit,unit_cost:r.cost,reorder_point:r.reorder}));
+    importRows=rows.map(r=>({sku:r.sku,name:r.name,quantity:r.quantity,unit:r.unit,color:r.color,size:r.size,parent_sku:r.parent_sku,unit_cost:r.cost,reorder_point:r.reorder}));
     $("excel-import-confirm").disabled=true;
     $("excel-confirm-check").checked=false;
     $("excel-import-status").textContent="Joriy ombor holati olinmoqda…";
@@ -1321,6 +1738,9 @@
         const details=[];
         if(String(old.name||"")!==row.name)details.push("Nom: "+(old.name||"—")+" → "+row.name);
         if(row.unit&&String(old.unit||"")!==row.unit)details.push("Birlik: "+(old.unit||"—")+" → "+row.unit);
+        if(row.color&&String(old.variant_color||"")!==row.color)details.push("Rang: "+(old.variant_color||"—")+" → "+row.color);
+        if(row.size&&String(old.variant_size||"")!==row.size)details.push("O‘lcham: "+(old.variant_size||"—")+" → "+row.size);
+        if(row.parent_sku&&String(old.parent_sku||"")!==row.parent_sku)details.push("Asosiy SKU: "+(old.parent_sku||"—")+" → "+row.parent_sku);
         if(Number(old.quantity)!==Number(row.quantity))details.push("Miqdor: "+fmt(old.quantity,2)+" → "+fmt(row.quantity,2));
         if(row.unit_cost!=null&&Number(old.unit_cost)!==Number(row.unit_cost))details.push("Narx: "+fmt(old.unit_cost,2)+" → "+fmt(row.unit_cost,2));
         if(row.reorder_point!=null&&Number(old.reorder_point)!==Number(row.reorder_point))details.push("Reorder: "+fmt(old.reorder_point,2)+" → "+fmt(row.reorder_point,2));
@@ -1399,7 +1819,7 @@
     }
   }
   function setupExcelMappings(headers){
-    ["sku","name","quantity","unit","cost","reorder"].forEach(key=>{
+    ["sku","name","quantity","unit","cost","reorder","color","size","parent_sku"].forEach(key=>{
       const select=$("map-"+key);select.replaceChildren();select.disabled=false;
       select.append(new Option("— Ustun tanlanmagan —",""));
       headers.forEach(h=>select.append(new Option(h,h)));
@@ -1464,13 +1884,13 @@
   });
   $("excel-import-confirm").addEventListener("click",confirmInventoryImport);
   async function refreshAll() {
-    try { hideNotice(); $("connection").textContent="Yangilanmoqda"; await loadDashboard(); if(currentView==="inventory")await loadInventory(); $("connection").textContent="Ulangan"; }
+    try { hideNotice(); $("connection").textContent="Yangilanmoqda"; await loadDashboard(); if(currentView==="inventory"){if(inventoryDisplayMode==="groups")await loadInventoryGroups();else await loadInventory();} $("connection").textContent="Ulangan"; }
     catch(err){ $("connection").textContent="Xatolik"; $("alerts").replaceChildren(el("div","alert error",err.message||"Ma'lumot yuklanmadi.")); showNotice("Ma’lumot yuklanmadi",err.message,true); }
   }
   function switchView(view) {
     currentView=view;["dashboard","inventory","analytics","procurement","logistics","excel","reports","ai"].forEach(v=>{const node=$(v+"-view");if(node)node.hidden=view!==v;});
     document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
-    if(view==="inventory")loadInventory().catch(e=>showNotice("Ombor yuklanmadi",e.message,true));
+    if(view==="inventory"){if(inventoryDisplayMode==="groups")loadInventoryGroups().catch(e=>showNotice("Guruhlar yuklanmadi",e.message,true));else loadInventory().catch(e=>showNotice("Ombor yuklanmadi",e.message,true));}
     if(view==="analytics")loadAnalytics().catch(e=>showNotice("Analytics yuklanmadi",e.message,true));
     if(view==="procurement")loadProcurement().catch(e=>showNotice("Xarid yuklanmadi",e.message,true));
     if(view==="logistics")loadLogistics().catch(e=>showNotice("Logistika yuklanmadi",e.message,true));
@@ -1484,7 +1904,7 @@
   function applyTelegramTheme(){if(!tg)return;const p=tg.themeParams||{};const dark=(tg.colorScheme||"light")==="dark";document.documentElement.classList.toggle("tg-dark",dark);const map={bg_color:"--paper",secondary_bg_color:"--white",text_color:"--ink",hint_color:"--muted",link_color:"--blue",button_color:"--navy2",destructive_text_color:"--red"};Object.entries(map).forEach(([key,variable])=>{if(p[key])document.documentElement.style.setProperty(variable,p[key]);});if(p.bg_color)document.querySelector('meta[name="theme-color"]')?.setAttribute("content",p.bg_color);}
   applyTelegramTheme();try{tg?.onEvent("themeChanged",applyTelegramTheme);}catch(_){}
   document.addEventListener("click",event=>{if(!$("more-menu").contains(event.target)&&!$("more-nav").contains(event.target)){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");}});
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");if(tenantMode){$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");}}});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");if(!$("product-create-modal").hidden)closeProductCreateModal();if(!$("variant-edit-modal").hidden)closeVariantEditModal();if(tenantMode){$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");}}});
   $("tenant-manage-open").addEventListener("click",()=>{$("tenant-management").hidden=false;$("tenant-management").classList.add("modal-open");});
   $("tenant-manage-close").addEventListener("click",()=>{$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");});
   $("tenant-management").addEventListener("click",event=>{if(event.target===$("tenant-management")&&tenantMode){$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");}});
@@ -1555,12 +1975,31 @@
   $("ai-advice").addEventListener("click",()=>runTenantAI("advice"));
   $("ai-analysis").addEventListener("click",()=>runTenantAI("analysis"));
   $("ai-question-submit").addEventListener("click",()=>runTenantAI("question",$("ai-question").value));
-  $("refresh").addEventListener("click",refreshAll);$("inventory-refresh").addEventListener("click",()=>loadInventory().catch(e=>showNotice("Xatolik",e.message,true)));
+  $("refresh").addEventListener("click",refreshAll);$("inventory-refresh").addEventListener("click",()=>{if(inventoryDisplayMode==="groups")loadInventoryGroups().catch(e=>showNotice("Xatolik",e.message,true));else loadInventory().catch(e=>showNotice("Xatolik",e.message,true));});
+  $("inventory-view-skus").addEventListener("click",()=>setInventoryDisplayMode("skus"));
+  $("inventory-view-groups").addEventListener("click",()=>setInventoryDisplayMode("groups"));
+  $("product-create-open").addEventListener("click",openProductCreateModal);
+  $("product-create-close").addEventListener("click",closeProductCreateModal);
+  $("product-create-cancel").addEventListener("click",closeProductCreateModal);
+  $("product-create-modal").addEventListener("click",event=>{if(event.target===$("product-create-modal"))closeProductCreateModal();});
+  $("product-parent-sku").addEventListener("input",()=>[...$("product-variant-rows").children].forEach(refreshVariantSku));
+  $("product-variant-add").addEventListener("click",()=>addProductVariantRow());
+  $("product-create-save").addEventListener("click",saveProductVariants);
+  $("detail-edit").addEventListener("click",openVariantEditModal);
+  $("variant-edit-close").addEventListener("click",closeVariantEditModal);
+  $("variant-edit-cancel").addEventListener("click",closeVariantEditModal);
+  $("variant-edit-modal").addEventListener("click",event=>{if(event.target===$("variant-edit-modal"))closeVariantEditModal();});
+  $("variant-edit-save").addEventListener("click",saveVariantEdit);
   $("detail-close").addEventListener("click",()=>{$("inventory-detail").hidden=true;});$("detail-delete").addEventListener("click",()=>archiveInventoryProduct($("detail-sku").textContent,$("detail-name").textContent));
   $("analytics-refresh").addEventListener("click",()=>loadAnalytics().catch(e=>showNotice("Xatolik",e.message,true)));
   $("analytics-stock-filter").addEventListener("change",()=>renderStockChart(analyticsState.replenishment?.items||[]));
   $("analytics-chart-limit").addEventListener("change",()=>renderStockChart(analyticsState.replenishment?.items||[]));
   $("procurement-refresh").addEventListener("click",()=>loadProcurement().catch(e=>showNotice("Xatolik",e.message,true)));
+  $("po-create").addEventListener("click",createPurchaseOrder);
+  $("orders-table").addEventListener("click",event=>{const button=event.target.closest("button[data-action]");if(button)runPurchaseOrderAction(button.dataset.action,button.dataset.orderId);});
+  $("orders-mobile").addEventListener("click",event=>{const button=event.target.closest("button[data-action]");if(button)runPurchaseOrderAction(button.dataset.action,button.dataset.orderId);});
+  $("orders-search").addEventListener("input",renderProcurementOrders);
+  $("orders-status-filter").addEventListener("change",renderProcurementOrders);
   $("logistics-refresh").addEventListener("click",()=>loadLogistics().catch(e=>showNotice("Xatolik",e.message,true)));
   $("reports-refresh").addEventListener("click",()=>$("report-status").textContent="Hisobotlar yangilandi. Eksport paytida eng yangi ma’lumot olinadi.");
   $("export-inventory").addEventListener("click",()=>exportReport("inventory"));
@@ -1599,7 +2038,7 @@
   });
   $("prev").addEventListener("click",()=>{if(page>1){page--;loadInventory().catch(e=>showNotice("Xatolik",e.message,true));}});
   $("next").addEventListener("click",()=>{if(page<totalPages){page++;loadInventory().catch(e=>showNotice("Xatolik",e.message,true));}});
-  ["search","status","sort"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",()=>{page=1;clearTimeout(searchTimer);searchTimer=setTimeout(()=>loadInventory().catch(e=>showNotice("Xatolik",e.message,true)),id==="search"?250:0);}));
+  ["search","status","sort"].forEach(id=>$(id).addEventListener(id==="search"?"input":"change",()=>{page=1;clearTimeout(searchTimer);searchTimer=setTimeout(()=>{const task=inventoryDisplayMode==="groups"?loadInventoryGroups():loadInventory();task.catch(e=>showNotice("Xatolik",e.message,true));},id==="search"?250:0);}));
   $("retry").addEventListener("click",async()=>{try{hideNotice();if(!token)await authenticate();await refreshAll();}catch(e){showNotice("Kirish amalga oshmadi",e.message,true);}});
   (async()=>{try{if(await authenticate())await refreshAll();}catch(e){$("connection").textContent="Xatolik";showNotice("Kirish amalga oshmadi",e.message,true);}})();
 })();

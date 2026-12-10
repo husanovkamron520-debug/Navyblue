@@ -357,6 +357,96 @@ class ReadOnlyApiServiceTests(unittest.TestCase):
         self.assertEqual(result["kpi_availability"]["inventory_turnover"]["status"], "not_calculable")
         self.assertEqual(result["kpi_availability"]["days_of_inventory"]["status"], "not_calculable")
 
+    def test_inventory_groups_aggregate_variants_and_value_by_parent_sku(self):
+        snapshot = {"version": 7, "products": {
+            "TS-BLK-L": {"sku": "TS-BLK-L", "name": "Futbolka", "parent_sku": "TS-01",
+                         "variant_color": "Qora", "variant_size": "L", "quantity": 3,
+                         "unit": "dona", "unit_cost": 20000, "reorder_point": 1},
+            "TS-WHT-M": {"sku": "TS-WHT-M", "name": "Futbolka", "parent_sku": "TS-01",
+                         "variant_color": "Oq", "variant_size": "M", "quantity": 5,
+                         "unit": "dona", "unit_cost": 22000, "reorder_point": 2},
+        }}
+        result = api.list_inventory_groups(snapshot)["data"]
+        self.assertEqual(result["summary"]["group_count"], 1)
+        self.assertEqual(result["summary"]["variant_count"], 2)
+        group = result["groups"][0]
+        self.assertEqual(group["parent_sku"], "TS-01")
+        self.assertEqual(group["quantity"], 8)
+        self.assertEqual(group["unit"], "dona")
+        self.assertEqual(group["inventory_value"], 170000)
+        self.assertEqual(group["variant_count"], 2)
+        self.assertEqual({item["sku"] for item in group["variants"]}, {"TS-BLK-L", "TS-WHT-M"})
+
+    def test_parent_replenishment_aggregates_forecast_and_inbound_by_unit(self):
+        snapshot = {"version": 9, "products": {
+            "TS-BLK-L": {"name": "Futbolka", "parent_sku": "TS-01", "variant_color": "Qora",
+                         "variant_size": "L", "quantity": 2, "unit": "dona",
+                         "unit_cost": 20000, "reorder_point": 1, "supplier_id": "SUP-1"},
+            "TS-WHT-M": {"name": "Futbolka", "parent_sku": "TS-01", "variant_color": "Oq",
+                         "variant_size": "M", "quantity": 5, "unit": "dona",
+                         "unit_cost": 22000, "reorder_point": 2, "supplier_id": "SUP-1"},
+        }, "suppliers": {"SUP-1": {"name": "Yetkazib beruvchi", "lead_time_days": 4}},
+            "demand_history": [
+                {"sku": sku, "month": month, "quantity": quantity}
+                for sku, values in (("TS-BLK-L", (4, 5, 6)), ("TS-WHT-M", (7, 8, 9)))
+                for month, quantity in zip(("2026-08", "2026-09", "2026-10"), values)
+            ],
+            "orders": [
+                {"id": "PO-1", "sku": "TS-BLK-L", "quantity": 3, "status": "ordered",
+                 "supplier_id": "SUP-1"},
+                {"id": "PO-2", "sku": "TS-WHT-M", "quantity": 2, "status": "draft",
+                 "supplier_id": "SUP-1"},
+            ]}
+        group = api.list_inventory_groups(snapshot)["data"]["groups"][0]
+        planning = group["planning_by_unit"][0]
+        variants = {row["sku"]: row["planning"] for row in group["variants"]}
+        self.assertEqual(planning["unit"], "dona")
+        self.assertEqual(planning["forecast_status"], "complete")
+        self.assertEqual(planning["recommendation_status"], "available")
+        self.assertEqual(planning["ordered_quantity"], 3)
+        self.assertEqual(planning["draft_order_quantity"], 2)
+        self.assertAlmostEqual(planning["forecast_monthly"],
+                               variants["TS-BLK-L"]["forecast_monthly"] +
+                               variants["TS-WHT-M"]["forecast_monthly"])
+        self.assertAlmostEqual(planning["suggested_order_quantity"],
+                               variants["TS-BLK-L"]["suggested_order_quantity"] +
+                               variants["TS-WHT-M"]["suggested_order_quantity"])
+
+    def test_parent_replenishment_hides_buy_quantity_without_supplier_lead_time(self):
+        snapshot = {"products": {
+            "TS-BLK-L": {"name": "Futbolka", "parent_sku": "TS-01", "quantity": 2,
+                         "unit": "dona", "reorder_point": 1},
+        }, "demand_history": [
+            {"sku": "TS-BLK-L", "month": month, "quantity": qty}
+            for month, qty in (("2026-08", 4), ("2026-09", 5), ("2026-10", 6))
+        ]}
+        group = api.list_inventory_groups(snapshot)["data"]["groups"][0]
+        self.assertIsNone(group["planning_by_unit"][0]["suggested_order_quantity"])
+        self.assertEqual(group["variants"][0]["planning"]["recommendation_status"],
+                         "missing_lead_time")
+
+    def test_inventory_groups_never_sum_different_units(self):
+        snapshot = {"products": {
+            "OIL-L": {"name": "Yog‘", "parent_sku": "OIL", "quantity": 3,
+                      "unit": "L", "unit_cost": 10000},
+            "OIL-KG": {"name": "Yog‘", "parent_sku": "OIL", "quantity": 2,
+                       "unit": "kg", "unit_cost": 12000},
+        }}
+        group = api.list_inventory_groups(snapshot)["data"]["groups"][0]
+        self.assertIsNone(group["quantity"])
+        self.assertIsNone(group["unit"])
+        self.assertEqual(group["quantity_by_unit"], [
+            {"unit": "L", "quantity": 3.0}, {"unit": "kg", "quantity": 2.0}
+        ])
+
+    def test_inventory_groups_keep_legacy_products_separate_without_parent_sku(self):
+        snapshot = {"products": {
+            "SKU-A": {"name": "Oddiy mahsulot", "quantity": 1, "unit": "dona"},
+            "SKU-B": {"name": "Oddiy mahsulot", "quantity": 2, "unit": "dona"},
+        }}
+        groups = api.list_inventory_groups(snapshot)["data"]["groups"]
+        self.assertEqual({group["parent_sku"] for group in groups}, {"SKU-A", "SKU-B"})
+
     def test_inventory_detail_is_read_only_and_scoped_to_sku(self):
         self.snapshot["movements"] = [
             {"sku": "SKU-1", "type": "in", "quantity": 5, "created_at": "2026-01-01"},

@@ -40,6 +40,7 @@ class MiniAppBrowserTests(unittest.TestCase):
     def setUp(self):
         self.api_calls = []
         self.import_history = []
+        self.po_payloads = []
         self.context = self.browser.new_context(viewport={"width": 390, "height": 844}, accept_downloads=True)
         self.context.add_init_script("""
             Object.defineProperty(window, "print", {
@@ -78,6 +79,13 @@ class MiniAppBrowserTests(unittest.TestCase):
             route.fulfill(status=401, json={"error": {"message": "Unauthorized"}})
             return
 
+        if request.method == "POST" and path == "/sc-api/v1/procurement/orders/mutate":
+            self.po_payloads.append(json.loads(request.post_data or "{}"))
+            route.fulfill(status=200, json={"data": {"data": {
+                "action": self.po_payloads[-1].get("action"),
+                "message": "Buyurtma qabul qilindi. AVCO yangilandi.",
+            }, "data_version": 2, "replayed": False}})
+            return
         if request.method == "POST" and path == "/sc-api/v1/inventory/import":
             self.import_payload = json.loads(request.post_data or "{}")
             time.sleep(0.25)
@@ -101,10 +109,30 @@ class MiniAppBrowserTests(unittest.TestCase):
             search = query.get("search", [""])[0].lower()
             if search:
                 items = [item for item in items if search in item["sku"].lower() or search in item["name"].lower()]
-            data = {"items": items, "pagination": {"page": 1, "pages": 1, "total": len(items)}}
+            data = {"data_version": 1, "items": items, "pagination": {"page": 1, "pages": 1, "total": len(items)}}
+        elif path == "/sc-api/v1/inventory/groups":
+            data = {"groups": [{
+                "parent_sku": "TS-01", "name": "Futbolka", "variant_count": 2,
+                "quantity_by_unit": [{"unit": "dona", "quantity": 7}],
+                "inventory_value": 140000, "low_stock_count": 1,
+                "variants": [
+                    {"sku": "TS-BLK-L", "name": "Futbolka", "variant_label": "Qora / L",
+                     "variant_color": "Qora", "variant_size": "L", "quantity": 2,
+                     "unit": "dona", "reorder_point": 1},
+                    {"sku": "TS-WHT-M", "name": "Futbolka", "variant_label": "Oq / M",
+                     "variant_color": "Oq", "variant_size": "M", "quantity": 5,
+                     "unit": "dona", "reorder_point": 2},
+                ],
+                "planning_by_unit": [{
+                    "unit": "dona", "forecast_monthly": 18, "ordered_quantity": 3,
+                    "draft_order_quantity": 2, "suggested_order_quantity": 4,
+                    "recommendation_status": "available",
+                }],
+            }], "summary": {"group_count": 1, "variant_count": 2, "inventory_value": 140000}}
         elif path.startswith("/sc-api/v1/inventory/"):
             data = {"item": {"sku": "SKU-001", "name": "Test Product", "quantity": 5, "unit": "pcs",
-                    "reorder_point": 10, "unit_cost": 100, "annual_demand": 120, "updated_at": "2026-11-26"},
+                    "reorder_point": 10, "unit_cost": 100, "annual_demand": 120, "updated_at": "2026-11-26",
+                    "variant_color": "Qora", "variant_size": "40", "variant_label": "Qora / 40", "parent_sku": "SHOE-01"},
                 "recent_movements": [{"type": "in", "quantity": 5, "created_at": "2026-11-25", "note": "Initial stock"}],
                 "demand_history": [{"month": "2026-10", "quantity": 8}]}
         elif path == "/sc-api/v1/analytics/inventory-finance":
@@ -177,6 +205,62 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertEqual(self.page.locator("#inventory-mobile").evaluate("(e)=>getComputedStyle(e).display"), "none")
         self.assertTrue(all(method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session")
                             for method, path, _query, _auth in self.api_calls))
+
+    def test_grouped_inventory_shows_parent_forecast_and_inbound_summary(self):
+        self._open_app()
+        self.page.get_by_role("button", name="Ombor").click()
+        self.page.get_by_role("button", name="Mahsulot guruhlari").click()
+        self.page.locator("#inventory-groups .group-card").wait_for()
+        card = self.page.locator("#inventory-groups .group-card").first
+        self.assertIn("Futbolka", card.inner_text())
+        self.assertIn("Ota SKU: TS-01", card.inner_text())
+        self.assertIn("Talab va xarid rejasi", card.inner_text())
+        self.assertIn("Oylik talab: 18 dona", card.inner_text())
+        self.assertIn("Tasdiqlangan kirim: 3 dona", card.inner_text())
+        self.assertIn("Xarid signali: 4 dona", card.inner_text())
+
+    def test_purchase_order_create_and_receive_use_versioned_lifecycle(self):
+        from datetime import date, timedelta
+        self.page.on("dialog", lambda dialog: dialog.accept())
+        self._open_app()
+        self._navigate("Xarid")
+        self.page.locator("#po-product").select_option("SKU-001")
+        self.page.locator("#po-supplier").select_option("SUP-001")
+        self.page.locator("#po-quantity").fill("2")
+        self.page.locator("#po-price").fill("150")
+        self.page.locator("#po-date").fill((date.today() + timedelta(days=7)).isoformat())
+        self.page.get_by_role("button", name="Draft yaratish").click()
+        self.page.get_by_text("Draft yaratildi. Ombor qoldig‘i o‘zgarmadi.").wait_for()
+        self.assertEqual(self.po_payloads[0]["action"], "create")
+        self.assertEqual(self.po_payloads[0]["sku"], "SKU-001")
+        self.assertEqual(self.po_payloads[0]["expected_version"], 1)
+        self.assertTrue(self.po_payloads[0]["operation_id"])
+        receive = self.page.locator("#orders-mobile").get_by_role("button", name="Qabul qilish", exact=True)
+        receive.click()
+        self.assertEqual(self.po_payloads[-1]["action"], "receive")
+        self.assertEqual(self.po_payloads[-1]["order_id"], "PO-001")
+        self.assertEqual(self.po_payloads[-1]["expected_version"], 1)
+
+    def test_variant_metadata_edit_keeps_stock_quantity_and_unit_unchanged(self):
+        self._open_app()
+        self.page.get_by_role("button", name="Ombor").click()
+        self.page.locator("#inventory-mobile .product-card").first.click()
+        self.page.locator("#inventory-detail:not([hidden])").wait_for()
+        self.page.get_by_role("button", name="Variantni tahrirlash").click()
+        self.page.locator("#variant-edit-modal:not([hidden])").wait_for()
+        self.page.locator("#variant-edit-color").fill("Oq")
+        self.page.locator("#variant-edit-size").fill("41")
+        self.page.get_by_role("button", name="Saqlash", exact=True).last.click()
+        self.page.locator("#variant-edit-modal").wait_for(state="hidden", timeout=10000)
+        self.assertTrue(hasattr(self, "import_payload"))
+        self.assertEqual(self.import_payload["source_name"], "mini-app-variant-edit")
+        row = self.import_payload["rows"][0]
+        self.assertEqual(row["sku"], "SKU-001")
+        self.assertEqual(row["quantity"], 5)
+        self.assertEqual(row["unit"], "pcs")
+        self.assertEqual(row["color"], "Oq")
+        self.assertEqual(row["size"], "41")
+        self.assertEqual(row["parent_sku"], "SHOE-01")
 
     def test_mobile_bottom_sheet_and_dark_mode_contrast(self):
         self._open_app()

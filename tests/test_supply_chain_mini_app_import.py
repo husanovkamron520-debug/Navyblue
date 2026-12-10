@@ -142,6 +142,25 @@ class MiniAppImportCommitTests(unittest.TestCase):
         self.assertEqual(result["result"]["unchanged"], 0)
         self.assertEqual(self.store.load()["movements"], [])
 
+    def test_variant_metadata_edit_preserves_quantity_unit_and_movement_history(self):
+        rows = [{
+            "sku": "SKU-1", "name": "Krossovka", "quantity": 5, "unit": "kg",
+            "color": "Qora", "size": "40", "parent_sku": "SHOE-01",
+            "unit_cost": 125000, "reorder_point": 2,
+        }]
+        result = importer.commit_inventory_import(self.adapter, payload(rows))
+        saved = self.store.load()
+        product = saved["products"]["SKU-1"]
+        self.assertEqual(result["result"]["updated"], 1)
+        self.assertEqual(product["name"], "Krossovka")
+        self.assertEqual(product["variant_color"], "Qora")
+        self.assertEqual(product["variant_size"], "40")
+        self.assertEqual(product["parent_sku"], "SHOE-01")
+        self.assertEqual(product["variant_label"], "Qora / 40")
+        self.assertEqual(product["quantity"], 5)
+        self.assertEqual(product["unit"], "kg")
+        self.assertEqual(saved["movements"], [])
+
     def test_optional_fields_are_preserved_when_not_in_file(self):
         rows = [{"sku": "SKU-1", "name": "Cotton", "quantity": 5}]
         importer.commit_inventory_import(self.adapter, payload(rows))

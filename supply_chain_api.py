@@ -659,10 +659,13 @@ def list_purchase_orders(snapshot: dict, status: str = "all", page: int = 1, pag
             product = {}
         rows.append({"id": str(order.get("id") or ""), "sku": str(order.get("sku") or ""),
                      "product_name": str(product.get("name") or order.get("sku") or ""),
+                     "variant_label": str(product.get("variant_label") or ""),
                      "supplier_name": str(supplier.get("name") or ""),
-                     "quantity": _number(order.get("quantity")), "unit_price": _number(order.get("unit_price")),
+                     "quantity": _number(order.get("quantity")), "unit": str(product.get("unit") or ""),
+                     "unit_price": _number(order.get("unit_price")),
                      "expected_date": order.get("expected_date"), "status": str(order.get("status") or ""),
-                     "created_at": order.get("created_at")})
+                     "created_at": order.get("created_at"), "ordered_at": order.get("ordered_at"),
+                     "received_at": order.get("received_at")})
     rows.sort(key=lambda r: str(r.get("created_at") or ""), reverse=True)
     return _envelope(_page_items(rows, page, page_size), _safe_version(data))
 
@@ -776,6 +779,10 @@ def _product_row(sku: str, product: dict) -> dict:
         "name": str(product.get("name") or sku),
         "quantity": _number(product.get("quantity")),
         "unit": str(product.get("unit") or ""),
+        "variant_color": product.get("variant_color"),
+        "variant_size": product.get("variant_size"),
+        "variant_label": product.get("variant_label"),
+        "parent_sku": product.get("parent_sku"),
         "reorder_point": _number(product.get("reorder_point")),
         "unit_cost": _number(product.get("unit_cost")),
         "annual_demand": _number(product.get("annual_demand")),
@@ -862,6 +869,151 @@ def build_dashboard(snapshot: dict) -> dict:
     }, _safe_version(data))
 
 
+
+def list_inventory_groups(snapshot: dict) -> dict:
+    """Aggregate SKU-level variants by parent SKU without mixing physical units."""
+    data = copy.deepcopy(snapshot) if isinstance(snapshot, dict) else {}
+    products = data.get("products") if isinstance(data.get("products"), dict) else {}
+    groups = {}
+    for sku, product in products.items():
+        if not isinstance(product, dict):
+            continue
+        row = _product_row(str(sku), product)
+        parent = str(row.get("parent_sku") or row["sku"]).strip()
+        key = parent.casefold()
+        quantity = row["quantity"]
+        unit = row["unit"] or "dona"
+        reorder = row["reorder_point"]
+        level = ("unknown" if quantity is None or reorder is None or reorder <= 0
+                 else "low" if quantity <= reorder
+                 else "high" if quantity >= reorder * 5
+                 else "healthy")
+        group = groups.setdefault(key, {
+            "parent_sku": parent, "name": row["name"], "variants": [],
+            "quantity_by_unit": {}, "inventory_value": 0.0,
+            "inventory_value_rows": 0, "unknown_quantity_count": 0,
+            "low_stock_count": 0, "high_stock_count": 0, "healthy_stock_count": 0,
+        })
+        group["variants"].append(row)
+        if quantity is None:
+            group["unknown_quantity_count"] += 1
+        else:
+            group["quantity_by_unit"][unit] = group["quantity_by_unit"].get(unit, 0.0) + quantity
+        if level == "low":
+            group["low_stock_count"] += 1
+        elif level == "high":
+            group["high_stock_count"] += 1
+        elif level == "healthy":
+            group["healthy_stock_count"] += 1
+        if quantity is not None and row["unit_cost"] is not None:
+            group["inventory_value"] += quantity * row["unit_cost"]
+            group["inventory_value_rows"] += 1
+    result = []
+    for group in groups.values():
+        group["variants"].sort(key=lambda item: (
+            str(item.get("variant_color") or "").casefold(),
+            str(item.get("variant_size") or "").casefold(), item["sku"].casefold()))
+        group["variant_count"] = len(group["variants"])
+        units = sorted(group["quantity_by_unit"])
+        group["quantity_by_unit"] = [
+            {"unit": unit, "quantity": round(group["quantity_by_unit"][unit], 6)}
+            for unit in units
+        ]
+        group["quantity"] = (group["quantity_by_unit"][0]["quantity"]
+                             if len(group["quantity_by_unit"]) == 1 else None)
+        group["unit"] = units[0] if len(units) == 1 else None
+        group["inventory_value"] = round(group["inventory_value"], 2)
+        group["stock_level"] = (
+            "low" if group["low_stock_count"] else
+            "high" if group["high_stock_count"] and not group["healthy_stock_count"] else
+            "mixed" if group["high_stock_count"] else
+            "healthy" if group["healthy_stock_count"] else "unknown"
+        )
+        group["inventory_value_complete"] = group["inventory_value_rows"] == group["variant_count"]
+        result.append(group)
+    replenishment_items = build_replenishment(data)["data"]["items"]
+    replenishment_by_sku = {str(item.get("sku")): item for item in replenishment_items}
+    for group in result:
+        by_unit = {}
+        for variant in group["variants"]:
+            plan = replenishment_by_sku.get(str(variant["sku"]), {})
+            forecast = plan.get("forecast_monthly")
+            quantity = variant.get("quantity")
+            reorder = variant.get("reorder_point")
+            lead_time = plan.get("lead_time_days")
+            if forecast is None:
+                recommendation_status = "missing_forecast"
+            elif quantity is None:
+                recommendation_status = "missing_stock"
+            elif reorder is None:
+                recommendation_status = "missing_reorder_point"
+            elif lead_time is None:
+                recommendation_status = "missing_lead_time"
+            else:
+                recommendation_status = "available"
+            proposed = (plan.get("suggested_order_quantity")
+                        if recommendation_status == "available" else None)
+            variant["planning"] = {
+                "forecast_monthly": forecast,
+                "forecast_status": "available" if forecast is not None else "insufficient_history",
+                "ordered_quantity": plan.get("ordered_quantity", 0.0),
+                "draft_order_quantity": plan.get("draft_order_quantity", 0.0),
+                "lead_time_days": lead_time,
+                "suggested_order_quantity": proposed,
+                "recommendation_status": recommendation_status,
+            }
+            unit = variant.get("unit") or "dona"
+            unit_plan = by_unit.setdefault(unit, {
+                "unit": unit, "variant_count": 0, "forecast_available_count": 0,
+                "forecast_total": 0.0, "ordered_quantity": 0.0,
+                "draft_order_quantity": 0.0, "suggested_order_quantity": 0.0,
+                "recommendation_available_count": 0, "lead_time_days": [],
+            })
+            unit_plan["variant_count"] += 1
+            if forecast is not None:
+                unit_plan["forecast_available_count"] += 1
+                unit_plan["forecast_total"] += forecast
+            unit_plan["ordered_quantity"] += float(plan.get("ordered_quantity") or 0)
+            unit_plan["draft_order_quantity"] += float(plan.get("draft_order_quantity") or 0)
+            if proposed is not None:
+                unit_plan["suggested_order_quantity"] += proposed
+                unit_plan["recommendation_available_count"] += 1
+            if lead_time is not None:
+                unit_plan["lead_time_days"].append(lead_time)
+        planning_by_unit = []
+        for unit_plan in by_unit.values():
+            forecast_complete = unit_plan["forecast_available_count"] == unit_plan["variant_count"]
+            recommendation_complete = unit_plan["recommendation_available_count"] == unit_plan["variant_count"]
+            planning_by_unit.append({
+                "unit": unit_plan["unit"],
+                "variant_count": unit_plan["variant_count"],
+                "forecast_available_count": unit_plan["forecast_available_count"],
+                "forecast_monthly": round(unit_plan["forecast_total"], 4) if forecast_complete else None,
+                "ordered_quantity": round(unit_plan["ordered_quantity"], 4),
+                "draft_order_quantity": round(unit_plan["draft_order_quantity"], 4),
+                "suggested_order_quantity": (round(unit_plan["suggested_order_quantity"], 4)
+                                             if recommendation_complete else None),
+                "lead_time_days": max(unit_plan["lead_time_days"]) if unit_plan["lead_time_days"] else None,
+                "forecast_status": "complete" if forecast_complete else "incomplete",
+                "recommendation_status": "available" if recommendation_complete else "incomplete",
+            })
+        group["planning_by_unit"] = sorted(planning_by_unit, key=lambda item: item["unit"].casefold())
+        group["planning_note"] = (
+            "Xarid miqdori faqat barcha variantlarda talab tarixi, qoldiq, reorder point va yetkazib berish muddati mavjud bo‘lsa ko‘rsatiladi. "
+            "Hisob draft va tasdiqlangan buyurtmalarni hisobga oladi; bu buyurtma yaratmaydigan indikativ tavsiyadir."
+        )
+    result.sort(key=lambda item: (item["name"].casefold(), item["parent_sku"].casefold()))
+    return _envelope({
+        "groups": result,
+        "summary": {
+            "group_count": len(result),
+            "variant_count": sum(group["variant_count"] for group in result),
+            "inventory_value": round(sum(group["inventory_value"] for group in result), 2),
+        },
+    }, _safe_version(data))
+
+
+
 def list_inventory(snapshot: dict, search: str = "", status: str = "all",
                    sort: str = "name", page: int = 1, page_size: int = 10) -> dict:
     data = copy.deepcopy(snapshot) if isinstance(snapshot, dict) else {}
@@ -877,7 +1029,7 @@ def list_inventory(snapshot: dict, search: str = "", status: str = "all",
         row["reorder_multiple"] = round(qty / reorder, 2) if qty is not None and reorder is not None and reorder > 0 else None
     query = str(search or "").strip().casefold()
     if query:
-        rows = [r for r in rows if query in r["sku"].casefold() or query in r["name"].casefold()]
+        rows = [r for r in rows if query in r["sku"].casefold() or query in r["name"].casefold() or query in str(r.get("variant_label") or "").casefold()]
     if status == "low":
         rows = [r for r in rows if r["quantity"] is not None and r["reorder_point"] is not None and r["quantity"] <= r["reorder_point"]]
     elif status == "healthy":
