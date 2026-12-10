@@ -50,7 +50,7 @@ def convert_quantity(quantity: float, source_unit: str, target_unit: str) -> flo
     src = _UNIT_DIMENSIONS.get(source)
     dst = _UNIT_DIMENSIONS.get(target)
     if not src or not dst or src[0] != dst[0]:
-        raise ValueError(f"Birlik mos emas: «{source_unit}» dan «{target_unit}» ga aylantirib bo'lmaydi.")
+        raise ValueError(f"birlik mos emas: «{source_unit}» dan «{target_unit}» ga aylantirib bo'lmaydi.")
     return float(quantity) * src[1] / dst[1]
 
 
