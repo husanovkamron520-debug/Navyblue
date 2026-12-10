@@ -1076,38 +1076,82 @@ def _report_tables(data: dict[str, Any]) -> dict[str, list[list[Any]]]:
             "Ishlab chiqarish": scenario_rows, "Prognoz": forecast_rows}
 
 def _xlsx_bytes(data: dict[str, Any], only: Any = None) -> bytes:
-    """Create a minimal standards-compliant XLSX using only Python stdlib."""
+    """Create a formatted XLSX using stdlib: header, zebra rows, widths and filters."""
     tables = _report_tables(data)
     if only:
         tables = {name: rows for name, rows in tables.items() if name in only}
     out = io.BytesIO()
+
     def col_name(n: int) -> str:
         result = ""
         while n:
             n, rem = divmod(n - 1, 26)
             result = chr(65 + rem) + result
         return result
+
+    content_types = ('<?xml version="1.0" encoding="UTF-8"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
+        + ''.join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in range(1, len(tables)+1))
+        + '</Types>')
+    styles = ('<?xml version="1.0" encoding="UTF-8"?>'
+        '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+        '<numFmts count="2"><numFmt numFmtId="164" formatCode="#,##0.###"/><numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>'
+        '<fonts count="2"><font><sz val="10"/><name val="Aptos"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="10"/><name val="Aptos"/></font></fonts>'
+        '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FF14243A"/><bgColor indexed="64"/></patternFill></fill>'
+        '<fill><patternFill patternType="solid"><fgColor rgb="FFF1F4F8"/><bgColor indexed="64"/></patternFill></fill></fills>'
+        '<borders count="2"><border/><border><bottom style="thin"><color rgb="FFD6DEE8"/></bottom></border></borders>'
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="6">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>'
+        '<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1"/>'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1"/>'
+        '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
+        '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyBorder="1"/>'
+        '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>')
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + ''.join(f'<Override PartName="/xl/worksheets/sheet{i}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' for i in range(1, len(tables)+1)) + '</Types>')
+        z.writestr("[Content_Types].xml", content_types)
         z.writestr("_rels/.rels", '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
         sheets = ''.join(f'<sheet name="{xml_escape(name)}" sheetId="{i}" r:id="rId{i}"/>' for i, name in enumerate(tables, 1))
         z.writestr("xl/workbook.xml", f'<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>{sheets}</sheets></workbook>')
         rels = ''.join(f'<Relationship Id="rId{i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet{i}.xml"/>' for i in range(1, len(tables)+1))
+        rels += f'<Relationship Id="rId{len(tables)+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
         z.writestr("xl/_rels/workbook.xml.rels", f'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">{rels}</Relationships>')
-        for i, rows in enumerate(tables.values(), 1):
+        z.writestr("xl/styles.xml", styles)
+        for i, (sheet_name, rows) in enumerate(tables.items(), 1):
             xml_rows = []
+            widths = [min(42, max(12, max((len(str(row[c])) for row in rows if c < len(row)), default=8) + 2)) for c in range(max((len(row) for row in rows), default=1))]
             for r, row in enumerate(rows, 1):
                 cells = []
                 for c, value in enumerate(row, 1):
                     ref = f"{col_name(c)}{r}"
-                    if isinstance(value, (int, float)) and not isinstance(value, bool):
-                        cells.append(f'<c r="{ref}"><v>{value}</v></c>')
+                    header = r == 1
+                    if header:
+                        style_id = 1
+                    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+                        heading = str(rows[0][c-1]).casefold() if c-1 < len(rows[0]) else ""
+                        style_id = 5 if any(word in heading for word in ("so‘m", "so'm", "narx", "jami", "qiymat", "xarajat")) else 4
                     else:
-                        cells.append(f'<c r="{ref}" t="inlineStr"><is><t xml:space="preserve">{xml_escape(str(value if value is not None else ""))}</t></is></c>')
+                        style_id = 2 if r % 2 == 0 else 3
+                    if isinstance(value, (int, float)) and not isinstance(value, bool):
+                        cells.append(f'<c r="{ref}" s="{style_id}"><v>{_report_num(value, 6)}</v></c>')
+                    else:
+                        cells.append(f'<c r="{ref}" s="{style_id}" t="inlineStr"><is><t xml:space="preserve">{xml_escape(str(value if value is not None else ""))}</t></is></c>')
                 xml_rows.append(f'<row r="{r}">{"".join(cells)}</row>')
-            z.writestr(f"xl/worksheets/sheet{i}.xml", '<?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>' + ''.join(xml_rows) + '</sheetData></worksheet>')
+            cols = ''.join(f'<col min="{j}" max="{j}" width="{width}" customWidth="1"/>' for j, width in enumerate(widths, 1))
+            last_col = col_name(max((len(row) for row in rows), default=1))
+            last_row = max(len(rows), 1)
+            sheet_xml = ('<?xml version="1.0" encoding="UTF-8"?>'
+                '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                f'<cols>{cols}</cols><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+                f'<sheetData>{"".join(xml_rows)}</sheetData><autoFilter ref="A1:{last_col}{last_row}"/></worksheet>')
+            z.writestr(f"xl/worksheets/sheet{i}.xml", sheet_xml)
     return out.getvalue()
-
 
 def _pdf_bytes(data: dict[str, Any], only: Any = None) -> bytes:
     """Create a compact text PDF without adding a runtime dependency."""
