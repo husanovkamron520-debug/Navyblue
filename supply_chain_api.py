@@ -866,6 +866,80 @@ def build_dashboard(snapshot: dict) -> dict:
     }, _safe_version(data))
 
 
+
+def list_inventory_groups(snapshot: dict) -> dict:
+    """Aggregate SKU-level variants by parent SKU without mixing physical units."""
+    data = copy.deepcopy(snapshot) if isinstance(snapshot, dict) else {}
+    products = data.get("products") if isinstance(data.get("products"), dict) else {}
+    groups = {}
+    for sku, product in products.items():
+        if not isinstance(product, dict):
+            continue
+        row = _product_row(str(sku), product)
+        parent = str(row.get("parent_sku") or row["sku"]).strip()
+        key = parent.casefold()
+        quantity = row["quantity"]
+        unit = row["unit"] or "dona"
+        reorder = row["reorder_point"]
+        level = ("unknown" if quantity is None or reorder is None or reorder <= 0
+                 else "low" if quantity <= reorder
+                 else "high" if quantity >= reorder * 5
+                 else "healthy")
+        group = groups.setdefault(key, {
+            "parent_sku": parent, "name": row["name"], "variants": [],
+            "quantity_by_unit": {}, "inventory_value": 0.0,
+            "inventory_value_rows": 0, "unknown_quantity_count": 0,
+            "low_stock_count": 0, "high_stock_count": 0, "healthy_stock_count": 0,
+        })
+        group["variants"].append(row)
+        if quantity is None:
+            group["unknown_quantity_count"] += 1
+        else:
+            group["quantity_by_unit"][unit] = group["quantity_by_unit"].get(unit, 0.0) + quantity
+        if level == "low":
+            group["low_stock_count"] += 1
+        elif level == "high":
+            group["high_stock_count"] += 1
+        elif level == "healthy":
+            group["healthy_stock_count"] += 1
+        if quantity is not None and row["unit_cost"] is not None:
+            group["inventory_value"] += quantity * row["unit_cost"]
+            group["inventory_value_rows"] += 1
+    result = []
+    for group in groups.values():
+        group["variants"].sort(key=lambda item: (
+            str(item.get("variant_color") or "").casefold(),
+            str(item.get("variant_size") or "").casefold(), item["sku"].casefold()))
+        group["variant_count"] = len(group["variants"])
+        units = sorted(group["quantity_by_unit"])
+        group["quantity_by_unit"] = [
+            {"unit": unit, "quantity": round(group["quantity_by_unit"][unit], 6)}
+            for unit in units
+        ]
+        group["quantity"] = (group["quantity_by_unit"][0]["quantity"]
+                             if len(group["quantity_by_unit"]) == 1 else None)
+        group["unit"] = units[0] if len(units) == 1 else None
+        group["inventory_value"] = round(group["inventory_value"], 2)
+        group["stock_level"] = (
+            "low" if group["low_stock_count"] else
+            "high" if group["high_stock_count"] and not group["healthy_stock_count"] else
+            "mixed" if group["high_stock_count"] else
+            "healthy" if group["healthy_stock_count"] else "unknown"
+        )
+        group["inventory_value_complete"] = group["inventory_value_rows"] == group["variant_count"]
+        result.append(group)
+    result.sort(key=lambda item: (item["name"].casefold(), item["parent_sku"].casefold()))
+    return _envelope({
+        "groups": result,
+        "summary": {
+            "group_count": len(result),
+            "variant_count": sum(group["variant_count"] for group in result),
+            "inventory_value": round(sum(group["inventory_value"] for group in result), 2),
+        },
+    }, _safe_version(data))
+
+
+
 def list_inventory(snapshot: dict, search: str = "", status: str = "all",
                    sort: str = "name", page: int = 1, page_size: int = 10) -> dict:
     data = copy.deepcopy(snapshot) if isinstance(snapshot, dict) else {}
