@@ -835,6 +835,83 @@ def _receive_purchase_order(data: dict[str, Any], order: dict[str, Any]) -> str:
             f"AVCO: {_f(previous_cost)} → {_f(new_cost)} so'm/birlik.")
 
 
+def apply_purchase_order_mutation(data: dict[str, Any], payload: dict[str, Any], actor_id: Any = "") -> dict[str, Any]:
+    """Validated Mini App PO lifecycle mutation; receiving is atomic on the caller's snapshot."""
+    if not isinstance(data, dict) or not isinstance(payload, dict):
+        raise ValueError("JSON object talab qilinadi.")
+    orders, products, suppliers = data.get("orders"), data.get("products"), data.get("suppliers")
+    if not isinstance(orders, list) or not isinstance(products, dict) or not isinstance(suppliers, dict):
+        raise ValueError("Xarid ma'lumotlari tuzilmasi noto'g'ri.")
+    action = str(payload.get("action") or "").strip().lower()
+    if action == "create":
+        sku, supplier_id = payload.get("sku"), payload.get("supplier_id")
+        qty, price, expected_date = payload.get("quantity"), payload.get("unit_price"), payload.get("expected_date")
+        if not isinstance(sku, str) or not sku.strip() or len(sku.strip()) > 128:
+            raise ValueError("SKU noto'g'ri.")
+        if not isinstance(supplier_id, str) or not supplier_id.strip() or len(supplier_id.strip()) > 128:
+            raise ValueError("Yetkazib beruvchi noto'g'ri.")
+        product, supplier = products.get(sku.strip()), suppliers.get(supplier_id.strip())
+        if not isinstance(product, dict):
+            raise ValueError("Mahsulot topilmadi.")
+        if not isinstance(supplier, dict):
+            raise ValueError("Yetkazib beruvchi topilmadi.")
+        if isinstance(qty, bool) or not isinstance(qty, (int, float)) or not math.isfinite(float(qty)) or not 0 < float(qty) <= 1e9:
+            raise ValueError("Buyurtma miqdori noldan katta bo'lishi kerak.")
+        if isinstance(price, bool) or not isinstance(price, (int, float)) or not math.isfinite(float(price)) or not 0 < float(price) <= 1e12:
+            raise ValueError("Birlik xarid narxi noldan katta bo'lishi kerak.")
+        try:
+            expected = date.fromisoformat(str(expected_date))
+        except (TypeError, ValueError):
+            raise ValueError("Kutilgan sana YYYY-MM-DD formatida bo'lishi kerak.")
+        if expected < date.today():
+            raise ValueError("Kutilgan sana o'tmishda bo'lishi mumkin emas.")
+        qty = _purchase_quantity_for_unit(qty, str(product.get("unit") or "dona"))
+        active = _active_draft_for_sku(data, sku.strip())
+        if active:
+            raise ValueError("Bu SKU uchun faol draft mavjud: " + str(active.get("id") or ""))
+        duplicate = _find_matching_draft_order(data, sku.strip(), supplier_id.strip(), qty, price, expected.isoformat())
+        if duplicate:
+            raise ValueError("Shu shartlarda draft buyurtma allaqachon mavjud: " + str(duplicate.get("id") or ""))
+        order = {
+            "id": "PO-" + uuid.uuid4().hex[:8].upper(), "sku": sku.strip(),
+            "supplier_id": supplier_id.strip(), "quantity": qty,
+            "unit_price": _money_value(price), "expected_date": expected.isoformat(),
+            "status": "draft", "created_at": _now(), "created_by": str(actor_id),
+            "source": "mini_app",
+        }
+        orders.append(order)
+        return {"action": "created", "order": order}
+    order_id = payload.get("order_id")
+    if not isinstance(order_id, str) or not order_id.strip() or len(order_id.strip()) > 128:
+        raise ValueError("Buyurtma ID noto'g'ri.")
+    matches = [item for item in orders if isinstance(item, dict)
+               and str(item.get("id") or "").casefold() == order_id.strip().casefold()]
+    if len(matches) != 1:
+        raise ValueError("Buyurtma topilmadi yoki ID takrorlangan.")
+    order = matches[0]
+    status = str(order.get("status") or "").casefold()
+    if action == "mark_ordered":
+        if status != "draft":
+            raise ValueError("Faqat draft buyurtmani yetkazib beruvchiga yuborish mumkin.")
+        if _is_overdue_draft(order):
+            raise ValueError("Muddati o'tgan draftni yuborib bo'lmaydi. Yangi sana bilan qayta yarating.")
+        order["status"], order["ordered_at"] = "ordered", _now()
+        return {"action": "ordered", "order_id": order_id.strip(), "status": "ordered"}
+    if action == "receive":
+        if status != "ordered":
+            raise ValueError("Faqat ordered holatidagi buyurtmani qabul qilish mumkin. Takroriy qabul bloklandi.")
+        message = _receive_purchase_order(data, order)
+        return {"action": "received", "order_id": order_id.strip(), "status": "received",
+                "message": message, "quantity_added": order.get("quantity"),
+                "unit_cost_after": order.get("received_unit_cost")}
+    if action == "cancel":
+        if status not in ("draft", "ordered"):
+            raise ValueError("Faqat draft yoki ordered buyurtmani bekor qilish mumkin.")
+        order["status"], order["cancelled_at"] = "cancelled", _now()
+        return {"action": "cancelled", "order_id": order_id.strip(), "status": "cancelled"}
+    raise ValueError("Buyurtma amali noto'g'ri.")
+
+
 def _parse_shipment(data: dict[str, Any], text: str) -> str:
     parts = [x.strip() for x in text.split("|")]
     text = " ".join(parts) if "|" in text else text
