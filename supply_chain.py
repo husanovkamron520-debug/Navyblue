@@ -1018,7 +1018,7 @@ def _report_tables(data: dict[str, Any]) -> dict[str, list[list[Any]]]:
         ["Muddati o‘tgan draft buyurtmalar", sum(_effective_order_status(o) == "Muddati o‘tgan draft" for o in orders)],
         ["Transport yuklari", len(shipments)], ["Risklar", len(risks)], ["Hisobot vaqti (UTC)", _now()],
     ]
-    action_rows = [["SKU", "Mahsulot", "Qoldiq", "Birlik", "ROP", "Kamomad", "Holat"]]
+    action_rows = [["Kod", "Mahsulot", "Zaxiradagi son", "Birlik", "Me’yor", "Farq", "Tavsiya"]]
     for sku, p in sorted(low_stock, key=lambda item: _safe_num(item[1].get("quantity")) - _safe_num(item[1].get("reorder_point"))):
         qty, rop = _safe_num(p.get("quantity")), _safe_num(p.get("reorder_point"))
         action_rows.append([sku, p.get("name", ""), _report_num(qty), p.get("unit", ""),
@@ -1154,49 +1154,134 @@ def _xlsx_bytes(data: dict[str, Any], only: Any = None) -> bytes:
     return out.getvalue()
 
 def _pdf_bytes(data: dict[str, Any], only: Any = None) -> bytes:
-    """Create a compact text PDF without adding a runtime dependency."""
+    """Create a styled, Unicode-capable PDF report using ReportLab."""
+    from reportlab.lib import colors
+    from reportlab.lib.enums import TA_LEFT, TA_CENTER
+    from reportlab.lib.pagesizes import A4, landscape
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.units import mm
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether
+
     tables = _report_tables(data)
     if only:
         tables = {name: rows for name, rows in tables.items() if name in only}
-    lines = ["JARVIS SUPPLY CHAIN - HISOBOT", f"Yaratildi (UTC): {_now()}", ""]
-    for sheet, rows in tables.items():
-        lines.extend([f"[{sheet}]", " | ".join(str(x) for x in rows[0])])
-        for row in rows[1:]:
-            lines.append(" | ".join(str(x) for x in row))
-        lines.append("")
-    def ascii_text(value: str) -> str:
-        value = value.replace("‘", "'").replace("’", "'").replace("—", "-").replace("×", "x").replace("–", "-")
-        return value.encode("ascii", "replace").decode("ascii")
-    pages = [lines[i:i+48] for i in range(0, len(lines), 48)] or [[]]
-    objects = []
-    page_ids = []
-    font_id = 3
-    next_id = 4
-    for page_lines in pages:
-        content = "BT /F1 8 Tf 38 805 Td 10 TL "
-        for line in page_lines:
-            safe = ascii_text(str(line)).replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")[:180]
-            content += f"({safe}) Tj T* "
-        content += "ET"
-        stream = content.encode("ascii", "replace")
-        content_id, page_id = next_id, next_id + 1
-        next_id += 2
-        objects.append((content_id, f"<< /Length {len(stream)} >>\nstream\n".encode() + stream + b"\nendstream"))
-        objects.append((page_id, f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 {font_id} 0 R >> >> /Contents {content_id} 0 R >>".encode()))
-        page_ids.append(page_id)
-    objects.extend([(1, b"<< /Type /Catalog /Pages 2 0 R >>"), (2, (f"<< /Type /Pages /Kids [{' '.join(str(x)+' 0 R' for x in page_ids)}] /Count {len(page_ids)} >>").encode()), (3, b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")])
-    objects.sort(key=lambda x: x[0])
-    pdf = bytearray(b"%PDF-1.4\n%\xe2\xe3\xcf\xd3\n")
-    offsets = [0]
-    for oid, body in objects:
-        offsets.append(len(pdf))
-        pdf.extend(f"{oid} 0 obj\n".encode() + body + b"\nendobj\n")
-    xref = len(pdf)
-    pdf.extend(f"xref\n0 {len(offsets)}\n0000000000 65535 f \n".encode())
-    for off in offsets[1:]:
-        pdf.extend(f"{off:010d} 00000 n \n".encode())
-    pdf.extend(f"trailer\n<< /Size {len(offsets)} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF".encode())
-    return bytes(pdf)
+    out = io.BytesIO()
+    page_size = landscape(A4)
+    navy = colors.HexColor("#14243A")
+    blue = colors.HexColor("#24476B")
+    pale = colors.HexColor("#F1F4F8")
+    border = colors.HexColor("#D6DEE8")
+    muted = colors.HexColor("#66758A")
+    font_name = "Helvetica"
+    bold_font = "Helvetica-Bold"
+    for font_path in (
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSansCondensed.ttf",
+        "/usr/share/fonts/truetype/liberation2/LiberationSans-Regular.ttf",
+    ):
+        if os.path.exists(font_path):
+            try:
+                pdfmetrics.registerFont(TTFont("NavyblueUnicode", font_path))
+                font_name = "NavyblueUnicode"
+                bold_font = "NavyblueUnicode"
+                break
+            except Exception:
+                continue
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(
+        name="ReportTitleNB", parent=styles["Title"], fontName=bold_font,
+        fontSize=19, leading=23, textColor=navy, alignment=TA_LEFT, spaceAfter=4*mm
+    ))
+    styles.add(ParagraphStyle(
+        name="ReportMetaNB", parent=styles["Normal"], fontName=font_name,
+        fontSize=8, leading=11, textColor=muted, spaceAfter=5*mm
+    ))
+    styles.add(ParagraphStyle(
+        name="SectionNB", parent=styles["Heading2"], fontName=bold_font,
+        fontSize=11, leading=14, textColor=blue, spaceBefore=4*mm, spaceAfter=2*mm
+    ))
+    styles.add(ParagraphStyle(
+        name="CellNB", parent=styles["BodyText"], fontName=font_name,
+        fontSize=7, leading=9, textColor=navy, wordWrap="CJK"
+    ))
+    styles.add(ParagraphStyle(
+        name="HeadNB", parent=styles["BodyText"], fontName=bold_font,
+        fontSize=7, leading=9, textColor=colors.white, wordWrap="CJK"
+    ))
+    story = [
+        Paragraph("NAVYBLUE · SUPPLY CHAIN", styles["ReportTitleNB"]),
+        Paragraph("Hisobot yaratildi (UTC): " + str(_now()), styles["ReportMetaNB"]),
+    ]
+
+    def safe_cell(value: Any, header: bool = False):
+        raw = str(value if value is not None else "")
+        raw = raw.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+        raw = raw.replace("\\n", "<br/>").replace("\n", "<br/>")
+        return Paragraph(raw, styles["HeadNB" if header else "CellNB"])
+
+    usable_width = page_size[0] - 30*mm
+    for index, (sheet_name, rows) in enumerate(tables.items()):
+        if not rows:
+            continue
+        story.append(Paragraph(sheet_name, styles["SectionNB"]))
+        col_count = max((len(row) for row in rows), default=1)
+        # Give long descriptive columns more room; keep the table inside the page.
+        weights = []
+        for col in range(col_count):
+            heading = str(rows[0][col] if col < len(rows[0]) else "").casefold()
+            if any(word in heading for word in ("tavsiya", "dalil", "muammo", "mahsulot", "yetkazib beruvchi")):
+                weights.append(1.8)
+            elif any(word in heading for word in ("id", "sku", "sana", "holat")):
+                weights.append(0.85)
+            else:
+                weights.append(1.0)
+        total_weight = sum(weights) or 1
+        widths = [usable_width * weight / total_weight for weight in weights]
+        body = []
+        for row_index, row in enumerate(rows):
+            cells = [safe_cell(row[col] if col < len(row) else "", header=(row_index == 0)) for col in range(col_count)]
+            body.append(cells)
+        table = Table(body, colWidths=widths, repeatRows=1, hAlign="LEFT")
+        commands = [
+            ("BACKGROUND", (0, 0), (-1, 0), navy),
+            ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+            ("VALIGN", (0, 0), (-1, -1), "TOP"),
+            ("LEFTPADDING", (0, 0), (-1, -1), 5),
+            ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+            ("TOPPADDING", (0, 0), (-1, -1), 4),
+            ("BOTTOMPADDING", (0, 0), (-1, -1), 4),
+            ("LINEBELOW", (0, 0), (-1, 0), 0.7, blue),
+            ("LINEBELOW", (0, 1), (-1, -1), 0.35, border),
+        ]
+        for row_index in range(1, len(body)):
+            if row_index % 2 == 0:
+                commands.append(("BACKGROUND", (0, row_index), (-1, row_index), pale))
+        table.setStyle(TableStyle(commands))
+        story.append(table)
+        story.append(Spacer(1, 3*mm))
+        if index < len(tables) - 1 and sheet_name in {"Dashboard", "Diqqat talab qiladi", "Ma’lumot sifati"}:
+            story.append(Spacer(1, 2*mm))
+
+    def draw_page(canvas, doc):
+        canvas.saveState()
+        canvas.setStrokeColor(border)
+        canvas.setLineWidth(0.5)
+        canvas.line(15*mm, 12*mm, page_size[0]-15*mm, 12*mm)
+        canvas.setFont(font_name, 7)
+        canvas.setFillColor(muted)
+        canvas.drawString(15*mm, 7*mm, "Navyblue · Ichki boshqaruv hisoboti")
+        canvas.drawRightString(page_size[0]-15*mm, 7*mm, f"{doc.page}")
+        canvas.restoreState()
+
+    doc = SimpleDocTemplate(
+        out, pagesize=page_size, rightMargin=15*mm, leftMargin=15*mm,
+        topMargin=14*mm, bottomMargin=18*mm,
+        title="Navyblue Supply Chain Report", author="Navyblue"
+    )
+    doc.build(story, onFirstPage=draw_page, onLaterPages=draw_page)
+    return out.getvalue()
 
 
 def _forecast_text(data: dict[str, Any]) -> str:
