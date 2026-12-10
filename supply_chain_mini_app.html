@@ -550,6 +550,7 @@
     $("tenant-owner-tools").hidden=!(tenantRole==="owner"||tenantRole==="admin");
     $("tenant-migrate").hidden=tenantRole!=="owner";
     $("detail-delete").hidden=!["owner","admin","warehouse"].includes(tenantRole);
+    $("product-create-open").hidden=!["owner","admin","warehouse"].includes(tenantRole);
     const canWriteInventory=["owner","admin","warehouse"].includes(tenantRole);
     $("excel-file").disabled=!canWriteInventory;$("excel-import-confirm").disabled=true;
     $("connection").textContent="Korxona ulandi";
@@ -696,7 +697,11 @@
   function renderInventoryGroups(groups){
     const root=$("inventory-groups-list");root.replaceChildren();
     const query=$("search").value.trim().toLocaleLowerCase();
+    const status=$("status").value;
     const rows=(groups||[]).filter(group=>{
+      if(status==="low"&&!group.low_stock_count)return false;
+      if(status==="healthy"&&!group.healthy_stock_count)return false;
+      if(status==="high"&&!group.high_stock_count)return false;
       if(!query)return true;
       return [group.name,group.parent_sku,...(group.variants||[]).flatMap(v=>[v.sku,v.variant_label,v.variant_color,v.variant_size])]
         .some(value=>String(value||"").toLocaleLowerCase().includes(query));
@@ -803,7 +808,7 @@
       const name=$("product-parent-name").value.trim(),parentSku=$("product-parent-sku").value.trim();
       const unit=$("product-parent-unit").value.trim();
       if(name.length<2||name.length>240)throw new Error("Mahsulot nomi 2–240 belgi bo‘lishi kerak.");
-      if(!parentSku||parentSku.length>128)throw new Error("Ota SKU 1–128 belgi bo‘lishi kerak.");
+      if(!parentSku||parentSku.length>128||!/^[A-Za-z0-9._-]+$/.test(parentSku))throw new Error("Ota SKU 1–128 belgi bo‘lsin; faqat lotin harflari, raqam, nuqta, chiziqcha va pastki chiziq ishlating.");
       if(!unit||unit.length>32)throw new Error("Ombor birligini kiriting (masalan dona, kg, L, m yoki juft).");
       const unitCost=optionalProductNumber("product-parent-cost","Birlik tannarxi");
       const reorderPoint=optionalProductNumber("product-parent-reorder","Qayta buyurtma chegarasi");
@@ -814,7 +819,8 @@
       if(existingGroup.length){
         if(existingGroup.some(item=>String(item.name||"").toLocaleLowerCase()!==name.toLocaleLowerCase()))
           throw new Error("Bu ota SKU boshqa mahsulot nomi bilan ishlatilgan.");
-        if(existingGroup.some(item=>String(item.unit||"dona").toLocaleLowerCase()!==unit.toLocaleLowerCase()))
+        const unitKey=value=>({pcs:"dona",pc:"dona",sht:"dona",ta:"dona",pair:"juft",lt:"l",liter:"l",litre:"l",kilo:"kg"}[String(value||"dona").trim().toLocaleLowerCase()]||String(value||"dona").trim().toLocaleLowerCase());
+        if(existingGroup.some(item=>unitKey(item.unit)!==unitKey(unit)))
           throw new Error("Bir ota mahsulot variantlarida ombor birligi bir xil bo‘lishi kerak.");
       }
       entries.forEach((entry,index)=>{
@@ -1713,7 +1719,7 @@
   function applyTelegramTheme(){if(!tg)return;const p=tg.themeParams||{};const dark=(tg.colorScheme||"light")==="dark";document.documentElement.classList.toggle("tg-dark",dark);const map={bg_color:"--paper",secondary_bg_color:"--white",text_color:"--ink",hint_color:"--muted",link_color:"--blue",button_color:"--navy2",destructive_text_color:"--red"};Object.entries(map).forEach(([key,variable])=>{if(p[key])document.documentElement.style.setProperty(variable,p[key]);});if(p.bg_color)document.querySelector('meta[name="theme-color"]')?.setAttribute("content",p.bg_color);}
   applyTelegramTheme();try{tg?.onEvent("themeChanged",applyTelegramTheme);}catch(_){}
   document.addEventListener("click",event=>{if(!$("more-menu").contains(event.target)&&!$("more-nav").contains(event.target)){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");}});
-  document.addEventListener("keydown",event=>{if(event.key==="Escape"){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");if(tenantMode){$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");}}});
+  document.addEventListener("keydown",event=>{if(event.key==="Escape"){$("more-menu").hidden=true;$("more-nav").setAttribute("aria-expanded","false");if(!$("product-create-modal").hidden)closeProductCreateModal();if(tenantMode){$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");}}});
   $("tenant-manage-open").addEventListener("click",()=>{$("tenant-management").hidden=false;$("tenant-management").classList.add("modal-open");});
   $("tenant-manage-close").addEventListener("click",()=>{$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");});
   $("tenant-management").addEventListener("click",event=>{if(event.target===$("tenant-management")&&tenantMode){$("tenant-management").hidden=true;$("tenant-management").classList.remove("modal-open");}});
