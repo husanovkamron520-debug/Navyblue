@@ -178,6 +178,24 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertTrue(all(method == "GET" or path in ("/sc-api/v1/session", "/sc-api/v1/tenant/session")
                             for method, path, _query, _auth in self.api_calls))
 
+    def test_mobile_bottom_sheet_and_dark_mode_contrast(self):
+        self._open_app()
+        more = self.page.locator("#more-nav")
+        more.click()
+        self.page.locator("#more-menu:not([hidden])").wait_for()
+        self.assertEqual(more.get_attribute("aria-expanded"), "true")
+        self.page.locator("#more-menu").get_by_role("button", name="Logistika", exact=True).click()
+        self.page.locator("#logistics-view").wait_for()
+        self.assertEqual(more.get_attribute("aria-expanded"), "false")
+        self.page.evaluate("""() => {
+          document.documentElement.classList.add("tg-dark");
+          document.querySelector("#ai-view .retry")?.dispatchEvent(new Event("noop"));
+        }""")
+        self._navigate("Analytics")
+        self.assertIn("rgb(21, 35, 55)", self.page.locator("#analytics-view .card").first.evaluate("(e)=>getComputedStyle(e).backgroundColor"))
+        self.assertEqual(self.page.locator("#analytics-view .retry").first.evaluate("(e)=>getComputedStyle(e).color"), "rgb(255, 255, 255)")
+        self.assertEqual(self.page.locator("#analytics-view .retry").first.evaluate("(e)=>getComputedStyle(e).backgroundColor"), "rgb(37, 99, 235)")
+
     def test_navigation_analytics_procurement_and_logistics_render(self):
         self._open_app()
         for label, section, marker in [
