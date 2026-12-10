@@ -143,6 +143,14 @@ class MiniAppBrowserTests(unittest.TestCase):
             return
         route.fulfill(status=200, json={"data": data})
 
+    def _navigate(self, label):
+        button = self.page.get_by_role("button", name=label, exact=True)
+        if button.count() and button.is_visible():
+            button.click()
+            return
+        self.page.locator("#more-nav").click()
+        self.page.locator("#more-menu").get_by_role("button", name=label, exact=True).click()
+
     def _open_app(self):
         self.page.goto(self.base_url + "/supply_chain_mini_app.html", wait_until="load")
         self.page.locator("#connection").filter(has_text="Ulangan").wait_for(timeout=10000)
@@ -177,7 +185,7 @@ class MiniAppBrowserTests(unittest.TestCase):
             ("Xarid", "#procurement-view", "#orders-table"),
             ("Logistika", "#logistics-view", "#shipments-table"),
         ]:
-            self.page.get_by_role("button", name=label).click()
+            self._navigate(label)
             self.page.locator(section).wait_for()
             self.page.locator(marker).wait_for()
         self.assertIn("Test Product", self.page.locator("#forecast-table").inner_text())
@@ -190,7 +198,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertTrue((sheetjs.get_attribute("integrity") or "").startswith("sha384-"))
         csp = self.page.locator('meta[http-equiv="Content-Security-Policy"]').get_attribute("content") or ""
         self.assertNotIn("unsafe-eval", csp)
-        self.page.get_by_role("button", name="Excel Workspace").click()
+        self._navigate("Excel Workspace")
         self.page.get_by_text("Hozircha import tarixi yo‘q.").wait_for()
         csv_bytes = b"SKU,Product,Quantity,Unit,Unit Cost,Reorder Point\nSKU-100,Local Item,7,kg,12,3\nSKU-101,Second Item,4,pcs,5,2\n"
         self.page.locator("#excel-file").set_input_files({
@@ -261,7 +269,7 @@ class MiniAppBrowserTests(unittest.TestCase):
 
     def test_csv_export_and_print_preview_use_local_fallback(self):
         self._open_app()
-        self.page.get_by_role("button", name="Hisobotlar").click()
+        self._navigate("Hisobotlar")
         with self.page.expect_download() as download_info:
             self.page.locator("#export-inventory").click()
         download = download_info.value
