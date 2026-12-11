@@ -198,15 +198,15 @@ class MiniAppBrowserTests(unittest.TestCase):
         self._open_app()
         for label, section, marker in [
             ("Analytics", "#analytics-view", "#forecast-table"),
-            ("Xarid", "#procurement-view", "#orders-table"),
-            ("Logistika", "#logistics-view", "#shipments-table"),
+            ("Xarid", "#procurement-view", "#orders-mobile"),
+            ("Logistika", "#logistics-view", "#shipments-mobile"),
         ]:
             self._navigate(label)
             self.page.locator(section).wait_for()
             self.page.locator(marker).wait_for()
         self.assertIn("Test Product", self.page.locator("#forecast-table").inner_text())
-        self.assertIn("Supplier A", self.page.locator("#orders-table").inner_text())
-        self.assertIn("Samarkand", self.page.locator("#shipments-table").inner_text())
+        self.assertIn("Supplier A", self.page.locator("#orders-mobile").inner_text())
+        self.assertIn("Samarkand", self.page.locator("#shipments-mobile").inner_text())
 
     def test_local_csv_preview_and_invalid_xlsx_archive_guard(self):
         self._open_app()
