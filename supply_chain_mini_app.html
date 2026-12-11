@@ -928,12 +928,12 @@
     }
   }
   async function loadAnalytics() {
-    const summary=await api("/sc-api/v1/analytics/summary");
-    const demand=summary.demand||{items:[]};
-    const abc=summary.abc||{items:[],groups:{A:{product_count:0,share_percent:0},B:{product_count:0,share_percent:0},C:{product_count:0,share_percent:0}}};
-    const eoq=summary.eoq||{items:[]};
-    const replenishment=summary.replenishment||{items:[]};
-    const finance=summary.finance||{items:[],summary:{}};
+    const analyticsPayload=await api("/sc-api/v1/analytics/summary");
+    const demand=analyticsPayload.demand||{items:[]};
+    const abc=analyticsPayload.abc||{items:[],groups:{A:{product_count:0,share_percent:0},B:{product_count:0,share_percent:0},C:{product_count:0,share_percent:0}}};
+    const eoq=analyticsPayload.eoq||{items:[]};
+    const replenishment=analyticsPayload.replenishment||{items:[]};
+    const finance=analyticsPayload.finance||{items:[],summary:{}};
     const errorFor=()=> "";
     analyticsState.abc=abc;analyticsState.replenishment=replenishment;
     window.dispatchEvent(new CustomEvent("sc-demand-analytics",{detail:demand}));
