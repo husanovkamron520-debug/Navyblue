@@ -642,6 +642,18 @@ def _page_items(items: list[dict], page: int = 1, page_size: int = 10) -> dict:
                            "pages": (total + page_size - 1) // page_size}}
 
 
+def build_analytics_summary(snapshot: dict) -> dict:
+    """Build every Analytics panel from one already-authorized company snapshot."""
+    data = {
+        "demand": build_demand_analytics(snapshot)["data"],
+        "abc": build_abc_analysis(snapshot)["data"],
+        "eoq": build_eoq_analysis(snapshot)["data"],
+        "replenishment": build_replenishment(snapshot)["data"],
+        "finance": build_inventory_finance(snapshot)["data"],
+    }
+    return _envelope(data, _safe_version(snapshot))
+
+
 def list_purchase_orders(snapshot: dict, status: str = "all", page: int = 1, page_size: int = 10) -> dict:
     data = copy.deepcopy(snapshot) if isinstance(snapshot, dict) else {}
     suppliers = data.get("suppliers") if isinstance(data.get("suppliers"), dict) else {}
