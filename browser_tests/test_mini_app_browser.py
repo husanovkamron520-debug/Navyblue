@@ -107,24 +107,22 @@ class MiniAppBrowserTests(unittest.TestCase):
                     "reorder_point": 10, "unit_cost": 100, "annual_demand": 120, "updated_at": "2026-11-26"},
                 "recent_movements": [{"type": "in", "quantity": 5, "created_at": "2026-11-25", "note": "Initial stock"}],
                 "demand_history": [{"month": "2026-10", "quantity": 8}]}
-        elif path == "/sc-api/v1/analytics/inventory-finance":
-            data = {"summary": {"total_inventory_value": 1500, "unpriced_product_count": 0,
-                "slow_moving_count": 0, "slow_moving_value": 0, "dead_stock_candidate_count": 0,
-                "dead_stock_candidate_value": 0, "annual_holding_cost": 300,
-                "holding_cost_assumed_count": 2}, "items": []}
-        elif path == "/sc-api/v1/analytics/demand":
-            data = {"items": [{"sku": "SKU-001", "name": "Test Product", "history_months": 3,
-                "forecast_next_month": 10, "unit": "pcs", "days_of_stock_cover": 15, "forecast_status": "available"}]}
-        elif path == "/sc-api/v1/analytics/abc":
-            data = {"groups": {key: {"product_count": 1, "share_percent": share} for key, share in
+        elif path == "/sc-api/v1/analytics/summary":
+            data = {
+                "finance": {"summary": {"total_inventory_value": 1500, "unpriced_product_count": 0,
+                    "slow_moving_count": 0, "slow_moving_value": 0, "dead_stock_candidate_count": 0,
+                    "dead_stock_candidate_value": 0, "annual_holding_cost": 300,
+                    "holding_cost_assumed_count": 2}, "items": []},
+                "demand": {"items": [{"sku": "SKU-001", "name": "Test Product", "history_months": 3,
+                    "forecast_next_month": 10, "unit": "pcs", "days_of_stock_cover": 15, "forecast_status": "available"}]},
+                "abc": {"groups": {key: {"product_count": 1, "share_percent": share} for key, share in
                     (("A", 80), ("B", 15), ("C", 5))},
-                "items": [{"sku": "SKU-001", "name": "Test Product", "category": "A", "share_percent": 80}]}
-        elif path == "/sc-api/v1/analytics/eoq":
-            data = {"items": [{"sku": "SKU-001", "name": "Test Product", "eoq": 12,
-                "orders_per_year": 10, "holding_cost_assumed": True, "status": "available"}]}
-        elif path == "/sc-api/v1/analytics/replenishment":
-            data = {"items": [{"sku": "SKU-001", "name": "Test Product", "quantity": 5,
-                "open_order_quantity": 0, "status": "low", "suggested_order_quantity": 8}]}
+                    "items": [{"sku": "SKU-001", "name": "Test Product", "category": "A", "share_percent": 80}]},
+                "eoq": {"items": [{"sku": "SKU-001", "name": "Test Product", "eoq": 12,
+                    "orders_per_year": 10, "holding_cost_assumed": True, "status": "available"}]},
+                "replenishment": {"items": [{"sku": "SKU-001", "name": "Test Product", "quantity": 5,
+                    "open_order_quantity": 0, "status": "low", "suggested_order_quantity": 8}]},
+            }
         elif path == "/sc-api/v1/procurement/orders":
             data = {"items": [{"id": "PO-001", "product_name": "Test Product", "supplier_name": "Supplier A",
                 "quantity": 10, "expected_date": "2026-12-01", "status": "ordered"}],
