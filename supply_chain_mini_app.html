@@ -928,25 +928,15 @@
     }
   }
   async function loadAnalytics() {
-    const endpoints=[
-      ["Talab prognozi","/sc-api/v1/analytics/demand",{items:[]}],
-      ["ABC tahlili","/sc-api/v1/analytics/abc",{items:[],groups:{A:{product_count:0,share_percent:0},B:{product_count:0,share_percent:0},C:{product_count:0,share_percent:0}}}],
-      ["EOQ","/sc-api/v1/analytics/eoq",{items:[]}],
-      ["Qayta to‘ldirish","/sc-api/v1/analytics/replenishment",{items:[]}],
-      ["Inventory Finance","/sc-api/v1/analytics/inventory-finance",{items:[],summary:{}}]
-    ];
-    const settled=await Promise.all(endpoints.map(async ([name,path,fallback])=>{
-      try{return {name,data:await api(path),error:null};}
-      catch(error){return {name,data:fallback,error:error?.message||"Noma’lum API xatosi"};}
-    }));
-    const [demand,abc,eoq,replenishment,finance]=settled.map(item=>item.data);
-    const analyticsErrors=settled.filter(item=>item.error);
-    const errorFor=name=>settled.find(item=>item.name===name)?.error||"";
+    const analyticsPayload=await api("/sc-api/v1/analytics/summary");
+    const demand=analyticsPayload.demand||{items:[]};
+    const abc=analyticsPayload.abc||{items:[],groups:{A:{product_count:0,share_percent:0},B:{product_count:0,share_percent:0},C:{product_count:0,share_percent:0}}};
+    const eoq=analyticsPayload.eoq||{items:[]};
+    const replenishment=analyticsPayload.replenishment||{items:[]};
+    const finance=analyticsPayload.finance||{items:[],summary:{}};
+    const errorFor=()=> "";
     analyticsState.abc=abc;analyticsState.replenishment=replenishment;
     window.dispatchEvent(new CustomEvent("sc-demand-analytics",{detail:demand}));
-    if(analyticsErrors.length){
-      showNotice("Analytics qisman yuklandi",analyticsErrors.map(item=>item.name+": "+item.error).join(" · "),true);
-    }
     renderStockChart(replenishment.items||[]);
     renderAbcVisual(abc);renderAbcBars(abc.items||[]);
     renderCapital(replenishment.items||[]);

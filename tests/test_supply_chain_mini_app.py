@@ -40,10 +40,18 @@ class SupplyChainMiniAppShellTests(unittest.TestCase):
     def test_shell_uses_read_models_and_has_one_scoped_import_endpoint(self):
         self.assertIn('"/sc-api/v1/dashboard"', self.html)
         self.assertIn('"/sc-api/v1/inventory?"', self.html)
-        self.assertIn('"/sc-api/v1/analytics/demand"', self.html)
-        self.assertIn('"/sc-api/v1/analytics/abc"', self.html)
-        self.assertIn('"/sc-api/v1/analytics/eoq"', self.html)
-        self.assertIn('"/sc-api/v1/analytics/replenishment"', self.html)
+        analytics_loader = self.html.split("async function loadAnalytics()", 1)[1].split(
+            "let procurementOrders", 1
+        )[0]
+        self.assertIn('"/sc-api/v1/analytics/summary"', analytics_loader)
+        for old_endpoint in (
+            '"/sc-api/v1/analytics/demand"',
+            '"/sc-api/v1/analytics/abc"',
+            '"/sc-api/v1/analytics/eoq"',
+            '"/sc-api/v1/analytics/replenishment"',
+            '"/sc-api/v1/analytics/inventory-finance"',
+        ):
+            self.assertNotIn(old_endpoint, analytics_loader)
         self.assertIn('"/sc-api/v1/procurement/orders?page_size=50"', self.html)
         self.assertIn('"/sc-api/v1/logistics/shipments?page_size=50"', self.html)
         self.assertIn('"/sc-api/v1/inventory/import"', self.html)

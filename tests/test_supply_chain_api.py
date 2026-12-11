@@ -72,6 +72,33 @@ class ReadOnlyApiServiceTests(unittest.TestCase):
             "suppliers": {"S-1": {"name": "Supplier", "contact": "private"}},
         }
 
+    def test_analytics_summary_matches_existing_services_and_preserves_snapshot(self):
+        import copy
+        self.snapshot["demand_history"] = [
+            {"sku": "SKU-1", "month": "2026-01", "quantity": 10},
+            {"sku": "SKU-1", "month": "2026-02", "quantity": 20},
+            {"sku": "SKU-1", "month": "2026-03", "quantity": 30},
+        ]
+        before = copy.deepcopy(self.snapshot)
+        summary = api.build_analytics_summary(self.snapshot)
+        self.assertEqual(
+            set(summary["data"]),
+            {"demand", "abc", "eoq", "replenishment", "finance"},
+        )
+        self.assertEqual(summary["data"]["demand"],
+                         api.build_demand_analytics(self.snapshot)["data"])
+        self.assertEqual(summary["data"]["abc"],
+                         api.build_abc_analysis(self.snapshot)["data"])
+        self.assertEqual(summary["data"]["eoq"],
+                         api.build_eoq_analysis(self.snapshot)["data"])
+        self.assertEqual(summary["data"]["replenishment"],
+                         api.build_replenishment(self.snapshot)["data"])
+        self.assertEqual(summary["data"]["finance"],
+                         api.build_inventory_finance(self.snapshot)["data"])
+        self.assertEqual(summary["meta"]["data_version"], 1)
+        self.assertEqual(self.snapshot, before)
+
+
     def test_dashboard_kpis_are_derived_from_snapshot(self):
         result = api.build_dashboard(self.snapshot)["data"]["kpis"]
         self.assertEqual(result["product_count"], 2)
