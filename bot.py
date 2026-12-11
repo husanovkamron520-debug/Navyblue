@@ -1544,6 +1544,7 @@ def run_health_server():
                 "/sc-api/v1/analytics/demand", "/sc-api/v1/analytics/abc",
                 "/sc-api/v1/analytics/eoq", "/sc-api/v1/analytics/replenishment",
                 "/sc-api/v1/analytics/inventory-finance",
+                "/sc-api/v1/analytics/summary",
                 "/sc-api/v1/procurement/orders", "/sc-api/v1/procurement/suppliers",
                 "/sc-api/v1/logistics/shipments", "/sc-api/v1/logistics/vehicles",
             }
@@ -1568,7 +1569,11 @@ def run_health_server():
                     or not _SC_SESSIONS.authenticate(self._sc_bearer(), OWNER_CHAT_ID)):
                 self._sc_error("unauthorized", "Sessiya yaroqsiz yoki muddati tugagan.", 401)
                 return
-            if not _SC_API_LIMITER.allow("read"):
+            rate_identity = (
+                "tenant:" + str(tenant_context.get("company_id")) + ":" + str(tenant_context.get("user_id"))
+                if is_tenant_request else "owner:" + str(OWNER_CHAT_ID)
+            )
+            if not _SC_API_LIMITER.allow("read:" + rate_identity):
                 self._sc_error("rate_limited", "So‘rovlar limiti tugadi. Birozdan keyin qayta urinib ko‘ring.", 429)
                 return
             from urllib.parse import parse_qs
@@ -1617,6 +1622,8 @@ def run_health_server():
                 if result["data"]["item"] is None:
                     self._sc_error("not_found", "Mahsulot topilmadi.", 404)
                     return
+            elif parsed.path == "/sc-api/v1/analytics/summary":
+                result = sc_api.build_analytics_summary(snapshot)
             elif parsed.path == "/sc-api/v1/analytics/demand":
                 result = sc_api.build_demand_analytics(snapshot, (query.get("sku") or [""])[0])
             elif parsed.path == "/sc-api/v1/analytics/abc":
