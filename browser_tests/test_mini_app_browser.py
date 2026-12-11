@@ -123,6 +123,9 @@ class MiniAppBrowserTests(unittest.TestCase):
                 "replenishment": {"items": [{"sku": "SKU-001", "name": "Test Product", "quantity": 5,
                     "open_order_quantity": 0, "status": "low", "suggested_order_quantity": 8}]},
             }
+        elif path == "/sc-api/v1/analytics/replenishment":
+            data = {"items": [{"sku": "SKU-001", "name": "Test Product", "quantity": 5,
+                "open_order_quantity": 0, "status": "low", "suggested_order_quantity": 8}]}
         elif path == "/sc-api/v1/procurement/orders":
             data = {"items": [{"id": "PO-001", "product_name": "Test Product", "supplier_name": "Supplier A",
                 "quantity": 10, "expected_date": "2026-12-01", "status": "ordered"}],
