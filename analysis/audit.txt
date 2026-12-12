@@ -1,0 +1,87 @@
+== latency: GET / (first request shows cold start) ==
+GET / code=200 time=0.098655s
+GET / code=200 time=0.060541s
+GET / code=200 time=0.047546s
+GET / code=200 time=0.060163s
+GET / code=200 time=0.067177s
+== latency: GET /supply-chain ==
+code=200 time=0.068901s size=146512
+code=200 time=0.085137s size=146512
+code=200 time=0.081160s size=146512
+== response headers of /supply-chain ==
+HTTP/2 501 
+content-type: text/html;charset=utf-8
+server: cloudflare
+== chart script ==
+code=200 type=application/javascript; charset=utf-8 size=17441
+== API without credentials (must be 401/403) ==
+GET dashboard -> 401
+GET inventory -> 401
+GET analytics/abc -> 401
+GET analytics/replenishment -> 401
+GET procurement/orders -> 401
+POST reports/send -> 401
+POST inventory/bulk -> 401
+POST inventory/adjust -> 401
+POST inventory/import -> 401
+POST tenant/ai -> 401
+== API with a fake bearer token (must be 401/403) ==
+GET dashboard -> 401
+GET inventory -> 401
+POST inventory/bulk -> 401
+== requirements.txt ==
+python-telegram-bot[job-queue,webhooks]==21.4
+google-genai
+python-pptx
+Pillow
+python-docx
+reportlab>=4.0,<5
+== file sizes (largest tracked files) ==
+2715852 total
+ 935838 bot.py
+ 239644 supply_chain.py
+ 194566 museum.py
+ 146512 supply_chain_mini_app.html
+  69092 supply_chain_telegram_tenants.py
+  49306 supply_chain_api.py
+  35740 tests/test_supply_chain_telegram_tenants.py
+  34215 october_plus.py
+  27171 supply_chain_import.py
+  25798 scm_arena.py
+  25345 docs/SUPPLY_CHAIN_WRITE_SAFETY_DESIGN.md
+== tracked file count by type ==
+     96 py
+     25 yml
+     11 md
+      4 html
+      2 js
+      1 txt
+      1 json
+== one-time scripts and workflows ==
+apply_ai_format_patch.py apply_ai_memory_patch.py apply_bulk_patch.py apply_company_mode_patch.py apply_import_fix_patch.py apply_longpress_patch.py apply_member_menu_patch.py apply_menu_patch.py apply_reports_patch.py apply_robustness_patch.py apply_test_fixes_patch.py apply_timeout_patch.py browser_probe.py check_mini_app_js.py extract_bot_excerpt.py import_probe.py report_probe.py 
+apply-ai-memory-patch.yml apply-bulk-patch.yml apply-company-mode-patch.yml apply-import-fix-patch.yml apply-longpress-patch.yml apply-member-menu-patch.yml apply-menu-patch.yml apply-reports-patch.yml apply-robustness-patch.yml apply-test-fixes.yml apply-timeout-patch.yml audit-probe.yml browser-probe.yml competition-qa.yml extract-bot-excerpt.yml import-probe.yml pptx-package-qa.yml pptx-render-qa.yml python-compile.yml python-syntax.yml readiness-check.yml report-probe.yml supply-chain-ai-check.yml supply-chain-regression.yml tenant-tests.yml 
+== possible secrets in tracked files (patterns only) ==
+(end of secret scan)
+== broad except / bare pass in supply modules (count) ==
+bot.py: except Exception: 266  pass: 79
+supply_chain.py: except Exception: 23  pass: 5
+supply_chain_api.py: except Exception: 0  pass: 1
+supply_chain_tenants.py: except Exception: 0  pass: 5
+supply_chain_telegram_tenants.py: except Exception: 14  pass: 0
+== full pytest ==
+
+==================================== ERRORS ====================================
+___________ ERROR collecting browser_tests/test_mini_app_browser.py ____________
+ImportError while importing test module '/home/runner/work/Navyblue/Navyblue/browser_tests/test_mini_app_browser.py'.
+Hint: make sure your test modules/packages have valid Python names.
+Traceback:
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/importlib/__init__.py:90: in import_module
+    return _bootstrap._gcd_import(name[level:], package, level)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+browser_tests/test_mini_app_browser.py:10: in <module>
+    from playwright.sync_api import sync_playwright
+E   ModuleNotFoundError: No module named 'playwright'
+=========================== short test summary info ============================
+ERROR browser_tests/test_mini_app_browser.py
+!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!
+1 error in 0.79s
