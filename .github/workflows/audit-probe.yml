@@ -1,0 +1,78 @@
+name: Audit probe (analysis only)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/audit-probe.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Live server and security checks
+        shell: bash {0}
+        run: |
+          mkdir -p analysis
+          R=analysis/audit.txt
+          U=https://navyblue-zwil.onrender.com
+          echo "== latency: GET / (first request shows cold start) ==" > $R
+          for i in 1 2 3 4 5; do curl -s -o /dev/null -w "GET / code=%{http_code} time=%{time_total}s\n" --max-time 100 $U/ >> $R; sleep 2; done
+          echo "== latency: GET /supply-chain ==" >> $R
+          for i in 1 2 3; do curl -s -o /dev/null -w "code=%{http_code} time=%{time_total}s size=%{size_download}\n" --max-time 60 $U/supply-chain >> $R; done
+          echo "== response headers of /supply-chain ==" >> $R
+          curl -sI --max-time 30 $U/supply-chain | tr -d '\r' | grep -iE "^(HTTP|content-security-policy|x-frame|x-content|cache-control|referrer|strict-transport|content-type|server)" >> $R
+          echo "== chart script ==" >> $R
+          curl -s -o /dev/null -w "code=%{http_code} type=%{content_type} size=%{size_download}\n" --max-time 30 $U/supply_chain_visible_charts.js >> $R
+          echo "== API without credentials (must be 401/403) ==" >> $R
+          for p in dashboard inventory analytics/abc analytics/replenishment procurement/orders; do curl -s -o /dev/null -w "GET $p -> %{http_code}\n" --max-time 30 $U/sc-api/v1/$p >> $R; done
+          for p in reports/send inventory/bulk inventory/adjust inventory/import tenant/ai; do curl -s -o /dev/null -w "POST $p -> %{http_code}\n" --max-time 30 -X POST -H "Content-Type: application/json" -d '{}' $U/sc-api/v1/$p >> $R; done
+          echo "== API with a fake bearer token (must be 401/403) ==" >> $R
+          for p in dashboard inventory; do curl -s -o /dev/null -w "GET $p -> %{http_code}\n" --max-time 30 -H "Authorization: Bearer fake" $U/sc-api/v1/$p >> $R; done
+          curl -s -o /dev/null -w "POST inventory/bulk -> %{http_code}\n" --max-time 30 -X POST -H "Authorization: Bearer fake" -H "Content-Type: application/json" -d '{"action":"delete","all":true,"expected_version":1,"operation_id":"x"}' $U/sc-api/v1/inventory/bulk >> $R
+          tail -60 $R
+      - name: Repository audit
+        shell: bash {0}
+        run: |
+          R=analysis/audit.txt
+          echo "== requirements.txt ==" >> $R; cat requirements.txt >> $R
+          echo "== file sizes (largest tracked files) ==" >> $R
+          git ls-files -z | xargs -0 wc -c 2>/dev/null | sort -rn | head -12 >> $R
+          echo "== tracked file count by type ==" >> $R
+          git ls-files | sed -E 's/.*\.//' | sort | uniq -c | sort -rn | head -8 >> $R
+          echo "== one-time scripts and workflows ==" >> $R
+          ls scripts 2>/dev/null | tr '\n' ' ' >> $R; echo >> $R
+          ls .github/workflows | tr '\n' ' ' >> $R; echo >> $R
+          echo "== possible secrets in tracked files (patterns only) ==" >> $R
+          git grep -nIE "(AIza[0-9A-Za-z_-]{30,}|[0-9]{8,10}:AA[0-9A-Za-z_-]{30,}|eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{20,})" -- . ':!analysis' | cut -c1-90 | head -10 >> $R
+          echo "(end of secret scan)" >> $R
+          echo "== broad except / bare pass in supply modules (count) ==" >> $R
+          for f in bot.py supply_chain.py supply_chain_api.py supply_chain_tenants.py supply_chain_telegram_tenants.py; do echo "$f: except Exception: $(grep -c 'except Exception' $f)  pass: $(grep -c '^\s*pass$' $f)" >> $R; done
+      - name: Full test suite
+        shell: bash {0}
+        run: |
+          R=analysis/audit.txt
+          pip install -r requirements.txt pytest > /dev/null 2>&1
+          echo "== full pytest ==" >> $R
+          timeout 900 python -m pytest -q -p no:cacheprovider 2>&1 | tail -25 >> $R
+          tail -30 $R
+      - name: Publish result to a separate branch
+        if: always()
+        shell: bash {0}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B analysis-excerpt
+          git add -f analysis/audit.txt
+          git commit -m "Audit result"
+          git push -f origin analysis-excerpt
