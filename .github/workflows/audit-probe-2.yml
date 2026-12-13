@@ -1,0 +1,52 @@
+name: Audit probe 2 (analysis only)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/audit-probe-2.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Response headers with GET
+        shell: bash {0}
+        run: |
+          mkdir -p analysis
+          R=analysis/audit2.txt
+          U=https://navyblue-zwil.onrender.com
+          echo "== headers of GET /supply-chain ==" > $R
+          curl -s -D - -o /dev/null --max-time 60 $U/supply-chain | tr -d '\r' | grep -iE "^(HTTP|content-security-policy|x-frame|x-content|cache-control|referrer|strict-transport|content-type|permissions-policy)" >> $R
+          echo "== headers of GET /sc-api/v1/dashboard (no auth) ==" >> $R
+          curl -s -D - -o /dev/null --max-time 60 $U/sc-api/v1/dashboard | tr -d '\r' | grep -iE "^(HTTP|cache-control|content-type|x-content)" >> $R
+          cat $R
+      - name: Repository browser tests
+        shell: bash {0}
+        run: |
+          R=analysis/audit2.txt
+          pip install -r requirements.txt pytest playwright > /dev/null 2>&1
+          python -m playwright install --with-deps chromium > install.log 2>&1
+          echo "== browser_tests (repository's own Playwright tests) ==" >> $R
+          ls browser_tests >> $R 2>&1
+          timeout 900 python -m pytest browser_tests -q -p no:cacheprovider --maxfail=30 2>&1 | tail -45 >> $R
+          tail -50 $R
+      - name: Publish result to a separate branch
+        if: always()
+        shell: bash {0}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B analysis-excerpt
+          git add -f analysis/audit2.txt
+          git commit -m "Audit result 2"
+          git push -f origin analysis-excerpt
