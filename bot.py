@@ -1297,7 +1297,7 @@ def _sc_build_report(snapshot, kind, fmt):
             writer.writerow([safe(cell) for cell in row])
         if not only:
             writer.writerow([])
-    return base + ".csv", ("\\ufeff" + buffer.getvalue()).encode("utf-8"), f"🧾 {title} hisoboti (CSV)"
+    return base + ".csv", ("\ufeff" + buffer.getvalue()).encode("utf-8"), f"🧾 {title} hisoboti (CSV)"
 
 def _sc_send_document(chat_id, filename, content, caption):
     """Send a file to one Telegram chat through the Bot API (stdlib only, runs in the HTTP thread)."""
