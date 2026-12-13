@@ -986,7 +986,7 @@ def _active_draft_for_sku(data: dict[str, Any], sku: Any, today: date | None = N
 
 
 def _duplicate_draft_audit(data: dict[str, Any]) -> list[list[Any]]:
-    """Read-only audit: report duplicate draft groups without mutating stored orders."""
+    """Read-only audit: exact duplicate draft groups, including dates for manual review."""
     groups: dict[tuple[Any, ...], list[dict[str, Any]]] = {}
     for order in data.get("orders", []):
         if str(order.get("status", "")).casefold() != "draft":
@@ -996,7 +996,8 @@ def _duplicate_draft_audit(data: dict[str, Any]) -> list[list[Any]]:
                round(_safe_num(order.get("unit_price")), 2),
                str(order.get("expected_date") or ""))
         groups.setdefault(key, []).append(order)
-    rows = [["SKU", "Saqlanadigan buyurtma", "Dublikat nomzodi", "Miqdor", "Narx", "Sana", "Izoh"]]
+    rows = [["SKU", "Asosiy buyurtma", "Dublikat nomzodi", "Miqdor", "Narx", "Kutilgan sana",
+             "Asosiy yaratilgan vaqt", "Dublikat yaratilgan vaqt", "Tekshiruv"]]
     for key, items in groups.items():
         if len(items) < 2:
             continue
@@ -1005,7 +1006,31 @@ def _duplicate_draft_audit(data: dict[str, Any]) -> list[list[Any]]:
         for duplicate in items[1:]:
             rows.append([key[0], keeper.get("id", ""), duplicate.get("id", ""),
                          _report_num(key[2]), _money_value(key[3]), key[4],
-                         "Faqat audit; avtomatik o‘chirilmaydi"])
+                         keeper.get("created_at", ""), duplicate.get("created_at", ""),
+                         "Qo‘lda tekshiring; avtomatik o‘chirilmaydi"])
+    return rows
+
+
+def _overdue_draft_audit(data: dict[str, Any], today: date | None = None) -> list[list[Any]]:
+    """Read-only list of expired, unsubmitted drafts; cancellation remains a user action."""
+    products = data.get("products", {})
+    suppliers = data.get("suppliers", {})
+    rows = [["Buyurtma ID", "SKU", "Mahsulot", "Yetkazib beruvchi", "Miqdor", "Birlik",
+             "Birlik narxi", "Kutilgan sana", "Yaratilgan vaqt", "Tavsiya"]]
+    for order in sorted(data.get("orders", []), key=lambda x: (str(x.get("expected_date") or ""), str(x.get("id") or ""))):
+        if not _is_overdue_draft(order, today):
+            continue
+        sku = str(order.get("sku") or "")
+        product = products.get(sku, {})
+        supplier = suppliers.get(str(order.get("supplier_id") or ""), {})
+        rows.append([
+            order.get("id", ""), sku, product.get("name", sku),
+            supplier.get("name", order.get("supplier_id", "")),
+            _report_num(order.get("quantity")), product.get("unit", ""),
+            _money_value(order.get("unit_price")), order.get("expected_date", ""),
+            order.get("created_at", ""),
+            "Yuborilmagan; tekshirib, kerak bo‘lsa bekor qiling",
+        ])
     return rows
 
 
@@ -1117,8 +1142,10 @@ def _report_tables(data: dict[str, Any]) -> dict[str, list[list[Any]]]:
             _report_num(cover) if cover is not None else "", stockout_date,
             _report_num(metric.get("recommended_purchase_quantity")) if metric.get("recommended_purchase_quantity") is not None else ""])
     duplicate_rows = _duplicate_draft_audit(data)
+    overdue_draft_rows = _overdue_draft_audit(data)
     return {"Dashboard": summary, "Diqqat talab qiladi": action_rows, "Ma’lumot sifati": quality_rows,
-            "Dublikat auditi": duplicate_rows, "Mahsulotlar": product_rows, "Yetkazuvchilar": supplier_rows, "Buyurtmalar": order_rows,
+            "Dublikat auditi": duplicate_rows, "Eskirgan draftlar": overdue_draft_rows,
+            "Mahsulotlar": product_rows, "Yetkazuvchilar": supplier_rows, "Buyurtmalar": order_rows,
             "Transport": shipment_rows, "Risklar": risk_rows, "Talab tarixi": demand_rows,
             "Ishlab chiqarish": scenario_rows, "Prognoz": forecast_rows}
 
