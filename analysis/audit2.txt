@@ -1,0 +1,13 @@
+== headers of GET /supply-chain ==
+HTTP/2 200 
+content-type: text/html; charset=utf-8
+cache-control: no-store
+== headers of GET /sc-api/v1/dashboard (no auth) ==
+HTTP/2 401 
+content-type: application/json; charset=utf-8
+cache-control: no-store
+x-content-type-options: nosniff
+== browser_tests (repository's own Playwright tests) ==
+test_mini_app_browser.py
+.......                                                                  [100%]
+7 passed in 3.69s
