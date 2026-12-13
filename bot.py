@@ -34,6 +34,7 @@ import supply_chain_tenants as sc_tenants
 import supply_chain_telegram_tenants as sc_telegram_tenants
 import supply_chain_persistence as sc_persistence
 import supply_chain_mini_app_import as sc_import
+import supply_chain_reports as sc_reports
 import october_plus
 import scm_arena
 import class_session
@@ -1263,18 +1264,22 @@ _SC_REPORT_TITLES = {"inventory": "Ombor", "orders": "Xarid", "shipments": "Logi
 
 
 def _sc_build_report(snapshot, kind, fmt):
-    """Build one Supply Chain report file: returns (filename, bytes, caption)."""
+    """Build one Supply Chain report file using the readable report builders."""
     snapshot = supply_chain._normalize_snapshot(copy.deepcopy(snapshot))
     only = _SC_REPORT_SHEETS[kind]
     title = _SC_REPORT_TITLES[kind]
     stamp = datetime.now().strftime("%Y%m%d-%H%M")
     base = f"supply-chain-{kind}-{stamp}"
-    if fmt == "xlsx":
-        return base + ".xlsx", supply_chain._xlsx_bytes(snapshot, only), f"📊 {title} hisoboti (Excel)"
-    if fmt == "pdf":
-        return base + ".pdf", supply_chain._pdf_bytes(snapshot, only), f"📄 {title} hisoboti (PDF)"
-    import csv
     tables = supply_chain._report_tables(snapshot)
+    if fmt == "xlsx":
+        selected = {name: rows for name, rows in tables.items() if not only or name in only}
+        content = sc_reports.build_xlsx(selected)
+        return base + ".xlsx", content, f"📊 {title} hisoboti (Excel)"
+    if fmt == "pdf":
+        company = str(snapshot.get("company_name") or snapshot.get("name") or "Navyblue")
+        content = sc_reports.build_pdf(tables, kind, company)
+        return base + ".pdf", content, f"📄 {title} hisoboti (PDF)"
+    import csv
     buffer = io.StringIO()
     writer = csv.writer(buffer)
 
@@ -1292,8 +1297,7 @@ def _sc_build_report(snapshot, kind, fmt):
             writer.writerow([safe(cell) for cell in row])
         if not only:
             writer.writerow([])
-    return base + ".csv", ("\ufeff" + buffer.getvalue()).encode("utf-8"), f"🧾 {title} hisoboti (CSV)"
-
+    return base + ".csv", ("\\ufeff" + buffer.getvalue()).encode("utf-8"), f"🧾 {title} hisoboti (CSV)"
 
 def _sc_send_document(chat_id, filename, content, caption):
     """Send a file to one Telegram chat through the Bot API (stdlib only, runs in the HTTP thread)."""
