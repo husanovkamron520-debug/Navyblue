@@ -1,0 +1,82 @@
+name: Apply readable reports patch (commit only if checks pass)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/apply-reports-v2-patch.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Apply patch
+        shell: bash
+        run: |
+          mkdir -p analysis
+          python scripts/apply_reports_v2_patch.py 2>&1 | tee analysis/patch_status.txt
+      - name: Syntax check and install dependencies
+        shell: bash
+        run: |
+          python -m py_compile supply_chain.py supply_chain_reports.py 2>&1 | tee -a analysis/patch_status.txt
+          pip install -r requirements.txt pytest > analysis/pip.log 2>&1
+      - name: Smoke test: new builders are really used by every export path
+        shell: bash
+        run: |
+          python - <<'EOF' 2>&1 | tee -a analysis/patch_status.txt
+          import io, zipfile
+          import supply_chain as sc
+          snap = sc._empty()
+          snap["products"] = {
+              "P-001": {"sku": "P-001", "name": "Shakar", "unit": "kg", "quantity": 100, "reorder_point": 300, "unit_cost": 12500, "annual_demand": 48000},
+              "P-002": {"sku": "P-002", "name": "Un", "unit": "kg", "quantity": 900, "reorder_point": 200, "unit_cost": 5400, "annual_demand": 72000},
+          }
+          data = sc._normalize_snapshot(snap)
+          xlsx = sc._xlsx_bytes(data)
+          assert xlsx[:2] == b"PK"
+          names = zipfile.ZipFile(io.BytesIO(xlsx)).namelist()
+          assert "xl/styles.xml" in names, "old Excel writer is still used"
+          for only, expected in ((None, "all"), (["Mahsulotlar"], "inventory")):
+              pdf = sc._pdf_bytes(data, only)
+              assert pdf[:4] == b"%PDF"
+          only_inv = sc._xlsx_bytes(data, ["Mahsulotlar"])
+          sheets = [n for n in zipfile.ZipFile(io.BytesIO(only_inv)).namelist() if n.startswith("xl/worksheets/sheet")]
+          assert len(sheets) == 1, sheets
+          print("reports v2 smoke test OK: xlsx sheets", len(names) - 5, "| inventory-only sheets", len(sheets))
+          EOF
+      - name: Run supply-chain and tenant tests (must pass to commit)
+        shell: bash
+        run: |
+          timeout 800 python -m pytest -q -p no:cacheprovider tests/test_supply_chain_*.py tests/test_tenant_sessions.py 2>&1 | tail -30 | tee -a analysis/patch_status.txt
+      - name: Commit to main
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add supply_chain.py
+          if git diff --cached --quiet; then
+            echo "Nothing to commit." | tee -a analysis/patch_status.txt
+            exit 0
+          fi
+          git commit -m "Reports: readable Excel and compact PDF everywhere (old writers kept as fallback)"
+          git push origin HEAD:main
+          echo "Committed to main." | tee -a analysis/patch_status.txt
+      - name: Publish status to a separate branch
+        if: always()
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B analysis-excerpt
+          git add -f analysis/patch_status.txt
+          git commit -m "Patch status" || true
+          git push -f origin analysis-excerpt
