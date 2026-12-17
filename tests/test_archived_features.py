@@ -34,6 +34,13 @@ class ArchivedFeatureTests(unittest.TestCase):
             self.assertIn("BTN_CROSS", menu)
             self.assertNotIn("BTN_TASK", menu)
 
+    def test_crossword_topic_is_routed_before_supply_chain_text_handler(self):
+        priority = BOT_SOURCE.index('for _priority_flag in ("_cw_wait", "_ppt_wait"):')
+        supply_handler = BOT_SOURCE.index("if await supply_chain.on_text_handler()(update, context):")
+        self.assertLess(priority, supply_handler)
+        self.assertIn("await _cw_ask_count(update.message, context, _topic)", BOT_SOURCE)
+        self.assertIn("await _cw_generate_and_send(update.message, context, _topic, _count)", BOT_SOURCE)
+
     def test_museum_is_not_registered_as_an_active_bot_feature(self):
         self.assertNotIn("museum.install(app)", BOT_SOURCE)
         self.assertNotIn("museum.on_text(update, context, text, _is_btn)", BOT_SOURCE)
