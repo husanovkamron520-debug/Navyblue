@@ -2959,6 +2959,7 @@ def teacher_menu(chat_id=None):
         [class_session.BTN_SESSION_START, class_session.BTN_SESSION_REPORT],
         [scm_arena.BTN_ARENA_RESULTS],
         [BTN_SLIDE],
+        [BTN_CROSS],
         [BTN_REFERAT, BTN_TESTF],
         [BTN_MAQOLA, BTN_TEZIS],
         [BTN_GLOS, BTN_CASEW],
@@ -2980,6 +2981,7 @@ def student_menu(chat_id=None):
         [scm_arena.BTN_ARENA],
         [BTN_START_CASE],
         [BTN_SLIDE],
+        [BTN_CROSS],
         [BTN_REFERAT, BTN_TESTF],
         [BTN_MAQOLA, BTN_TEZIS],
         [BTN_GLOS, BTN_CASEW],
@@ -13133,6 +13135,14 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if time.time() - _w[1] < 1800 and await _dg_on_text(update.message, context, text):
             return
         context.user_data.pop("_dg_wait", None)
+    if text == BTN_CROSS:
+        context.user_data.pop("_ppt_wait", None)
+        context.user_data["_cw_wait"] = time.time()
+        await update.message.reply_text(
+            "🧩 Krossvord mavzusini yozing.\nMasalan: Ombor va inventar nazorati\n"
+            "Nechta so'z kerakligini keyin tanlaysiz. Word fayli va javobli variant ham beriladi."
+        )
+        return
     if text == BTN_SLIDE:
         context.user_data.pop("_ref_wait", None)
         context.user_data.pop("_cw_wait", None)
@@ -13179,7 +13189,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data.pop("_ppt_cover_wait", None)
             await _ppt_cover_run(update.message, context, _ppt_cover_parse(text))
             return
-    for _flag in ("_ppt_wait",):
+    for _flag in ("_ppt_wait", "_cw_wait"):
         _wait = context.user_data.get(_flag)
         if not _wait:
             continue
@@ -15575,6 +15585,8 @@ def main():
     app.add_handler(CommandHandler("cancel", telegram_registration_cancel, filters=filters.ChatType.PRIVATE))
     app.add_handler(CallbackQueryHandler(telegram_registration_start, pattern=r"^sc14_register$"))
     app.add_handler(CommandHandler(["musobaqa", "competition"], competition_command, filters=filters.ChatType.PRIVATE))
+    app.add_handler(CommandHandler("krossvord", crossword_command, filters=filters.ChatType.PRIVATE))
+    app.add_handler(CallbackQueryHandler(cw_callback, pattern=r"^cw:"))
     app.add_handler(CommandHandler("october", october_command, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler(["vazifalar", "todo"], october_tasks_command, filters=filters.ChatType.PRIVATE))
     app.add_handler(CommandHandler("eslatmalar", october_tasks_command, filters=filters.ChatType.PRIVATE))
