@@ -13093,6 +13093,38 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if text == BTN_SUPPLY:
         await supply_chain.open_supply(update, context)
         return
+
+    # Dedicated creation flows must receive their topic before Supply Chain's
+    # broad text handler can interpret it as an inventory/document command.
+    for _priority_flag in ("_cw_wait", "_ppt_wait"):
+        _priority_wait = context.user_data.get(_priority_flag)
+        if not _priority_wait:
+            continue
+        if text in (BTN_EDU, BTN_EDU_BACK, BTN_MAIN_MENU) or time.time() - _priority_wait > 600:
+            context.user_data.pop(_priority_flag, None)
+            continue
+        if text and not text.startswith("/"):
+            context.user_data.pop(_priority_flag, None)
+            if _priority_flag == "_cw_wait":
+                _topic, _count = _parse_cw_request(text)
+                if _topic:
+                    if _count is None:
+                        await _cw_ask_count(update.message, context, _topic)
+                    else:
+                        await _cw_generate_and_send(update.message, context, _topic, _count)
+                else:
+                    await update.message.reply_text("🧩 Krossvord mavzusini qayta yozing.")
+                return
+            _topic, _count = _parse_ppt_request(text)
+            if _topic:
+                if _count is None:
+                    await _ppt_ask_count(update.message, context, _topic)
+                else:
+                    await _ppt_cover_ask(update.message, context, _topic, _count)
+            else:
+                await update.message.reply_text("📊 Prezentatsiya mavzusini qayta yozing.")
+            return
+
     if await supply_chain.on_text_handler()(update, context):
         return
     if text == BTN_REFERAT:
