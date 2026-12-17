@@ -13188,7 +13188,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
             context.user_data.pop("_ppt_cover_wait", None)
             await _ppt_cover_run(update.message, context, _ppt_cover_parse(text))
             return
-    for _flag in ("_ppt_wait", "_cw_wait"): 
+    for _flag in ("_ppt_wait", "_cw_wait"):
         _wait = context.user_data.get(_flag)
         if not _wait:
             continue
