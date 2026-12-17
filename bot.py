@@ -2981,6 +2981,7 @@ def student_menu(chat_id=None):
         [scm_arena.BTN_ARENA],
         [BTN_START_CASE],
         [BTN_SLIDE],
+        [BTN_CROSS],
         [BTN_REFERAT, BTN_TESTF],
         [BTN_MAQOLA, BTN_TEZIS],
         [BTN_GLOS, BTN_CASEW],
