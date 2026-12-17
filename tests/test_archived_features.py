@@ -7,15 +7,17 @@ BOT_SOURCE = (Path(__file__).resolve().parents[1] / "bot.py").read_text(encoding
 
 
 class ArchivedFeatureTests(unittest.TestCase):
-    def test_crossword_and_puzzle_are_not_exposed_in_active_menus_or_handlers(self):
-        self.assertNotIn("[BTN_SLIDE, BTN_CROSS]", BOT_SOURCE)
-        self.assertNotIn("        [BTN_TASK],", BOT_SOURCE)
-        self.assertNotIn('CommandHandler(["krossvord", "crossword"], crossword_command)', BOT_SOURCE)
-        self.assertNotIn('CallbackQueryHandler(cw_callback, pattern=r"^cw:")', BOT_SOURCE)
+    def test_word_crossword_generator_is_exposed_without_reenabling_puzzle_webapp(self):
+        self.assertIn("[BTN_CROSS]", BOT_SOURCE)
+        self.assertIn('CommandHandler("krossvord", crossword_command, filters=filters.ChatType.PRIVATE)', BOT_SOURCE)
+        self.assertIn('CallbackQueryHandler(cw_callback, pattern=r"^cw:")', BOT_SOURCE)
+        self.assertIn('for _flag in ("_ppt_wait", "_cw_wait")', BOT_SOURCE)
+        self.assertIn("def _cw_make_docx(", BOT_SOURCE)
+        self.assertIn("from docx import Document", BOT_SOURCE)
         self.assertNotIn("MessageHandler(filters.StatusUpdate.WEB_APP_DATA, puzzle_webapp_data)", BOT_SOURCE)
         self.assertNotIn("cw_match = re.match(", BOT_SOURCE)
 
-    def test_collapsed_menu_removes_legacy_keyboard_and_role_menus_hide_archived_tools(self):
+    def test_collapsed_menu_removes_legacy_keyboard_and_role_menus_expose_only_word_crossword(self):
         tree = ast.parse(BOT_SOURCE)
         functions = {
             node.name: ast.get_source_segment(BOT_SOURCE, node)
@@ -29,7 +31,7 @@ class ArchivedFeatureTests(unittest.TestCase):
         self.assertNotIn("BTN_EDU", collapsed)
         self.assertNotIn("BTN_SUPPLY", collapsed)
         for menu in (teacher, student):
-            self.assertNotIn("BTN_CROSS", menu)
+            self.assertIn("BTN_CROSS", menu)
             self.assertNotIn("BTN_TASK", menu)
 
     def test_museum_is_not_registered_as_an_active_bot_feature(self):
