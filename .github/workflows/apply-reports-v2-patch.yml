@@ -1,5 +1,7 @@
 name: Apply readable reports patch (commit only if checks pass)
 
+# v2 (re-trigger): connect readable report builders to the bot-menu export path
+
 on:
   push:
     branches: [main]
@@ -45,13 +47,13 @@ jobs:
           assert xlsx[:2] == b"PK"
           names = zipfile.ZipFile(io.BytesIO(xlsx)).namelist()
           assert "xl/styles.xml" in names, "old Excel writer is still used"
-          for only, expected in ((None, "all"), (["Mahsulotlar"], "inventory")):
+          for only in (None, ["Mahsulotlar"]):
               pdf = sc._pdf_bytes(data, only)
               assert pdf[:4] == b"%PDF"
           only_inv = sc._xlsx_bytes(data, ["Mahsulotlar"])
           sheets = [n for n in zipfile.ZipFile(io.BytesIO(only_inv)).namelist() if n.startswith("xl/worksheets/sheet")]
           assert len(sheets) == 1, sheets
-          print("reports v2 smoke test OK: xlsx sheets", len(names) - 5, "| inventory-only sheets", len(sheets))
+          print("reports v2 smoke test OK: files in xlsx", len(names), "| inventory-only sheets", len(sheets))
           EOF
       - name: Run supply-chain and tenant tests (must pass to commit)
         shell: bash
