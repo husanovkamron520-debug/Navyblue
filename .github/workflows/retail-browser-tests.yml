@@ -5,7 +5,11 @@ on:
     branches: ["feature/retail-clothing-pilot"]
     paths:
       - "supply_chain_mini_app.html"
+      - "retail_clothing_mini_app.html"
+      - "retail_clothing_http.py"
+      - "supply_chain_catalog.py"
       - "browser_tests/test_mini_app_browser.py"
+      - "browser_tests/test_retail_clothing_app.py"
       - "retail_clothing.py"
       - "bot.py"
       - ".github/workflows/retail-browser-tests.yml"
@@ -38,6 +42,7 @@ jobs:
         run: |
           set -o pipefail
           timeout 300 python -m unittest discover -s browser_tests -p "test_mini_app_browser.py" -v 2>&1 | tee retail-browser-tests.log
+          timeout 300 python -m unittest discover -s browser_tests -p "test_retail_clothing_app.py" -v 2>&1 | tee -a retail-browser-tests.log
       - name: Publish failure log for diagnosis
         if: failure()
         shell: bash
