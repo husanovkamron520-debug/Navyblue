@@ -1695,7 +1695,7 @@
     [["Jami tushum",all.gross_sales],["Chegirmalar",all.discounts],["Qaytarilgan qiymat",all.returns_value],["Sof tushum",all.net_sales],["O‘rtacha chek",all.average_ticket]].forEach(([label,value])=>finance.append(el("div","retail-product-row",label+": "+retailMoney(value||0))));
   }
   function setRetailTab(tab){
-    document.querySelectorAll("[data-retail-section]").forEach(node=>{node.hidden=node.dataset.retailSection!==tab;});
+    document.querySelectorAll("[data-retail-section]").forEach(node=>{node.hidden=node.dataset.retailSection!==tab||node.dataset.retailAllowed==="false";});
     document.querySelectorAll("[data-retail-tab]").forEach(button=>button.classList.toggle("active",button.dataset.retailTab===tab));
   }
   document.querySelectorAll("[data-retail-tab]").forEach(button=>button.addEventListener("click",()=>setRetailTab(button.dataset.retailTab)));
@@ -1727,10 +1727,12 @@
     $("retail-sale-card").hidden=!openingApplied;
     $("retail-stock-in-card").hidden=!openingApplied;
     const canManage=["owner","admin","warehouse"].includes(tenantRole);
-    $("retail-product-form-card").hidden=!canManage;
-    $("retail-opening-card").hidden=!canManage||openingApplied;
-    $("retail-stock-in-card").hidden=!canManage||!openingApplied;
-    $("retail-catalog-card").hidden=false;
+    $("retail-product-form-card").dataset.retailAllowed=String(canManage);
+    $("retail-opening-card").dataset.retailAllowed=String(canManage&&!openingApplied);
+    $("retail-stock-in-card").dataset.retailAllowed=String(canManage&&openingApplied);
+    $("retail-sale-card").dataset.retailAllowed=String(openingApplied);
+    $("retail-returns-card").dataset.retailAllowed=String(openingApplied);
+    $("retail-catalog-card").dataset.retailAllowed="true";
     if(enabled){renderRetail();renderRetailSales();setRetailTab("dashboard");}
   }
   $("retail-refresh").addEventListener("click",()=>loadRetail().catch(e=>$("retail-profile-status").textContent="Yuklash xatosi: "+e.message));
