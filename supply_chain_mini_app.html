@@ -1826,17 +1826,20 @@
     const common={name,parent_sku:enteredParent||parent,unit:$("retail-unit").value,
       unit_cost:$("retail-cost").value,selling_price:$("retail-price").value};
     let payload;
-    if(variantText){
-      const variants=variantText.split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
-        const parts=line.split("|").map(x=>x.trim());
-        if(parts.length!==2||!parts[0]||!parts[1])throw new Error("Har bir variant qatori Rang | O‘lcham formatida bo‘lsin.");
-        const sku=[parent,retailSlug(parts[0]).slice(0,16),retailSlug(parts[1]).slice(0,16)].filter(Boolean).join("-").slice(0,80);
-        return {sku,color:parts[0],size:parts[1]};
-      });
-      payload={...common,variants};
-    }else{
-      payload={...common,sku:manualSku||generatedSku,color,size};
-    }
+    try{
+      if(variantText){
+        const variants=variantText.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+          const parts=line.split("|").map(x=>x.trim());
+          if(parts.length!==2||!parts[0]||!parts[1])throw new Error("Har bir variant qatori Rang | O‘lcham formatida bo‘lsin.");
+          const sku=[parent,retailSlug(parts[0]).slice(0,16),retailSlug(parts[1]).slice(0,16)].filter(Boolean).join("-").slice(0,80);
+          return {sku,color:parts[0],size:parts[1]};
+        });
+        if(!variants.length)throw new Error("Kamida bitta variant kiriting.");
+        payload={...common,variants};
+      }else{
+        payload={...common,sku:manualSku||generatedSku,color,size};
+      }
+    }catch(error){status.textContent=error.message;return;}
     if(!payload.name){status.textContent="Mahsulot nomini kiriting.";return;}
     if(!payload.variants&&!payload.sku){status.textContent="SKU yaratilmadi. Rang va o‘lchamni tekshiring.";return;}
     if(!payload.variants&&!manualSku)$("retail-sku").value=payload.sku;
