@@ -508,7 +508,7 @@
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const $ = id => document.getElementById(id);
   let token = "", page = 1, totalPages = 1, searchTimer = null, currentView = "dashboard";
-  let tenantCompanies = [], tenantCompanyId = "", tenantRole = "", tenantMode = false;
+  let tenantCompanies = [], tenantCompanyId = "", tenantRole = "", tenantMode = false, tenantBusinessType = "supply_chain";
   let inventoryBaseline = null, importVersion = null, importRows = [], importPreviewSeq = 0;
   let inventoryVersion = null, pendingImportOperationId = null, pendingImportFingerprint = null;
   const pendingArchiveOperations = new Map();
