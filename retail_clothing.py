@@ -278,12 +278,17 @@ def apply_return(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
         if qty > remaining:
             raise ValueError(f"Qaytarish miqdori oshib ketdi. Qolgan limit: {remaining}.")
         normalized.append({"sale_line_id": line_id, "sku": line["sku"], "quantity": qty})
+    retail_products = {key: product for key, product in candidate["products"].items()
+                       if isinstance(product, dict) and product.get("retail_item") is True}
+    retail_sku_keys = {str(product.get("sku") or key).casefold(): key
+                       for key, product in retail_products.items()}
+    if any(line["sku"].casefold() not in retail_sku_keys for line in normalized):
+        raise ValueError("Qaytarilayotgan mahsulot Retail katalogida topilmadi.")
     stamp = _now()
     return_id = uuid.uuid4().hex
     for line in normalized:
         if condition == "resalable":
-            key = next((k for k, p in products.items()
-                        if str(p.get("sku") or k).casefold() == line["sku"].casefold()), None)
+            key = retail_sku_keys.get(line["sku"].casefold())
             if key is None:
                 raise ValueError(f"Qaytarilgan mahsulot omborda topilmadi: {line['sku']}.")
             product = candidate["products"][key]
