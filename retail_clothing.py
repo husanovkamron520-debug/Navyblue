@@ -175,7 +175,8 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
     if not isinstance(payload, dict):
         raise ValueError("Inventarizatsiya ma'lumoti noto'g'ri.")
     candidate = _base(snapshot)
-    if candidate.get("opening_inventory") and candidate["opening_inventory"].get("status") == "applied":
+    opening_record = candidate.get("opening_inventory")
+    if isinstance(opening_record, dict) and opening_record.get("status") == "applied":
         raise ValueError("Boshlang'ich inventarizatsiya avval qo'llangan.")
     lines = payload.get("lines")
     if not isinstance(lines, list) or not lines:
@@ -273,7 +274,6 @@ def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
         cost = None if row.get("unit_cost") in (None, "") else _money(row.get("unit_cost"), "Yangi tannarx")
         normalized.append((key, str(retail_products[key].get("sku") or key), qty, cost))
     stamp = _now()
-    movements = []
     received = []
     for key, sku, qty, cost in normalized:
         product = candidate["products"][key]
@@ -295,7 +295,6 @@ def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
             "created_at": stamp,
         }
         candidate["movements"].append(movement)
-        movements.append(movement)
         received.append({"sku": sku, "quantity": qty, "new_quantity": new_qty,
                          "unit_cost": product.get("unit_cost")})
     snapshot.clear()
@@ -322,10 +321,12 @@ def apply_return(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
         raise ValueError("Qaytarish qatorlari noto'g'ri.")
     returned_by_line = {}
     for prior in candidate["returns"]:
-        if str(prior.get("sale_id")) != sale_id:
+        if not isinstance(prior, dict) or str(prior.get("sale_id")) != sale_id:
             continue
         for line in prior.get("lines", []):
-            returned_by_line[line.get("sale_line_id")] = returned_by_line.get(line.get("sale_line_id"), 0) + int(line.get("quantity", 0))
+            if isinstance(line, dict):
+                line_id = line.get("sale_line_id")
+                returned_by_line[line_id] = returned_by_line.get(line_id, 0) + int(line.get("quantity", 0))
     sale_line_lookup = {str(line.get("id")): line for line in sale.get("lines", [])}
     normalized = []
     seen = set()
@@ -390,7 +391,9 @@ def set_retail_profile(snapshot: dict, enabled: bool, actor_id: str = "") -> dic
     if not isinstance(enabled, bool):
         raise ValueError("Retail profil holati noto'g'ri.")
     candidate = _base(snapshot)
-    has_activity = bool(candidate.get("sales") or candidate.get("returns")
+    has_retail_products = any(isinstance(p, dict) and p.get("retail_item") is True
+                              for p in candidate["products"].values())
+    has_activity = bool(has_retail_products or candidate.get("sales") or candidate.get("returns")
                         or candidate.get("opening_inventory"))
     if not enabled and has_activity:
         raise ValueError("Savdo yoki inventarizatsiya boshlanganidan keyin Retail profilini o'chirib bo'lmaydi.")
