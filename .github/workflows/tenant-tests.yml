@@ -19,6 +19,7 @@ on:
       - "tests/test_tenant_sessions.py"
       - "tests/test_supply_chain_owner_boundary.py"
       - "tests/test_supply_chain_telegram_tenants.py"
+      - "tests/test_tenant_staff_management.py"
       - ".github/workflows/tenant-tests.yml"
   pull_request:
     paths:
@@ -54,6 +55,8 @@ jobs:
         run: python -m unittest discover -s tests -p "test_retail_clothing.py" -v
       - name: Run catalog unit and variant tests
         run: python -m unittest discover -s tests -p "test_supply_chain_catalog.py" -v
+      - name: Run tenant staff management tests
+        run: python -m unittest discover -s tests -p "test_tenant_staff_management.py" -v
       - name: Check Mini App JavaScript syntax
         run: |
           python - <<'PY'
