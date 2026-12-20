@@ -1,0 +1,34 @@
+name: Retail Clothing mobile browser tests
+
+on:
+  push:
+    branches: ["feature/retail-clothing-pilot"]
+    paths:
+      - "supply_chain_mini_app.html"
+      - "browser_tests/test_mini_app_browser.py"
+      - "retail_clothing.py"
+      - "bot.py"
+      - ".github/workflows/retail-browser-tests.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supply_chain_mini_app.html"
+      - "browser_tests/test_mini_app_browser.py"
+      - "retail_clothing.py"
+      - "bot.py"
+      - ".github/workflows/retail-browser-tests.yml"
+
+jobs:
+  retail-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Playwright
+        run: python -m pip install playwright
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+      - name: Run Mini App browser tests
+        run: timeout 300 python -m unittest discover -s browser_tests -p "test_mini_app_browser.py" -v
