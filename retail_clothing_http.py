@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import json
 import uuid
+import logging
 
 import retail_clothing
 import supply_chain_tenants as sc_tenants
@@ -20,7 +21,7 @@ POST_PATHS = {
 }
 
 
-def handle_get(handler, parsed):
+def handle_get(handler, parsed, db_request):
     if parsed.path != GET_PATH:
         handler._sc_error("not_found", "Retail API endpoint topilmadi.", 404)
         return
@@ -31,23 +32,17 @@ def handle_get(handler, parsed):
     if context is False:
         return
     try:
-        store = sc_tenants.TenantStore(_db_request_ref(handler))
+        store = sc_tenants.TenantStore(db_request)
         record = store.load_snapshot_record(context["company_id"])
         result = retail_clothing.list_catalog(record["data"])
         result["version"] = record["version"]
         handler._sc_json({"data": result, "meta": {"request_id": uuid.uuid4().hex}, "error": None})
     except Exception:
-        handler.log_error("Retail catalog read failed")
+        logging.exception("Retail catalog read failed")
         handler._sc_error("storage_error", "Retail katalogini yuklab bo'lmadi.", 503)
 
 
-def _db_request_ref(handler):
-    # Handler exposes the server's database adapter through the module-level
-    # callback installed by bot.py; this is assigned during configure().
-    return handler.server.retail_db_request
-
-
-def handle_post(handler, parsed):
+def handle_post(handler, parsed, db_request, db_enabled=True):
     action = POST_PATHS.get(parsed.path)
     if not action:
         handler._sc_error("not_found", "Retail API endpoint topilmadi.", 404)
@@ -58,7 +53,7 @@ def handle_post(handler, parsed):
         return
     if context is False:
         return
-    if not handler.server.retail_db_enabled:
+    if not db_enabled:
         handler._sc_error("storage_unavailable", "Retail pilot uchun Supabase saqlash xizmati kerak.", 503)
         return
     try:
@@ -107,7 +102,7 @@ def handle_post(handler, parsed):
                 return retail_clothing.apply_return(snapshot, payload, str(context["user_id"]))
             raise ValueError("Retail amali topilmadi.")
 
-        store = sc_tenants.TenantStore(_db_request_ref(handler))
+        store = sc_tenants.TenantStore(db_request)
         committed = store.mutate_snapshot(
             context["company_id"], context["user_id"], "inventory.write", mutate,
             expected_version=expected, operation_id=operation_id, request_hash=request_hash,
@@ -132,5 +127,5 @@ def handle_post(handler, parsed):
     except sc_persistence.PersistenceError as exc:
         handler._sc_error("storage_error", str(exc), 503)
     except Exception:
-        handler.log_error("Retail mutation failed")
+        logging.exception("Retail mutation failed")
         handler._sc_error("internal_error", "Retail amalini bajarib bo'lmadi.", 500)
