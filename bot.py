@@ -1556,6 +1556,7 @@ def run_health_server():
                 "/sc-api/v1/retail/products": "create_product",
                 "/sc-api/v1/retail/sales": "sale",
                 "/sc-api/v1/retail/opening-inventory": "opening_inventory",
+                "/sc-api/v1/retail/stock-in": "stock_in",
                 "/sc-api/v1/retail/returns": "return",
             }
             action = path_actions.get(parsed.path)
@@ -1599,6 +1600,8 @@ def run_health_server():
                         return sc_retail.apply_sale(snapshot, payload, actor)
                     if action == "opening_inventory":
                         return sc_retail.apply_opening_inventory(snapshot, payload, actor)
+                    if action == "stock_in":
+                        return sc_retail.apply_stock_in(snapshot, payload, actor)
                     if action == "return":
                         return sc_retail.apply_return(snapshot, payload, actor)
                     raise ValueError("Retail amali noma'lum.")
