@@ -1,5 +1,4 @@
 import unittest
-from urllib.parse import parse_qs, urlparse
 
 import supply_chain_tenants
 
@@ -37,7 +36,7 @@ class TenantStaffManagementTests(unittest.TestCase):
         method, path, _ = self.calls[-1]
         self.assertEqual(method, "GET")
         self.assertIn("company_id=eq.", path)
-        self.assertIn("telegram_user_id%2Crole%2Cstatus%2Cjoined_at", path)
+        self.assertIn("select=telegram_user_id,role,status,joined_at", path)
 
     def test_non_admin_cannot_list_staff(self):
         self.actor_role = "sales"
