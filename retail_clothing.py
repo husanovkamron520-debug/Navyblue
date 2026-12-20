@@ -114,6 +114,8 @@ def apply_sale(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
             raise ValueError("Bir SKU bir sotuvda takrorlangan; miqdorni bitta qatorga jamlang.")
         seen.add(key)
         product = candidate["products"][key]
+        if product.get("retail_item") is not True:
+            raise ValueError(f"Bu mahsulot Retail Clothing katalogiga kiritilmagan: {sku}.")
         if product.get("archived") is True or product.get("is_active") is False:
             raise ValueError(f"Mahsulot faol emas: {product.get('name') or sku}.")
         qty = _quantity(row.get("quantity"))
@@ -193,8 +195,8 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
         if not isinstance(sku, str) or not sku.strip():
             raise ValueError("SKU kiritilmagan.")
         key = lookup.get(sku.strip().casefold())
-        if key is None:
-            raise ValueError(f"Mahsulot topilmadi: {sku}.")
+        if key is None or key not in retail_keys:
+            raise ValueError(f"Retail Clothing mahsuloti topilmadi: {sku}.")
         if key in seen:
             raise ValueError(f"SKU takrorlangan: {sku}.")
         seen.add(key)
@@ -338,6 +340,10 @@ def apply_return(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
         line = sale_line_lookup.get(line_id)
         if line is None or line_id in seen:
             raise ValueError("Sotuv qatori topilmadi yoki takrorlangan.")
+        retail_skus = {str(p.get("sku") or k).casefold() for k, p in candidate["products"].items()
+                       if isinstance(p, dict) and p.get("retail_item") is True}
+        if str(line.get("sku") or "").casefold() not in retail_skus:
+            raise ValueError("Bu sotuv qatori Retail Clothing mahsulotiga tegishli emas.")
         seen.add(line_id)
         qty = _quantity(row.get("quantity"), "Qaytarish miqdori")
         remaining = int(line["quantity"]) - returned_by_line.get(line_id, 0)
