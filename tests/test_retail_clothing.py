@@ -310,6 +310,9 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(dashboard["stock"]["sku_count"], 2)
         self.assertEqual(dashboard["stock"]["units"], 4)
         self.assertEqual(dashboard["best_sellers"][0]["sku"], "DR-BLK-44")
+        self.assertEqual(dashboard["variant_demand"][0]["color"], "Qora")
+        self.assertEqual(dashboard["variant_demand"][0]["size"], "44")
+        self.assertEqual(len(dashboard["slow_movers"]), 2)
 
     def test_catalog_dashboard_deducts_returned_value_from_net_sales(self):
         snapshot = sample_snapshot()
