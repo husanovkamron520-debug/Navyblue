@@ -1,0 +1,43 @@
+test_csv_export_and_print_preview_use_local_fallback (test_mini_app_browser.MiniAppBrowserTests.test_csv_export_and_print_preview_use_local_fallback) ... ok
+test_dashboard_auth_inventory_detail_and_responsive_layout (test_mini_app_browser.MiniAppBrowserTests.test_dashboard_auth_inventory_detail_and_responsive_layout) ... ok
+test_excel_import_requires_explicit_confirmation_and_posts_preview_version (test_mini_app_browser.MiniAppBrowserTests.test_excel_import_requires_explicit_confirmation_and_posts_preview_version) ... ok
+test_excel_workspace_displays_recent_import_history (test_mini_app_browser.MiniAppBrowserTests.test_excel_workspace_displays_recent_import_history) ... ok
+test_local_csv_preview_and_invalid_xlsx_archive_guard (test_mini_app_browser.MiniAppBrowserTests.test_local_csv_preview_and_invalid_xlsx_archive_guard) ... ok
+test_mobile_bottom_sheet_and_dark_mode_contrast (test_mini_app_browser.MiniAppBrowserTests.test_mobile_bottom_sheet_and_dark_mode_contrast) ... ok
+test_navigation_analytics_procurement_and_logistics_render (test_mini_app_browser.MiniAppBrowserTests.test_navigation_analytics_procurement_and_logistics_render) ... ok
+test_retail_profile_product_opening_stock_and_sale_on_mobile (test_mini_app_browser.MiniAppBrowserTests.test_retail_profile_product_opening_stock_and_sale_on_mobile) ... ERROR
+
+======================================================================
+ERROR: test_retail_profile_product_opening_stock_and_sale_on_mobile (test_mini_app_browser.MiniAppBrowserTests.test_retail_profile_product_opening_stock_and_sale_on_mobile)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/home/runner/work/Navyblue/Navyblue/browser_tests/test_mini_app_browser.py", line 270, in test_retail_profile_product_opening_stock_and_sale_on_mobile
+    self.page.locator("#retail-opening-submit").wait_for(state="hidden")
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/playwright/sync_api/_generated.py", line 13847, in wait_for
+    self._sync(
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/playwright/_impl/_sync_base.py", line 125, in _sync
+    return task.result()
+           ^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/playwright/_impl/locator.py", line 959, in wait_for
+    await self._frame._channel.waitForSelector(
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/playwright/_impl/channel_owner.py", line 410, in _mapped
+    return mapper(await awaitable)
+                  ^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/playwright/_impl/channel_owner.py", line 394, in finish
+    raise e from None
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/playwright/_impl/channel_owner.py", line 353, in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/site-packages/playwright/_impl/utils/zones.py", line 58, in run_async
+    return await func()
+           ^^^^^^^^^^^^
+playwright._impl._errors.TimeoutError: Locator.wait_for: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator("#retail-opening-submit") to be hidden
+    64 × locator resolved to visible <button class="retry" type="button" id="retail-opening-submit">Barcha qoldiqlarni tasdiqlash</button>
+
+
+----------------------------------------------------------------------
+Ran 8 tests in 34.427s
+
+FAILED (errors=1)
