@@ -179,7 +179,9 @@
     .retail-opening-row input{width:88px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--white);color:var(--ink);font-size:16px}
     :root.tg-dark .retail-product-row,:root.tg-dark .retail-opening-row{background:#101d2e}
     @media(max-width:420px){.retail-form-grid{grid-template-columns:1fr}.retail-opening-row input{width:76px}}
-  </style>
+  
+  .tenant-members-list{display:grid;gap:10px;margin-top:12px}.tenant-member-row{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--white)}.tenant-member-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.tenant-member-identity{font-weight:650;overflow-wrap:anywhere}.tenant-member-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}.tenant-member-controls select{min-width:0}.tenant-member-controls button{white-space:normal}@media(max-width:560px){.tenant-member-controls{grid-template-columns:1fr 1fr}.tenant-member-controls select{grid-column:1/-1}.tenant-member-controls button{width:100%}}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -619,13 +621,13 @@
       head.append(identity,status);card.append(head);
       const controls=el("div","toolbar tenant-member-controls");
       const role=document.createElement("select");role.setAttribute("aria-label","Xodim roli");
-      tenantMemberRoles.forEach(([value,label])=>role.append(new Option(label,value)));
+      tenantMemberRoles.filter(([value])=>tenantRole!=="admin"||value!=="admin").forEach(([value,label])=>role.append(new Option(label,value)));
       role.value=member.role||"viewer";role.dataset.memberRole=String(member.telegram_user_id);
       const save=el("button","retry","Rolni saqlash");save.type="button";save.dataset.memberSave=String(member.telegram_user_id);
       const toggle=el("button",member.status==="active"?"danger":"retry",member.status==="active"?"Kirishni to‘xtatish":"Qayta faollashtirish");
       toggle.type="button";toggle.dataset.memberStatus=String(member.telegram_user_id);
       toggle.dataset.nextStatus=member.status==="active"?"suspended":"active";
-      if(member.role==="owner"){role.disabled=true;save.disabled=true;toggle.disabled=true;}
+      if(member.role==="owner"||(tenantRole==="admin"&&member.role==="admin")){role.disabled=true;save.disabled=true;toggle.disabled=true;}
       controls.append(role,save,toggle);card.append(controls);root.append(card);
     });
   }
