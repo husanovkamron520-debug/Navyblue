@@ -40,6 +40,10 @@ class MiniAppBrowserTests(unittest.TestCase):
     def setUp(self):
         self.api_calls = []
         self.import_history = []
+        self.enable_retail_tenant = False
+        self.retail_enabled = False
+        self.retail_version = 1
+        self.retail_products = []
         self.context = self.browser.new_context(viewport={"width": 390, "height": 844}, accept_downloads=True)
         self.context.add_init_script("""
             Object.defineProperty(window, "print", {
@@ -71,11 +75,67 @@ class MiniAppBrowserTests(unittest.TestCase):
             route.fulfill(status=200, json={"data": {"token": "browser-test-token"}})
             return
         if path == "/sc-api/v1/tenant/session":
-            route.fulfill(status=200, json={"data": {
-                "companies": [], "selected": None, "session": None}})
+            if self.enable_retail_tenant:
+                payload = json.loads(request.post_data or "{}")
+                if payload.get("company_id"):
+                    route.fulfill(status=200, json={"data": {
+                        "companies": [{"company_id": "company-retail", "role": "owner",
+                                       "sc_companies": {"name": "Retail Pilot"}}],
+                        "selected": {"company_id": "company-retail", "role": "owner"},
+                        "session": {"token": "browser-test-token"}}})
+                else:
+                    route.fulfill(status=200, json={"data": {
+                        "companies": [{"company_id": "company-retail", "role": "owner",
+                                       "sc_companies": {"name": "Retail Pilot"}}],
+                        "selected": None, "session": None}})
+            else:
+                route.fulfill(status=200, json={"data": {
+                    "companies": [], "selected": None, "session": None}})
             return
         if request.headers.get("authorization") != "Bearer browser-test-token":
             route.fulfill(status=401, json={"error": {"message": "Unauthorized"}})
+            return
+
+        if path == "/sc-api/v1/retail/catalog" and request.method == "GET":
+            route.fulfill(status=200, json={"data": {
+                "business_profile": "retail_clothing" if self.retail_enabled else None,
+                "profile_enabled": self.retail_enabled, "currency": "UZS",
+                "items": self.retail_products, "count": len(self.retail_products)},
+                "meta": {"data_version": self.retail_version}})
+            return
+        if request.method == "POST" and path.startswith("/sc-api/v1/retail/"):
+            payload = json.loads(request.post_data or "{}")
+            if path.endswith("/profile"):
+                self.retail_enabled = bool(payload.get("enabled"))
+                result = {"business_profile": "retail_clothing", "currency": "UZS"}
+            elif path.endswith("/products"):
+                row = {"sku": payload["sku"], "name": payload["name"],
+                    "parent_sku": payload.get("parent_sku") or payload["sku"],
+                    "variant_color": payload.get("color") or None,
+                    "variant_size": str(payload.get("size") or "") or None,
+                    "variant_label": " / ".join(x for x in (payload.get("color"), str(payload.get("size") or "")) if x),
+                    "quantity": 0, "unit": "juft" if payload.get("unit") == "juft" else "dona",
+                    "unit_cost": int(payload["unit_cost"]) if payload.get("unit_cost") else None,
+                    "selling_price": int(payload["selling_price"]) if payload.get("selling_price") else None,
+                    "reorder_point": 0}
+                self.retail_products.append(row);result=row
+            elif path.endswith("/opening-inventory"):
+                for line in payload.get("lines", []):
+                    next(x for x in self.retail_products if x["sku"] == line["sku"])["quantity"] = line["counted_quantity"]
+                result = {"status": "applied"}
+            elif path.endswith("/sales"):
+                line = payload["lines"][0]
+                item = next(x for x in self.retail_products if x["sku"] == line["sku"])
+                if line["quantity"] > item["quantity"]:
+                    route.fulfill(status=400, json={"error": {"message": "Omborda yetarli emas"}});return
+                item["quantity"] -= line["quantity"]
+                result = {"total": line["quantity"] * line["unit_price"] - payload.get("discount", 0)}
+            else:
+                route.fulfill(status=404, json={"error": {"message": "Unmocked retail route"}});return
+            self.retail_version += 1
+            route.fulfill(status=200, json={"data": {"data": result,
+                "data_version": self.retail_version, "replayed": False},
+                "meta": {"request_id": "retail-test"}, "error": None})
             return
 
         if request.method == "POST" and path == "/sc-api/v1/inventory/import":
@@ -157,6 +217,36 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#connection").filter(has_text="Ulangan").wait_for(timeout=10000)
         self.page.locator("#kpis .kpi-value").first.wait_for()
         self.page.locator("#kpis .kpi-value").filter(has_not_text="—").first.wait_for(timeout=10000)
+
+    def test_retail_profile_product_opening_stock_and_sale_on_mobile(self):
+        self.enable_retail_tenant = True
+        self._open_app()
+        self.page.get_by_role("button", name="Retail", exact=True).click()
+        self.page.get_by_role("button", name="Retail modulini yoqish").click()
+        self.page.locator("#retail-workspace:not([hidden])").wait_for()
+
+        self.page.locator("#retail-sku").fill("DR-BLK-44")
+        self.page.locator("#retail-name").fill("Ayollar ko‘ylagi")
+        self.page.locator("#retail-parent").fill("DR-01")
+        self.page.locator("#retail-color").fill("Qora")
+        self.page.locator("#retail-size").fill("44")
+        self.page.locator("#retail-cost").fill("80000")
+        self.page.locator("#retail-price").fill("120000")
+        self.page.get_by_role("button", name="Mahsulotni saqlash").click()
+        self.page.get_by_text("DR-BLK-44", exact=False).first.wait_for()
+
+        self.page.locator("#retail-opening-list input[data-sku='DR-BLK-44']").fill("5")
+        self.page.get_by_role("button", name="Barcha qoldiqlarni tasdiqlash").click()
+        self.page.get_by_text("Boshlang‘ich qoldiqlar tasdiqlandi.").wait_for()
+
+        self.page.locator("#retail-sale-sku").select_option("DR-BLK-44")
+        self.page.locator("#retail-sale-qty").fill("2")
+        self.page.get_by_role("button", name="Sotuvni tasdiqlash").click()
+        self.page.get_by_text("Sotuv saqlandi: 240 000 UZS.", exact=False).wait_for()
+        self.assertEqual(self.retail_products[0]["quantity"], 3)
+        self.assertTrue(any(method == "POST" and path == "/sc-api/v1/retail/sales"
+                            for method, path, _query, _auth in self.api_calls))
+        self.assertEqual(self.page.locator("#retail-products-list").locator(".retail-product-row").count(), 1)
 
     def test_dashboard_auth_inventory_detail_and_responsive_layout(self):
         self._open_app()
