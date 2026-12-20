@@ -2102,6 +2102,30 @@ def run_health_server():
                                                 "selected": None, "session": None},
                                        "meta": {"request_id": uuid.uuid4().hex}, "error": None})
                         return
+                    if action == "list_members":
+                        members = tenant_store.list_company_members(
+                            payload.get("company_id"), telegram_user_id)
+                        self._sc_json({"data": {"members": members},
+                                       "meta": {"request_id": uuid.uuid4().hex}, "error": None})
+                        return
+                    if action == "update_member_role":
+                        tenant_store.update_company_member_role(
+                            payload.get("company_id"), telegram_user_id,
+                            payload.get("target_telegram_id"), payload.get("role"))
+                        members = tenant_store.list_company_members(
+                            payload.get("company_id"), telegram_user_id)
+                        self._sc_json({"data": {"members": members},
+                                       "meta": {"request_id": uuid.uuid4().hex}, "error": None})
+                        return
+                    if action == "set_member_status":
+                        tenant_store.set_company_member_status(
+                            payload.get("company_id"), telegram_user_id,
+                            payload.get("target_telegram_id"), payload.get("status"))
+                        members = tenant_store.list_company_members(
+                            payload.get("company_id"), telegram_user_id)
+                        self._sc_json({"data": {"members": members},
+                                       "meta": {"request_id": uuid.uuid4().hex}, "error": None})
+                        return
                     if action == "create_invite":
                         invite = tenant_store.create_invite(
                             payload.get("company_id"), telegram_user_id,
