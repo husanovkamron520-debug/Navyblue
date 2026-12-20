@@ -484,6 +484,7 @@ def list_catalog(snapshot: dict) -> dict:
     return {
         "business_profile": data.get("business_profile"),
         "profile_enabled": data.get("business_profile") == "retail_clothing",
+        "opening_inventory_applied": isinstance(data.get("opening_inventory"), dict) and data["opening_inventory"].get("status") == "applied",
         "currency": "UZS",
         "items": rows,
         "count": len(rows),
