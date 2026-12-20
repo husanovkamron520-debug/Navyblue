@@ -610,7 +610,10 @@
     const selectedCompany=tenantCompanies.find(row=>row.company_id===tenantCompanyId);
     const companyName=selectedCompany?.sc_companies?.name||"Tanlangan korxona";
     $("tenant-company-label").textContent=companyName;
-    $("retail-nav").hidden=tenantBusinessType!=="retail_clothing";
+    const isRetailCompany=tenantBusinessType==="retail_clothing";
+    $("retail-nav").hidden=!isRetailCompany;
+    const dashboardNav=document.querySelector('#app-nav button[data-view="dashboard"]');
+    if(dashboardNav)dashboardNav.hidden=isRetailCompany;
     ["inventory","procurement","analytics","ai","logistics","excel","reports"].forEach(view=>{
       const nav=document.querySelector('#app-nav button[data-view="'+view+'"]');
       if(nav)nav.hidden=tenantBusinessType==="retail_clothing";
@@ -618,7 +621,7 @@
     if(tenantBusinessType==="retail_clothing")switchView("retail");else switchView("dashboard");
     $("tenant-summary-role").textContent=tenantRole;
     $("tenant-summary").hidden=false;$("tenant-management").hidden=true;
-    $("ai-nav").hidden=false;
+    $("ai-nav").hidden=isRetailCompany;
     $("tenant-role").textContent=tenantRole;
     $("tenant-owner-tools").hidden=!(tenantRole==="owner"||tenantRole==="admin");
     $("tenant-migrate").hidden=tenantRole!=="owner";
