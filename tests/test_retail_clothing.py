@@ -274,6 +274,33 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(after["recent_sales"][0]["lines"][0]["returnable_quantity"], 1)
 
 
+
+    def test_catalog_exposes_variant_groups_stock_valuation_alerts_and_movements(self):
+        snapshot = sample_snapshot()
+        retail_clothing.apply_sale(snapshot, {"sale_id": "SALE-AUDIT", "lines": [
+            {"sku": "DR-BLK-44", "quantity": 1, "unit_price": 120000},
+        ]})
+        catalog = retail_clothing.list_catalog(snapshot)
+        self.assertEqual(catalog["count"], 2)
+        self.assertEqual(len(catalog["groups"]), 1)
+        self.assertEqual(catalog["groups"][0]["variant_count"], 2)
+        self.assertEqual(catalog["groups"][0]["total_quantity"], 4)
+        self.assertEqual(catalog["analytics"]["stock_cost_value"], 250000)
+        self.assertEqual(catalog["analytics"]["stock_retail_value"], 0)
+        self.assertEqual(catalog["analytics"]["total_units"], 4)
+        self.assertEqual(catalog["analytics"]["low_count"], 0)
+        self.assertEqual(catalog["recent_movements"][0]["source"], "retail_sale")
+        self.assertEqual(catalog["recent_movements"][0]["sku"], "DR-BLK-44")
+
+    def test_catalog_alerts_use_reorder_point_and_keep_zero_stock_separate(self):
+        snapshot = sample_snapshot()
+        snapshot["products"]["DR-BLK-44"]["reorder_point"] = 3
+        snapshot["products"]["DR-WHT-46"]["quantity"] = 0
+        catalog = retail_clothing.list_catalog(snapshot)
+        self.assertEqual({row["stock_status"] for row in catalog["alerts"]}, {"low", "empty"})
+        self.assertEqual(catalog["analytics"]["low_count"], 1)
+        self.assertEqual(catalog["analytics"]["empty_count"], 1)
+
     def test_stock_in_does_not_guess_average_when_existing_stock_cost_is_unknown(self):
         snapshot = sample_snapshot()
         snapshot["products"]["DR-BLK-44"]["unit_cost"] = None
