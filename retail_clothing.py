@@ -88,6 +88,9 @@ def apply_sale(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     candidate = _base(snapshot)
     if candidate.get("business_profile") != "retail_clothing":
         raise ValueError("Retail Clothing profili yoqilmagan.")
+    if not (isinstance(candidate.get("opening_inventory"), dict)
+            and candidate["opening_inventory"].get("status") == "applied"):
+        raise ValueError("Avval boshlang'ich inventarizatsiyani tasdiqlang.")
     sale_id = str(payload.get("sale_id") or uuid.uuid4().hex).strip()
     if not sale_id or len(sale_id) > 128:
         raise ValueError("Sotuv identifikatori noto'g'ri.")
@@ -317,6 +320,9 @@ def apply_stock_receipt(snapshot: dict, payload: dict, actor_id: str = "") -> di
     candidate = _base(snapshot)
     if candidate.get("business_profile") != "retail_clothing":
         raise ValueError("Retail Clothing profili yoqilmagan.")
+    if not (isinstance(candidate.get("opening_inventory"), dict)
+            and candidate["opening_inventory"].get("status") == "applied"):
+        raise ValueError("Avval boshlang'ich inventarizatsiyani tasdiqlang.")
     sku = payload.get("sku")
     if not isinstance(sku, str) or not sku.strip():
         raise ValueError("SKU kiritilmagan.")
