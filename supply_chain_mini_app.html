@@ -1739,7 +1739,7 @@
       const body=el("div","retail-group-variants");
       variants.forEach(item=>{
         const qty=Number(item.quantity)||0,variant=[item.variant_color,item.variant_size].filter(Boolean).join(" · ");
-        const row=el("div","retail-variant-row"),info=el("div","");
+        const row=el("div","retail-product-row retail-variant-row"),info=el("div","");
         info.append(el("strong","",variant||item.sku));info.append(el("small","",item.sku+" · Tannarx: "+retailMoney(item.unit_cost)+" · Sotuv: "+retailMoney(item.selling_price)));
         const threshold=Number(item.reorder_point)>0?Number(item.reorder_point):2;
         const status=qty===0?"Tugagan":qty<=threshold?"Kam qoldi":"Mavjud";
