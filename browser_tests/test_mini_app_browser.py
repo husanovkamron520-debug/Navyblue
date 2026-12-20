@@ -123,6 +123,13 @@ class MiniAppBrowserTests(unittest.TestCase):
                 for line in payload.get("lines", []):
                     next(x for x in self.retail_products if x["sku"] == line["sku"])["quantity"] = line["counted_quantity"]
                 result = {"status": "applied"}
+            elif path.endswith("/stock-in"):
+                line = payload["lines"][0]
+                item = next(x for x in self.retail_products if x["sku"] == line["sku"])
+                item["quantity"] += line["quantity"]
+                if line.get("unit_cost") not in (None, ""):
+                    item["unit_cost"] = int(line["unit_cost"])
+                result = {"received": [{"sku": line["sku"], "new_quantity": item["quantity"]}]}
             elif path.endswith("/sales"):
                 line = payload["lines"][0]
                 item = next(x for x in self.retail_products if x["sku"] == line["sku"])
@@ -239,12 +246,22 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-opening-list input[data-sku='DR-BLK-44']").fill("5")
         self.page.get_by_role("button", name="Barcha qoldiqlarni tasdiqlash").click()
         self.page.get_by_text("Boshlang‘ich qoldiqlar tasdiqlandi.").wait_for()
+        self.page.locator("#retail-opening-submit").wait_for(state="hidden")
+
+        self.page.locator("#retail-stock-sku").select_option("DR-BLK-44")
+        self.page.locator("#retail-stock-qty").fill("2")
+        self.page.locator("#retail-stock-cost").fill("100000")
+        self.page.get_by_role("button", name="Kirimni saqlash").click()
+        self.page.get_by_text("Kirim saqlandi.", exact=False).wait_for()
+        self.assertEqual(self.retail_products[0]["quantity"], 7)
 
         self.page.locator("#retail-sale-sku").select_option("DR-BLK-44")
         self.page.locator("#retail-sale-qty").fill("2")
+        self.page.get_by_role("button", name="Savatga qo‘shish").click()
+        self.page.get_by_text("Mahsulot savatga qo‘shildi.").wait_for()
         self.page.get_by_role("button", name="Sotuvni tasdiqlash").click()
         self.page.get_by_text("Sotuv saqlandi:", exact=False).wait_for()
-        self.assertEqual(self.retail_products[0]["quantity"], 3)
+        self.assertEqual(self.retail_products[0]["quantity"], 5)
         self.assertTrue(any(method == "POST" and path == "/sc-api/v1/retail/sales"
                             for method, path, _query, _auth in self.api_calls))
         self.assertEqual(self.page.locator("#retail-products-list").locator(".retail-product-row").count(), 1)
