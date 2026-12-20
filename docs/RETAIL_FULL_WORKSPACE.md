@@ -1,81 +1,71 @@
 # Retail Full Workspace — Technical Plan
 
-Status: implementation in progress on `feature/retail-full-workspace`.
-Target: mobile-first clothing retail workspace; UZS; cash and card payments; multiple staff roles; full sales, product, stock and financial analytics.
+Status: implementation on `feature/retail-full-workspace`; PR #106 is open and not deployed.
+Target: mobile-first clothing retail workspace for UZS, with cash/card sales, multiple staff roles, and Retail-only operational/financial analytics.
 
-## Decisions confirmed
+## Confirmed decisions
 - Multiple users per company with role-based access.
 - Payment methods: cash and card.
-- Analytics scope: full operational, product, inventory and financial analysis.
-- Retail remains isolated from Supply Chain business mode and data.
-- No production deploy or production data edits as part of this branch.
+- Full sales, product, inventory and financial analytics.
+- Retail mode is separate from Supply Chain mode and data.
+- No production deployment or production data edits as part of this branch.
 
 ## Navigation
-Retail workspace uses six internal destinations:
-1. Dashboard — today's sales, transactions, active SKUs, inventory cost value, cash/card mix and low-stock warnings.
+1. Dashboard — today's sales, transactions, stock and payment mix.
 2. Sales — multi-line cart, discount, cash/card payment, transaction history and returns.
-3. Products — catalog, model grouping, SKU variants, color, size, physical unit, price and cost.
-4. Stock — one-time opening count, receipts, stock corrections, stock movement history and low-stock review.
-5. Analytics — sales trend, top/slow sellers, category/variant demand, inventory ageing/turnover and financial metrics.
-6. Reports — date-filtered summaries and CSV/Excel/PDF exports.
+3. Products — catalog, model grouping, SKU variants, color, size, unit, price and cost.
+4. Stock — opening count, receipts and stock movements.
+5. Analytics — sales trends, best sellers, variant demand, slow-moving stock and finance.
+6. Reports — currently a workspace destination; complete date-filtered Retail exports remain outstanding.
 
 ## Role model
 - owner: full access and company administration.
-- admin: operational access and staff invitations, except owner-only actions.
-- warehouse: catalog and stock management; no sales/payment reporting changes.
-- sales: read product availability, create sales and returns, read permitted sales reports; cannot edit catalog, opening stock or receipts.
+- admin: operational access and staff invitations, subject to owner-only restrictions.
+- warehouse: catalog and stock management.
+- sales: read product availability and create sales/returns; cannot edit catalog or stock.
 - viewer: read-only access.
-- Role authorization is enforced server-side using live membership lookup; hiding UI controls is only a usability measure.
-
-The `sales` role is intentionally least-privilege: `inventory.read`, `retail.sales.write`, and `reports.read`. The new SQL migration extends role constraints and invitation validation without changing existing memberships.
+- Server-side permission checks are authoritative; hiding UI controls is only a usability measure.
+- `sales` is least-privilege: `inventory.read`, `retail.sales.write`, `reports.read`.
 
 ## Payment and accounting rules
-- A sale records exactly one payment method: `cash` or `card`.
-- Sale totals are persisted in the tenant snapshot with the payment method.
+- New sales persist exactly one payment method: `cash` or `card`.
+- Historical sales without a recorded payment method are classified as `unknown`, never assumed to be cash.
 - Gross sales, discounts, returns and net sales are separate measures.
-- Net sales deduct returned value; returns must reference original sale lines.
-- Gross margin is shown only when cost data is available. Missing cost is never guessed.
-- Cash/card breakdown is based on completed sale payment method; later refund handling must be separately represented before calling it cash received.
-- Stock value uses SKU on-hand quantity multiplied by the stored unit cost; the valuation method is disclosed.
+- Net sales deduct returned line value.
+- Gross profit/margin are shown only when cost coverage is complete; missing costs are not guessed.
+- Dashboard day boundaries use Asia/Tashkent local time.
 
 ## Analytics definitions
-- Net sales = completed sale totals minus returned line value.
-- Average ticket = net sales / completed transaction count (clearly labelled as a simple average).
-- Inventory value = sum(on-hand quantity × unit cost) for active Retail SKUs with known cost.
-- Low stock = on-hand quantity at or below a configured reorder point; SKUs with no reorder point are not classified as low.
-- Best sellers are ranked by units sold, with revenue as a tie-breaker.
-- All charts must use the same selected date range and tenant scope.
-- Daily and monthly boundaries must use Asia/Tashkent local time.
-- Historical data must remain immutable; corrections are new audited operations.
+- Net sales = completed Retail sale totals minus returned line value.
+- Average ticket = net sales / completed Retail transactions.
+- Inventory value uses on-hand quantity × known unit cost.
+- Best sellers are ranked by quantity, then revenue.
+- Variant demand groups sold quantities and revenue by color and size.
+- Slow movers are identified using last sale date, with no-sale history shown distinctly.
+- Retail metrics exclude Supply Chain-only SKUs.
 
 ## Data integrity and persistence
 - Reuse the existing company-scoped versioned snapshot and compare-and-swap commit.
-- Every write carries expected version and idempotency operation ID.
-- Reads and writes are always scoped by authenticated company context.
-- Do not accept company ID or role as authorization from browser payload.
-- Dashboard and analytics derive from the full snapshot, not the limited recent-sales list.
-- Preserve Supply Chain product records and all existing tenant snapshots.
-- Before rollout, verify save/reload, cross-user concurrency, duplicate submission, tenant isolation and Supply Chain regression.
+- Every write carries an expected version and idempotency operation ID.
+- Company and actor context are derived server-side; browser-supplied company IDs or roles are not authorization.
+- Dashboard/analytics derive from the full tenant snapshot, not only recent-sales rows.
+- No Supply Chain product records or tenant snapshots are modified by Retail-specific operations.
 
-## Implementation sequence
-1. Backend payment method, dashboard/analytics aggregate payload and least-privilege sales role. (Current branch foundation.)
-2. Retail mobile navigation and dashboard/analytics/report screens.
-3. Date filters, category and variant performance, stock turnover/ageing, cost coverage and margin calculations.
-4. Staff management UX with role descriptions and revocation/suspension controls.
-5. Export formats and end-to-end phone browser tests.
-6. Full regression/security review; draft PR review; apply SQL migration and deploy only after explicit approval.
+## Implemented on this branch
+- Cash/card payment method saved on new sales; historical unknown payments remain unknown.
+- Dashboard aggregates for today/all-time revenue, discounts, returns, net sales, stock, payment totals, best sellers and daily trends.
+- Variant color/size demand and slow-mover datasets.
+- Cost of goods sold and gross profit only when cost coverage is complete.
+- Retail-specific mobile navigation and Dashboard/Analytics screens.
+- Stock CSV export.
+- Least-privilege `sales` role plus SQL migration for role constraints and invite validation.
+- Existing invite creation/redemption flow is available; staff listing, revoke and suspend controls are not yet implemented.
+- Tests cover sales, payments, returns, dashboard metrics, variants, slow movers, and Retail/Supply Chain SKU isolation.
 
-## Current branch implementation
-- Adds cash/card payment method to each new Retail sale.
-- Adds full-snapshot dashboard aggregates for today, all-time sales, stock, payment totals, best sellers and daily trends.
-- Deducts returned sale-line value from net sales.
-- Adds the least-privilege `sales` role and uses `retail.sales.write` for sale/return endpoints.
-- Adds a SQL migration for role constraints and invite RPC validation.
-- Adds Retail internal navigation, dashboard/analytics/report placeholders, and stock CSV export.
-
-## Not yet complete
-- Existing historical sales have no payment method and are currently classified as cash for backward-compatible reporting; this must be labelled as legacy/unknown in the final UI rather than treated as verified cash.
-- Time-zone aware Asia/Tashkent aggregation and date-range filters still need implementation.
-- Gross margin, category analytics, slow movers, size/color demand, stock turnover and full report exports still need implementation.
-- Staff invite/revoke/suspend flow needs retail-focused labels and tests.
-- Full mobile browser and tenant-isolation regression tests remain a delivery gate.
+## Remaining before production rollout
+1. Complete and pass all latest CI checks, including mobile browser and tenant isolation.
+2. Finish staff management: list members, change eligible roles, revoke/suspend access, and test server-side authorization.
+3. Add Retail report date filters and appropriate CSV/Excel/PDF exports.
+4. Review the role migration against the live Supabase schema; apply only after explicit production approval.
+5. Complete mobile and tenant-isolation regression review.
+6. Deploy only after explicit production approval, then verify real save/reload and multi-user concurrency without touching existing Supply Chain data.
