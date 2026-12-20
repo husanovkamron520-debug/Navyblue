@@ -235,6 +235,9 @@
             <button class="retry" id="tenant-invite-create" type="button">Taklif kodi yaratish</button>
           </div>
           <div class="alert" id="tenant-invite-result" hidden></div>
+          <div class="divider"></div>
+          <div class="section-head"><div><strong>Xodimlar</strong><p class="muted">Korxonaga kirish huquqi va rollar</p></div><button class="retry" id="tenant-members-refresh" type="button">Yangilash</button></div>
+          <div id="tenant-members-list" class="tenant-members-list" aria-live="polite"><p class="muted">Xodimlar ro‘yxati yuklanmagan.</p></div>
           <button class="retry" id="tenant-migrate" type="button" hidden>Eski ombor ma’lumotlarini ko‘chirish</button>
         </div>
         <p class="muted" id="tenant-status" aria-live="polite"></p>
@@ -601,6 +604,59 @@
     if(previous&&tenantCompanies.some(row=>row.company_id===previous))picker.value=previous;
     else if(tenantCompanyId)picker.value=tenantCompanyId;
   }
+  const tenantMemberRoles=[
+    ["admin","Administrator"],["warehouse","Ombor xodimi"],["sales","Sotuvchi"],
+    ["purchasing","Xarid mutaxassisi"],["transport","Logistika xodimi"],["viewer","Faqat ko‘rish"]
+  ];
+  function renderTenantMembers(members){
+    const root=$("tenant-members-list");root.replaceChildren();
+    if(!Array.isArray(members)||!members.length){root.append(el("p","muted","Hozircha xodimlar yo‘q."));return;}
+    members.forEach(member=>{
+      const card=el("div","tenant-member-row");
+      const head=el("div","tenant-member-head");
+      const identity=el("div","tenant-member-identity","Telegram ID: "+String(member.telegram_user_id||"—"));
+      const status=el("span",member.status==="active"?"pill success":"pill warning",member.status==="active"?"Faol":"To‘xtatilgan");
+      head.append(identity,status);card.append(head);
+      const controls=el("div","toolbar tenant-member-controls");
+      const role=document.createElement("select");role.setAttribute("aria-label","Xodim roli");
+      tenantMemberRoles.forEach(([value,label])=>role.append(new Option(label,value)));
+      role.value=member.role||"viewer";role.dataset.memberRole=String(member.telegram_user_id);
+      const save=el("button","retry","Rolni saqlash");save.type="button";save.dataset.memberSave=String(member.telegram_user_id);
+      const toggle=el("button",member.status==="active"?"danger":"retry",member.status==="active"?"Kirishni to‘xtatish":"Qayta faollashtirish");
+      toggle.type="button";toggle.dataset.memberStatus=String(member.telegram_user_id);
+      toggle.dataset.nextStatus=member.status==="active"?"suspended":"active";
+      if(member.role==="owner"){role.disabled=true;save.disabled=true;toggle.disabled=true;}
+      controls.append(role,save,toggle);card.append(controls);root.append(card);
+    });
+  }
+  async function loadTenantMembers(){
+    if(!tenantCompanyId||!["owner","admin"].includes(tenantRole))return;
+    const root=$("tenant-members-list");root.textContent="Xodimlar yuklanmoqda…";
+    const data=await tenantAction("list_members",{company_id:tenantCompanyId});
+    renderTenantMembers(data.members||[]);
+  }
+  $("tenant-members-refresh").addEventListener("click",()=>loadTenantMembers().catch(e=>$("tenant-members-list").textContent="Xodimlar yuklanmadi: "+e.message));
+  $("tenant-members-list").addEventListener("click",async event=>{
+    const save=event.target.closest("[data-member-save]"),toggle=event.target.closest("[data-member-status]");
+    if(!save&&!toggle)return;
+    const target=Number((save||toggle).dataset.memberSave||(toggle&&toggle.dataset.memberStatus));
+    if(!Number.isSafeInteger(target)||target<=0)return;
+    const buttons=$("tenant-members-list").querySelectorAll("button");buttons.forEach(b=>b.disabled=true);
+    try{
+      if(save){
+        const role=$("tenant-members-list").querySelector('[data-member-role="'+target+'"]').value;
+        await tenantAction("update_member_role",{company_id:tenantCompanyId,target_telegram_id:target,role});
+        $("tenant-status").textContent="Xodim roli yangilandi.";
+      }else{
+        const status=toggle.dataset.nextStatus;
+        if(!confirm(status==="suspended"?"Ushbu xodimning korxonaga kirishini to‘xtatasizmi?":"Xodim kirishini qayta faollashtirasizmi?"))return;
+        await tenantAction("set_member_status",{company_id:tenantCompanyId,target_telegram_id:target,status});
+        $("tenant-status").textContent=status==="suspended"?"Xodim kirishi to‘xtatildi.":"Xodim qayta faollashtirildi.";
+      }
+      await loadTenantMembers();
+    }catch(error){$("tenant-status").textContent="Xodim sozlamasi saqlanmadi: "+error.message;}
+    finally{$("tenant-members-list").querySelectorAll("button").forEach(b=>b.disabled=false);}
+  });
   async function activateTenantCompany(companyId) {
     if(!companyId)throw new Error("Avval korxonani tanlang.");
     const data=await tenantAction("list",{company_id:companyId});
@@ -625,6 +681,8 @@
     $("tenant-role").textContent=tenantRole;
     $("tenant-owner-tools").hidden=!(tenantRole==="owner"||tenantRole==="admin");
     $("tenant-migrate").hidden=tenantRole!=="owner";
+    if(["owner","admin"].includes(tenantRole))loadTenantMembers().catch(error=>$("tenant-members-list").textContent="Xodimlar yuklanmadi: "+error.message);
+    else $("tenant-members-list").replaceChildren(el("p","muted","Xodimlar boshqaruvi faqat egasi va administrator uchun."));
     $("detail-delete").hidden=!["owner","admin","warehouse"].includes(tenantRole);
     const canWriteInventory=["owner","admin","warehouse"].includes(tenantRole);
     $("excel-file").disabled=!canWriteInventory;$("excel-import-confirm").disabled=true;
