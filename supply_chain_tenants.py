@@ -38,13 +38,14 @@ class TenantOperationConflict(TenantError):
 class TenantStore:
     """Small server-only repository around the existing Supabase REST adapter."""
 
-    ROLES = {"owner", "admin", "warehouse", "purchasing", "transport", "viewer"}
+    ROLES = {"owner", "admin", "warehouse", "purchasing", "transport", "sales", "viewer"}
     WRITE_ROLES = {
         "owner": {"*"},
         "admin": {"*"},
         "warehouse": {"inventory.read", "inventory.write", "movement.write", "reports.read"},
         "purchasing": {"inventory.read", "procurement.read", "procurement.write", "reports.read"},
         "transport": {"inventory.read", "logistics.read", "logistics.write", "reports.read"},
+        "sales": {"inventory.read", "retail.sales.write", "reports.read"},
         "viewer": {"inventory.read", "procurement.read", "logistics.read", "reports.read"},
     }
 
