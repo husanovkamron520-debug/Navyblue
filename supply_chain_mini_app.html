@@ -1680,6 +1680,7 @@
     const pay=$("retail-payment-summary");pay.replaceChildren();
     pay.append(el("div","retail-product-row","Naqd: "+retailMoney(payments.cash||0)));
     pay.append(el("div","retail-product-row","Karta: "+retailMoney(payments.card||0)));
+    if(Number(payments.unknown||0)>0)pay.append(el("div","retail-product-row","Eski sotuvlar — to‘lov turi noma’lum: "+retailMoney(payments.unknown)));
     const low=$("retail-low-stock");low.replaceChildren();
     low.append(el("div",Number(stock.low_stock_count||0)?"alert":"muted",
       Number(stock.low_stock_count||0)?fmt(stock.low_stock_count)+" ta SKU minimal qoldiq chegarasida yoki undan past.":"Minimal qoldiq chegarasida mahsulot yo‘q."));
@@ -1692,7 +1693,8 @@
     (d.best_sellers||[]).forEach(x=>best.append(el("div","retail-product-row",(x.name||x.sku)+" · "+fmt(x.quantity)+" dona · "+retailMoney(x.revenue))));
     if(!(d.best_sellers||[]).length)best.append(el("div","muted","Hozircha sotuvlar yo‘q."));
     const finance=$("retail-finance-summary");finance.replaceChildren();
-    [["Jami tushum",all.gross_sales],["Chegirmalar",all.discounts],["Qaytarilgan qiymat",all.returns_value],["Sof tushum",all.net_sales],["O‘rtacha chek",all.average_ticket]].forEach(([label,value])=>finance.append(el("div","retail-product-row",label+": "+retailMoney(value||0))));
+    [["Jami tushum",all.gross_sales],["Chegirmalar",all.discounts],["Qaytarilgan qiymat",all.returns_value],["Sof tushum",all.net_sales],["Tannarx (COGS)",all.cost_of_goods_sold],["Yalpi foyda",all.gross_profit],["O‘rtacha chek",all.average_ticket]].forEach(([label,value])=>finance.append(el("div","retail-product-row",label+": "+retailMoney(value))));
+    finance.append(el("div","muted",all.cost_coverage_complete?"Tannarx ma’lumotlari to‘liq.":"Ayrim sotuvlarda tannarx yo‘q — yalpi foyda to‘liq hisoblanmagan."));
   }
   function setRetailTab(tab){
     document.querySelectorAll("[data-retail-section]").forEach(node=>{node.hidden=node.dataset.retailSection!==tab||node.dataset.retailAllowed==="false";});
@@ -1730,8 +1732,9 @@
     $("retail-product-form-card").dataset.retailAllowed=String(canManage);
     $("retail-opening-card").dataset.retailAllowed=String(canManage&&!openingApplied);
     $("retail-stock-in-card").dataset.retailAllowed=String(canManage&&openingApplied);
-    $("retail-sale-card").dataset.retailAllowed=String(openingApplied);
-    $("retail-returns-card").dataset.retailAllowed=String(openingApplied);
+    const canSell=["owner","admin","sales"].includes(tenantRole);
+    $("retail-sale-card").dataset.retailAllowed=String(openingApplied&&canSell);
+    $("retail-returns-card").dataset.retailAllowed=String(openingApplied&&canSell);
     $("retail-catalog-card").dataset.retailAllowed="true";
     if(enabled){renderRetail();renderRetailSales();setRetailTab("dashboard");}
   }
