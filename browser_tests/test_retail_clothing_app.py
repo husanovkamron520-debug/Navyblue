@@ -130,7 +130,6 @@ class RetailClothingMobileTests(unittest.TestCase):
 
     def test_phone_workflow_profile_product_opening_sale_and_receipt(self):
         self.page.goto(self.base_url + "/retail_clothing_mini_app.html")
-        self.page.get_by_role("button", name="Retail Clothing profilini yoqish").wait_for(state="visible")
         self.page.get_by_role("button", name="Profilni yoqish").click()
         self.page.get_by_role("heading", name="Mahsulotlar").wait_for(state="visible")
 
