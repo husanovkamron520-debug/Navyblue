@@ -142,6 +142,9 @@ def apply_sale(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
             "line_total": line_total,
         })
     discount = _money(payload.get("discount", 0), "Chegirma")
+    payment_method = str(payload.get("payment_method") or "cash").strip().lower()
+    if payment_method not in {"cash", "card"}:
+        raise ValueError("To'lov turi naqd yoki karta bo'lishi kerak.")
     if discount > subtotal:
         raise ValueError("Chegirma sotuv summasidan oshmasligi kerak.")
     for line in sale_lines:
@@ -167,6 +170,7 @@ def apply_sale(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
         "subtotal": subtotal,
         "discount": discount,
         "total": subtotal - discount,
+        "payment_method": payment_method,
         "lines": sale_lines,
         "created_at": stamp,
         "actor": str(actor_id)[:128],
@@ -546,6 +550,43 @@ def list_catalog(snapshot: dict) -> dict:
             "currency": "UZS",
             "lines": sale_lines,
         })
+    # Dashboard and analytics use the complete tenant snapshot, not just recent sales.
+    today = datetime.now(timezone.utc).date().isoformat()
+    completed_sales = [x for x in sales if isinstance(x, dict) and x.get("status") == "completed"]
+    sale_lines_by_sku = {}
+    for sale in completed_sales:
+        for line in sale.get("lines", []):
+            if not isinstance(line, dict) or str(line.get("sku") or "").casefold() not in retail_skus:
+                continue
+            sku = str(line.get("sku") or "")
+            row = sale_lines_by_sku.setdefault(sku, {"quantity": 0, "revenue": 0, "name": line.get("product_name") or sku})
+            row["quantity"] += int(line.get("quantity", 0) or 0)
+            row["revenue"] += int(line.get("line_total", 0) or 0)
+    gross_sales = sum(int(x.get("subtotal", 0) or 0) for x in completed_sales)
+    discounts = sum(int(x.get("discount", 0) or 0) for x in completed_sales)
+    net_sales = sum(int(x.get("total", 0) or 0) for x in completed_sales)
+    today_sales = [x for x in completed_sales if str(x.get("created_at") or "")[:10] == today]
+    stock_quantity = sum(int(x.get("quantity", 0) or 0) for x in rows)
+    stock_value = sum(int(x.get("quantity", 0) or 0) * int(x.get("unit_cost") or 0) for x in rows)
+    low_stock = [x for x in rows if int(x.get("reorder_point", 0) or 0) > 0
+                 and int(x.get("quantity", 0) or 0) <= int(x.get("reorder_point", 0) or 0)]
+    payment_totals = {"cash": 0, "card": 0}
+    for sale in completed_sales:
+        method = str(sale.get("payment_method") or "cash").lower()
+        if method in payment_totals:
+            payment_totals[method] += int(sale.get("total", 0) or 0)
+    best_sellers = sorted(
+        [{"sku": sku, **value} for sku, value in sale_lines_by_sku.items()],
+        key=lambda x: (x["quantity"], x["revenue"]), reverse=True
+    )[:10]
+    daily = {}
+    for sale in completed_sales:
+        day = str(sale.get("created_at") or "")[:10]
+        if day:
+            point = daily.setdefault(day, {"date": day, "sales": 0, "transactions": 0})
+            point["sales"] += int(sale.get("total", 0) or 0)
+            point["transactions"] += 1
+    daily_sales = [daily[key] for key in sorted(daily)][-30:]
     return {
         "business_profile": data.get("business_profile"),
         "profile_enabled": data.get("business_profile") == "retail_clothing",
@@ -554,4 +595,17 @@ def list_catalog(snapshot: dict) -> dict:
         "items": rows,
         "count": len(rows),
         "recent_sales": recent_sales,
+        "dashboard": {
+            "today": {"revenue": sum(int(x.get("total", 0) or 0) for x in today_sales),
+                      "transactions": len(today_sales),
+                      "items_sold": sum(int(line.get("quantity", 0) or 0) for sale in today_sales
+                                        for line in sale.get("lines", []) if isinstance(line, dict))},
+            "all_time": {"gross_sales": gross_sales, "discounts": discounts, "net_sales": net_sales,
+                         "transactions": len(completed_sales), "returns": len(returns)},
+            "stock": {"sku_count": len(rows), "units": stock_quantity,
+                      "value": stock_value, "low_stock_count": len(low_stock)},
+            "payment_totals": payment_totals,
+            "best_sellers": best_sellers,
+            "daily_sales": daily_sales,
+        },
     }
