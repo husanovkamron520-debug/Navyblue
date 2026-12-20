@@ -257,7 +257,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.get_by_role("button", name="Retail modulini yoqish").click()
         self.page.locator("#retail-workspace:not([hidden])").wait_for()
         self.page.locator("[data-retail-tab='warehouse']").click()
-        self.page.locator("[data-retail-section='warehouse']:not([hidden])").wait_for()
+        self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
 
         self.page.locator("#retail-name").fill("Ayollar ko‘ylagi")
         self.page.locator("#retail-parent").fill("DR-01")
@@ -267,7 +267,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-price").fill("120000")
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
         self.page.locator("#retail-products-list .retail-product-row").filter(has_text="DR-01-QORA-44").wait_for()
-        self.assertTrue(self.page.locator("[data-retail-section='warehouse']").is_visible())
+        self.assertTrue(self.page.locator("[data-retail-section='warehouse']").first.is_visible())
         self.assertFalse(self.page.locator("[data-retail-section='sales']").is_visible())
         self.page.locator("#retail-opening-list input[data-sku='DR-01-QORA-44']").fill("5")
         self.page.get_by_role("button", name="Barcha qoldiqlarni tasdiqlash").click()
