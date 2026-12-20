@@ -252,6 +252,63 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
 
 
 
+def apply_stocktake(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
+    """Apply a partial physical stock count to selected Retail SKU variants."""
+    if not isinstance(payload, dict):
+        raise ValueError("Inventarizatsiya ma'lumoti noto'g'ri.")
+    candidate = _base(snapshot)
+    if candidate.get("business_profile") != "retail_clothing":
+        raise ValueError("Retail Clothing profili yoqilmagan.")
+    if not (isinstance(candidate.get("opening_inventory"), dict)
+            and candidate["opening_inventory"].get("status") == "applied"):
+        raise ValueError("Avval boshlang'ich inventarizatsiyani tasdiqlang.")
+    lines = payload.get("lines")
+    if not isinstance(lines, list) or not 1 <= len(lines) <= 100:
+        raise ValueError("Inventarizatsiyada 1 dan 100 tagacha variant bo'lishi kerak.")
+    retail_products = {key: product for key, product in candidate["products"].items()
+                       if isinstance(product, dict) and product.get("retail_item") is True
+                       and product.get("archived") is not True and product.get("is_active") is not False}
+    lookup = _sku_lookup(retail_products)
+    normalized, seen = [], set()
+    for row in lines:
+        if not isinstance(row, dict):
+            raise ValueError("Inventarizatsiya qatori noto'g'ri.")
+        sku = row.get("sku")
+        if not isinstance(sku, str) or not sku.strip():
+            raise ValueError("SKU kiritilmagan.")
+        key = lookup.get(sku.strip().casefold())
+        if key is None:
+            raise ValueError(f"Retail varianti topilmadi: {sku}.")
+        if key in seen:
+            raise ValueError(f"SKU takrorlangan: {sku}.")
+        seen.add(key)
+        qty = row.get("counted_quantity")
+        if isinstance(qty, bool) or not isinstance(qty, int) or qty < 0:
+            raise ValueError("Sanalgan qoldiq manfiy bo'lmagan butun son bo'lishi kerak.")
+        normalized.append((key, str(retail_products[key].get("sku") or key), qty))
+    stamp = _now()
+    results = []
+    for key, sku, counted in normalized:
+        product = candidate["products"][key]
+        before = _product_quantity(product)
+        diff = counted - before
+        product["quantity"] = counted
+        product["updated_at"] = stamp
+        if diff:
+            candidate["movements"].append({
+                "id": uuid.uuid4().hex, "sku": sku,
+                "type": "in" if diff > 0 else "out", "quantity": abs(diff),
+                "note": "Jismoniy inventarizatsiya tuzatishi",
+                "source": "retail_stocktake", "actor": str(actor_id)[:128],
+                "created_at": stamp,
+            })
+        results.append({"sku": sku, "system_quantity": before,
+                        "counted_quantity": counted, "difference": diff})
+    snapshot.clear()
+    snapshot.update(candidate)
+    return {"counted_variants": len(results), "lines": results, "created_at": stamp}
+
+
 def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     """Receive new clothing stock and update moving-average unit cost."""
     if not isinstance(payload, dict):
@@ -431,12 +488,32 @@ def set_retail_profile(snapshot: dict, enabled: bool, actor_id: str = "") -> dic
 
 
 def apply_product_create(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
-    """Create one SKU-level clothing item; opening stock is entered separately."""
+    """Create one SKU or an atomic set of color/size SKU variants."""
     if not isinstance(payload, dict):
         raise ValueError("Mahsulot ma'lumoti noto'g'ri.")
     candidate = _base(snapshot)
     if candidate.get("business_profile") != "retail_clothing":
         raise ValueError("Avval Retail Clothing profilini yoqing.")
+    variants = payload.get("variants")
+    if variants is not None:
+        if not isinstance(variants, list) or not 1 <= len(variants) <= 100:
+            raise ValueError("Bir mahsulotda 1 dan 100 tagacha rang/o‘lcham varianti bo‘lishi kerak.")
+        common = {key: value for key, value in payload.items() if key not in {"variants", "sku", "color", "size", "variant_color", "variant_size"}}
+        created = []
+        for variant in variants:
+            if not isinstance(variant, dict):
+                raise ValueError("Variant qatori noto‘g‘ri.")
+            one = dict(common)
+            one.update({
+                "sku": variant.get("sku"),
+                "color": variant.get("color", variant.get("variant_color")),
+                "size": variant.get("size", variant.get("variant_size")),
+            })
+            created.append(apply_product_create(candidate, one, actor_id))
+        snapshot.clear()
+        snapshot.update(candidate)
+        return {"parent_sku": created[0]["parent_sku"], "name": created[0]["name"],
+                "created_variants": created, "variant_count": len(created)}
     sku = str(payload.get("sku") or "").strip()
     name = str(payload.get("name") or "").strip()
     if not sku or len(sku) > 80 or not re.fullmatch(r"[A-Za-z0-9._/-]+", sku):
@@ -546,12 +623,85 @@ def list_catalog(snapshot: dict) -> dict:
             "currency": "UZS",
             "lines": sale_lines,
         })
+    # Group SKU variants under one parent model without changing stored product rows.
+    grouped_map = {}
+    for row in rows:
+        parent = row["parent_sku"] or row["sku"]
+        group = grouped_map.setdefault(parent, {
+            "parent_sku": parent, "name": row["name"], "variants": [],
+            "total_quantity": 0, "low_count": 0, "empty_count": 0,
+            "stock_cost_value": 0, "stock_retail_value": 0,
+            "cost_known_units": 0, "price_known_units": 0,
+        })
+        group["variants"].append(row)
+        qty = row["quantity"]
+        group["total_quantity"] += qty
+        threshold = row["reorder_point"] if isinstance(row["reorder_point"], int) and row["reorder_point"] > 0 else 2
+        if qty == 0:
+            group["empty_count"] += 1
+        elif qty <= threshold:
+            group["low_count"] += 1
+        if row["unit_cost"] is not None:
+            try:
+                group["stock_cost_value"] += qty * _money(row["unit_cost"], "Tannarx")
+                group["cost_known_units"] += qty
+            except ValueError:
+                pass
+        if row["selling_price"] is not None:
+            try:
+                group["stock_retail_value"] += qty * _money(row["selling_price"], "Sotuv narxi")
+                group["price_known_units"] += qty
+            except ValueError:
+                pass
+    grouped = sorted(grouped_map.values(), key=lambda x: (x["name"].casefold(), x["parent_sku"].casefold()))
+    for group in grouped:
+        group["variant_count"] = len(group["variants"])
+        group["colors"] = sorted({x["variant_color"] for x in group["variants"] if x["variant_color"]})
+        group["sizes"] = sorted({x["variant_size"] for x in group["variants"] if x["variant_size"]})
+
+    retail_sku_map = {row["sku"].casefold(): row for row in rows}
+    recent_movements = []
+    movements = data.get("movements") if isinstance(data.get("movements"), list) else []
+    for movement in sorted((x for x in movements if isinstance(x, dict)
+                            and str(x.get("sku") or "").casefold() in retail_sku_map),
+                           key=lambda x: str(x.get("created_at") or ""), reverse=True)[:60]:
+        item = retail_sku_map[str(movement.get("sku") or "").casefold()]
+        recent_movements.append({
+            "id": str(movement.get("id") or ""),
+            "sku": item["sku"], "product_name": item["name"],
+            "variant_color": item["variant_color"], "variant_size": item["variant_size"],
+            "type": str(movement.get("type") or ""),
+            "source": str(movement.get("source") or ""),
+            "quantity": movement.get("quantity", 0),
+            "note": str(movement.get("note") or ""),
+            "created_at": str(movement.get("created_at") or ""),
+        })
+
+    low_items = []
+    for row in rows:
+        threshold = row["reorder_point"] if isinstance(row["reorder_point"], int) and row["reorder_point"] > 0 else 2
+        if row["quantity"] <= threshold:
+            low_items.append({**row, "stock_status": "empty" if row["quantity"] == 0 else "low"})
+    analytics = {
+        "stock_cost_value": sum(g["stock_cost_value"] for g in grouped),
+        "stock_retail_value": sum(g["stock_retail_value"] for g in grouped),
+        "cost_known_units": sum(g["cost_known_units"] for g in grouped),
+        "price_known_units": sum(g["price_known_units"] for g in grouped),
+        "total_units": sum(row["quantity"] for row in rows),
+        "variant_count": len(rows),
+        "low_count": sum(1 for row in rows if row["quantity"] > 0 and row["quantity"] <= (row["reorder_point"] if isinstance(row["reorder_point"], int) and row["reorder_point"] > 0 else 2)),
+        "empty_count": sum(1 for row in rows if row["quantity"] == 0),
+    }
     return {
         "business_profile": data.get("business_profile"),
         "profile_enabled": data.get("business_profile") == "retail_clothing",
         "opening_inventory_applied": isinstance(data.get("opening_inventory"), dict) and data["opening_inventory"].get("status") == "applied",
         "currency": "UZS",
         "items": rows,
+        "groups": grouped,
         "count": len(rows),
+        "alerts": low_items,
+        "analytics": analytics,
+        "recent_movements": recent_movements,
         "recent_sales": recent_sales,
     }

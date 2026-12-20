@@ -274,6 +274,76 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(after["recent_sales"][0]["lines"][0]["returnable_quantity"], 1)
 
 
+
+    def test_cycle_stocktake_updates_only_counted_retail_variants_and_records_difference(self):
+        snapshot = sample_snapshot()
+        result = retail_clothing.apply_stocktake(snapshot, {
+            "lines": [{"sku": "DR-BLK-44", "counted_quantity": 1}],
+        }, actor_id="counter")
+        self.assertEqual(result["counted_variants"], 1)
+        self.assertEqual(snapshot["products"]["DR-BLK-44"]["quantity"], 1)
+        self.assertEqual(snapshot["products"]["DR-WHT-46"]["quantity"], 2)
+        self.assertEqual(snapshot["movements"][-1]["source"], "retail_stocktake")
+        self.assertEqual(snapshot["movements"][-1]["quantity"], 2)
+        before = copy.deepcopy(snapshot)
+        with self.assertRaisesRegex(ValueError, "topilmadi"):
+            retail_clothing.apply_stocktake(snapshot, {
+                "lines": [{"sku": "UNKNOWN", "counted_quantity": 4}],
+            })
+        self.assertEqual(snapshot, before)
+
+
+    def test_create_multiple_variants_under_one_parent_is_atomic(self):
+        snapshot = {"products": {}, "movements": []}
+        retail_clothing.set_retail_profile(snapshot, True)
+        result = retail_clothing.apply_product_create(snapshot, {
+            "name": "Futbolka", "parent_sku": "TS-01", "unit": "dona",
+            "variants": [
+                {"sku": "TS-01-BLK-S", "color": "Qora", "size": "S"},
+                {"sku": "TS-01-BLK-M", "color": "Qora", "size": "M"},
+                {"sku": "TS-01-WHT-S", "color": "Oq", "size": "S"},
+            ],
+        })
+        self.assertEqual(result["variant_count"], 3)
+        self.assertEqual(len(retail_clothing.list_catalog(snapshot)["groups"]), 1)
+        self.assertEqual(retail_clothing.list_catalog(snapshot)["groups"][0]["variant_count"], 3)
+        before = copy.deepcopy(snapshot)
+        with self.assertRaisesRegex(ValueError, "kombinatsiyasi"):
+            retail_clothing.apply_product_create(snapshot, {
+                "name": "Futbolka", "parent_sku": "TS-01",
+                "variants": [
+                    {"sku": "TS-01-GRN-S", "color": "Yashil", "size": "S"},
+                    {"sku": "TS-01-BLK-S-2", "color": "Qora", "size": "S"},
+                ],
+            })
+        self.assertEqual(snapshot, before)
+
+    def test_catalog_exposes_variant_groups_stock_valuation_alerts_and_movements(self):
+        snapshot = sample_snapshot()
+        retail_clothing.apply_sale(snapshot, {"sale_id": "SALE-AUDIT", "lines": [
+            {"sku": "DR-BLK-44", "quantity": 1, "unit_price": 120000},
+        ]})
+        catalog = retail_clothing.list_catalog(snapshot)
+        self.assertEqual(catalog["count"], 2)
+        self.assertEqual(len(catalog["groups"]), 1)
+        self.assertEqual(catalog["groups"][0]["variant_count"], 2)
+        self.assertEqual(catalog["groups"][0]["total_quantity"], 4)
+        self.assertEqual(catalog["analytics"]["stock_cost_value"], 330000)
+        self.assertEqual(catalog["analytics"]["stock_retail_value"], 0)
+        self.assertEqual(catalog["analytics"]["total_units"], 4)
+        self.assertEqual(catalog["analytics"]["low_count"], 2)
+        self.assertEqual(catalog["recent_movements"][0]["source"], "retail_sale")
+        self.assertEqual(catalog["recent_movements"][0]["sku"], "DR-BLK-44")
+
+    def test_catalog_alerts_use_reorder_point_and_keep_zero_stock_separate(self):
+        snapshot = sample_snapshot()
+        snapshot["products"]["DR-BLK-44"]["reorder_point"] = 3
+        snapshot["products"]["DR-WHT-46"]["quantity"] = 0
+        catalog = retail_clothing.list_catalog(snapshot)
+        self.assertEqual({row["stock_status"] for row in catalog["alerts"]}, {"low", "empty"})
+        self.assertEqual(catalog["analytics"]["low_count"], 1)
+        self.assertEqual(catalog["analytics"]["empty_count"], 1)
+
     def test_stock_in_does_not_guess_average_when_existing_stock_cost_is_unknown(self):
         snapshot = sample_snapshot()
         snapshot["products"]["DR-BLK-44"]["unit_cost"] = None

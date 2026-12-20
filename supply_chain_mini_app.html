@@ -187,6 +187,22 @@
     .retail-stock-kpi strong{display:block;font-size:20px;margin-top:3px;overflow-wrap:anywhere}
     .retail-stock-controls{display:grid;grid-template-columns:minmax(0,1fr) 130px;gap:8px;margin-top:12px}
     .retail-stock-controls input,.retail-stock-controls select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:15px}
+    .retail-group{border:1px solid var(--line);border-radius:12px;background:var(--white);overflow:hidden}
+    .retail-group summary{list-style:none;display:flex;justify-content:space-between;gap:10px;align-items:center;padding:12px;cursor:pointer}
+    .retail-group summary::-webkit-details-marker{display:none}
+    .retail-group summary strong{display:block;font-size:13px}.retail-group summary small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+    .retail-group-variants{display:grid;gap:7px;padding:0 9px 9px}
+    .retail-variant-row{display:flex;justify-content:space-between;gap:10px;padding:9px;border-radius:9px;background:var(--paper);font-size:12px}
+    .retail-variant-row small{display:block;color:var(--muted);margin-top:3px}
+    .retail-analytics-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}
+    .retail-analytics-tile{padding:11px;border:1px solid var(--line);border-radius:11px;background:var(--paper)}
+    .retail-analytics-tile span{display:block;color:var(--muted);font-size:10px}.retail-analytics-tile strong{display:block;font-size:15px;margin-top:4px;overflow-wrap:anywhere}
+    .retail-history-row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:12px}
+    .retail-history-row small{display:block;color:var(--muted);margin-top:3px}
+    .retail-count-progress{font-size:11px;color:var(--muted);margin:8px 0}
+    :root.tg-dark .retail-group-variants .retail-variant-row,:root.tg-dark .retail-analytics-tile{background:#101d2e}
+    @media(max-width:420px){.retail-analytics-grid{grid-template-columns:1fr 1fr}}
+
     .retail-stock-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
     .retail-stock-tag{display:inline-flex;padding:3px 7px;border-radius:999px;background:#e8eef6;color:#42566e;font-size:10px;font-weight:700}
     .retail-stock-tag.low{background:#fff0d7;color:#94600d}
@@ -332,6 +348,10 @@
             <label>Model kodi (ixtiyoriy)<input id="retail-parent" maxlength="80" placeholder="Masalan: KYL-01"></label>
             <label>Rang<input id="retail-color" maxlength="80" placeholder="Qora"></label>
             <label>O‘lcham<input id="retail-size" maxlength="40" placeholder="44 yoki XL"></label>
+            <label style="grid-column:1/-1">Bir nechta variant (ixtiyoriy)
+              <textarea id="retail-variants" rows="4" placeholder="Qora | S&#10;Qora | M&#10;Oq | S&#10;Oq | M" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font:inherit;font-size:15px"></textarea>
+              <small class="muted">Har bir qatorga Rang | O‘lcham yozing. SKU avtomatik yaratiladi. Bo‘sh qoldirsangiz yuqoridagi bitta variant saqlanadi.</small>
+            </label>
             <label>Birlik<select id="retail-unit"><option value="dona">Dona</option><option value="juft">Juft</option></select></label>
             <label>Tannarx (UZS)<input id="retail-cost" inputmode="numeric" type="number" min="0" step="1" placeholder="90000"></label>
             <label>Sotuv narxi (UZS)<input id="retail-price" inputmode="numeric" type="number" min="0" step="1" placeholder="150000"></label>
@@ -355,10 +375,21 @@
         <div class="card" data-retail-section="warehouse" style="margin-top:12px">
           <div class="chart-title">Boshlang‘ich inventarizatsiya</div>
           <p class="chart-sub">Do‘kondagi barcha variantlarni sanang. Har bir SKU uchun miqdor kiriting; nol ham alohida tasdiqlanadi.</p>
+          <input id="retail-opening-search" type="search" placeholder="Sanash uchun mahsulotni qidirish…" aria-label="Inventarizatsiya qidiruvi" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px;margin:8px 0">
+          <div id="retail-opening-progress" class="retail-count-progress">0 / 0 variant sanaldi</div>
           <div id="retail-opening-list" class="retail-opening-list"></div>
           <button class="retry" id="retail-opening-submit" type="button" style="width:100%;margin-top:12px">Barcha qoldiqlarni tasdiqlash</button>
           <p class="muted" id="retail-opening-status" aria-live="polite"></p>
           <p class="alert" id="retail-opening-done" hidden>Boshlang‘ich inventarizatsiya yakunlangan. Keyingi kirimlarni “Yangi kirim” bo‘limida qayd qiling.</p>
+        </div>
+        <div class="card" id="retail-cycle-count-card" data-retail-section="warehouse" style="margin-top:12px" hidden>
+          <div class="chart-title">Qayta inventarizatsiya</div>
+          <p class="chart-sub">Istalgan variantlarni sanang. Faqat son kiritilgan qatorlar yangilanadi; bo‘sh qatorlar o‘zgarishsiz qoladi.</p>
+          <input id="retail-cycle-search" type="search" placeholder="Mahsulot, rang yoki o‘lchamni qidirish…" aria-label="Inventarizatsiya qidiruvi" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px">
+          <div id="retail-cycle-progress" class="retail-count-progress">0 / 0 variant sanaldi</div>
+          <div id="retail-cycle-list" class="retail-opening-list"></div>
+          <button class="retry" id="retail-cycle-submit" type="button" style="width:100%;margin-top:12px">Sanalgan qoldiqlarni yangilash</button>
+          <p class="muted" id="retail-cycle-status" aria-live="polite"></p>
         </div>
         <div class="card" id="retail-stock-in-card" data-retail-section="incoming" style="margin-top:12px">
           <div class="chart-title">Yangi kirim</div>
@@ -401,6 +432,22 @@
           </div>
           <div id="retail-stock-result-count" class="muted" style="font-size:11px;margin-top:9px"></div>
           <div id="retail-products-list" class="retail-products-list"><div class="muted">Yuklanmoqda…</div></div>
+          <div class="detail-section">
+            <div class="chart-title">Ombordagi pul qiymati</div>
+            <p class="chart-sub">Hisob faqat tannarx yoki sotuv narxi kiritilgan qoldiqlar bo‘yicha. Bu naqd pul emas.</p>
+            <div class="retail-analytics-grid">
+              <div class="retail-analytics-tile"><span>Tannarx bo‘yicha zaxira</span><strong id="retail-value-cost">—</strong></div>
+              <div class="retail-analytics-tile"><span>Sotuv qiymati</span><strong id="retail-value-retail">—</strong></div>
+              <div class="retail-analytics-tile"><span>Jami variant</span><strong id="retail-value-variants">0</strong></div>
+              <div class="retail-analytics-tile"><span>Qoldiq birliklari</span><strong id="retail-value-units">0</strong></div>
+            </div>
+            <p class="muted" id="retail-value-coverage" style="font-size:11px;margin-top:8px"></p>
+          </div>
+          <div class="detail-section">
+            <div class="chart-title">Ombor harakatlari tarixi</div>
+            <p class="chart-sub">Kirim, sotuv, qaytarish va inventarizatsiya bo‘yicha oxirgi 60 ta harakat.</p>
+            <div id="retail-movement-list" class="retail-products-list"><div class="muted">Hozircha harakat yo‘q.</div></div>
+          </div>
         </div>
       </div>
     </section>
@@ -1604,7 +1651,7 @@
     document.querySelectorAll("[data-retail-tab]").forEach(button=>{const active=button.dataset.retailTab===retailActiveTab;button.classList.toggle("active",active);button.setAttribute("aria-current",active?"page":"false");});
   }
   document.querySelectorAll("[data-retail-tab]").forEach(button=>button.addEventListener("click",()=>setRetailTab(button.dataset.retailTab)));
-  let retailVersion=null, retailItems=[];
+  let retailVersion=null, retailItems=[], retailGroups=[], retailMovements=[], retailAnalytics={};
   let retailCart=[], retailSales=[];
   let retailPendingOperation=null;
   const retailMoney=n=>n==null?"—":fmt(n)+" UZS";
@@ -1665,48 +1712,93 @@
     root.append(el("strong","", "Savat jami: "+retailMoney(total)));
   }
   function renderRetailInventoryList(){
-    const list=$("retail-products-list");
-    if(!list)return;
-    list.replaceChildren();
+    const list=$("retail-products-list");if(!list)return;list.replaceChildren();
     const totalUnits=retailItems.reduce((sum,item)=>sum+Math.max(0,Number(item.quantity)||0),0);
-    const lowCount=retailItems.filter(item=>Number(item.quantity)>0&&Number(item.quantity)<=2).length;
+    const lowCount=retailItems.filter(item=>Number(item.quantity)>0&&Number(item.quantity)<=(Number(item.reorder_point)>0?Number(item.reorder_point):2)).length;
     const emptyCount=retailItems.filter(item=>Number(item.quantity)<=0).length;
-    $("retail-kpi-variants").textContent=fmt(retailItems.length);
-    $("retail-kpi-units").textContent=fmt(totalUnits);
-    $("retail-kpi-low").textContent=fmt(lowCount);
-    $("retail-kpi-empty").textContent=fmt(emptyCount);
+    $("retail-kpi-variants").textContent=fmt(retailItems.length);$("retail-kpi-units").textContent=fmt(totalUnits);
+    $("retail-kpi-low").textContent=fmt(lowCount);$("retail-kpi-empty").textContent=fmt(emptyCount);
     const query=String($("retail-stock-search")?.value||"").trim().toLocaleLowerCase();
     const filter=$("retail-stock-filter")?.value||"all";
     const filtered=retailItems.filter(item=>{
-      const qty=Number(item.quantity)||0;
+      const qty=Number(item.quantity)||0,threshold=Number(item.reorder_point)>0?Number(item.reorder_point):2;
       const haystack=[item.name,item.sku,item.variant_color,item.variant_size,item.parent_sku].filter(Boolean).join(" ").toLocaleLowerCase();
       if(query&&!haystack.includes(query))return false;
-      if(filter==="low"&&!(qty>0&&qty<=2))return false;
-      if(filter==="empty"&&qty>0)return false;
-      if(filter==="available"&&qty<=0)return false;
-      return true;
+      if(filter==="low"&&!(qty>0&&qty<=threshold))return false;
+      if(filter==="empty"&&qty>0)return false;if(filter==="available"&&qty<=0)return false;return true;
     });
-    $("retail-stock-result-count").textContent=filtered.length+" / "+retailItems.length+" ta variant";
-    filtered.forEach(item=>{
-      const qty=Number(item.quantity)||0;
-      const variant=[item.variant_color,item.variant_size].filter(Boolean).join(" · ");
-      const row=el("div","retail-product-row"),info=el("div","");
-      info.append(el("strong","",item.name+(variant?" · "+variant:"")));
-      info.append(el("small","",item.sku+" · "+fmt(qty)+" "+(item.unit||"dona")+" · Sotuv: "+retailMoney(item.selling_price)));
-      const tags=el("div","retail-stock-meta");
-      tags.append(el("span","retail-stock-tag",item.variant_color||"Rang ko‘rsatilmagan"));
-      tags.append(el("span","retail-stock-tag",item.variant_size||"O‘lcham ko‘rsatilmagan"));
-      if(qty<=0)tags.append(el("span","retail-stock-tag empty","Tugagan"));
-      else if(qty<=2)tags.append(el("span","retail-stock-tag low","Kam qolgan"));
-      else tags.append(el("span","retail-stock-tag","Mavjud"));
-      info.append(tags);
-      row.append(info,el("strong","",retailMoney(item.unit_cost)));
-      list.append(row);
+    $("retail-stock-result-count").textContent=filtered.length+" / "+retailItems.length+" ta variant · "+new Set(filtered.map(x=>x.parent_sku||x.sku)).size+" ta model";
+    const byParent=new Map();filtered.forEach(item=>{const key=item.parent_sku||item.sku;if(!byParent.has(key))byParent.set(key,[]);byParent.get(key).push(item);});
+    [...byParent.entries()].forEach(([parent,variants])=>{
+      const details=el("details","retail-group");details.open=!!query||filter!=="all"||byParent.size===1;
+      const summary=el("summary",""),left=el("div","");
+      const name=variants[0].name;left.append(el("strong","",name));
+      left.append(el("small","",parent+" · "+variants.length+" variant · "+fmt(variants.reduce((s,x)=>s+(Number(x.quantity)||0),0))+" dona/juft"));
+      const right=el("strong","",variants.some(x=>Number(x.quantity)<=0)?"⚠ Tekshirish":"›");
+      summary.append(left,right);details.append(summary);
+      const body=el("div","retail-group-variants");
+      variants.forEach(item=>{
+        const qty=Number(item.quantity)||0,variant=[item.variant_color,item.variant_size].filter(Boolean).join(" · ");
+        const row=el("div","retail-product-row retail-variant-row"),info=el("div","");
+        info.append(el("strong","",variant||item.sku));info.append(el("small","",item.sku+" · Tannarx: "+retailMoney(item.unit_cost)+" · Sotuv: "+retailMoney(item.selling_price)));
+        const threshold=Number(item.reorder_point)>0?Number(item.reorder_point):2;
+        const status=qty===0?"Tugagan":qty<=threshold?"Kam qoldi":"Mavjud";
+        row.append(info,el("strong","",qty+" "+(item.unit||"dona")+" · "+status));body.append(row);
+      });
+      details.append(body);list.append(details);
     });
-    if(!filtered.length)list.append(el("div","muted",retailItems.length?"Mos mahsulot topilmadi.":"Hozircha mahsulot yo‘q. Ombor bo‘limidan mahsulot qo‘shing."));
+    if(!filtered.length)list.append(el("div","muted",retailItems.length?"Mos mahsulot topilmadi.":"Hozircha mahsulot yo‘q."));
+    const a=retailAnalytics||{};
+    $("retail-value-cost").textContent=Number(a.cost_known_units)>0?retailMoney(a.stock_cost_value):"Ma’lumot yo‘q";
+    $("retail-value-retail").textContent=Number(a.price_known_units)>0?retailMoney(a.stock_retail_value):"Ma’lumot yo‘q";
+    $("retail-value-variants").textContent=fmt(a.variant_count||0);$("retail-value-units").textContent=fmt(a.total_units||0);
+    $("retail-value-coverage").textContent="Tannarxi ma’lum: "+fmt(a.cost_known_units||0)+" dona/juft · Sotuv narxi ma’lum: "+fmt(a.price_known_units||0)+" dona/juft. Yetishmayotgan narxlar 0 deb taxmin qilinmagan.";
+    const history=$("retail-movement-list");history.replaceChildren();
+    const labels={in:"Kirim / qaytarish",out:"Chiqim",return_damaged:"Nuqsonli qaytarish"};
+    (retailMovements||[]).forEach(m=>{
+      const row=el("div","retail-history-row"),info=el("div","");
+      const variant=[m.variant_color,m.variant_size].filter(Boolean).join(" · ");
+      info.append(el("strong","",((m.source==="retail_sale"?"Sotuv":m.source==="opening_inventory"?"Inventarizatsiya":m.source==="retail_return"?"Qaytarish":labels[m.type]||m.type))+" · "+m.product_name+(variant?" · "+variant:"")));
+      info.append(el("small","",m.sku+" · "+String(m.created_at||"").replace("T"," ").slice(0,16)+(m.note?" · "+m.note:"")));
+      row.append(info,el("strong",(m.type==="in"?"+":m.type==="out"?"−":"↩ ")+fmt(m.quantity)));history.append(row);
+    });
+    if(!retailMovements?.length)history.append(el("div","muted","Hozircha harakat yo‘q."));
   }
   $("retail-stock-search").addEventListener("input",renderRetailInventoryList);
   $("retail-stock-filter").addEventListener("change",renderRetailInventoryList);
+  $("retail-opening-search").addEventListener("input",()=>{
+    const q=$("retail-opening-search").value.trim().toLocaleLowerCase();
+    document.querySelectorAll("#retail-opening-list .retail-opening-row").forEach(row=>{row.hidden=!!q&&!row.textContent.toLocaleLowerCase().includes(q);});
+  });
+  function updateRetailCycleProgress(){
+    const inputs=[...$("retail-cycle-list").querySelectorAll("input[data-sku]")];
+    const done=inputs.filter(input=>input.value.trim()!=="").length;
+    $("retail-cycle-progress").textContent=fmt(done)+" / "+fmt(inputs.length)+" variant sanaldi";
+  }
+  $("retail-cycle-search").addEventListener("input",()=>{
+    const q=$("retail-cycle-search").value.trim().toLocaleLowerCase();
+    document.querySelectorAll("#retail-cycle-list .retail-opening-row").forEach(row=>{row.hidden=!!q&&!row.textContent.toLocaleLowerCase().includes(q);});
+  });
+  $("retail-cycle-submit").addEventListener("click",async()=>{
+    const inputs=[...$("retail-cycle-list").querySelectorAll("input[data-sku]")],lines=[];
+    for(const input of inputs){if(input.value.trim()==="")continue;const qty=Number(input.value);
+      if(!Number.isSafeInteger(qty)||qty<0){$("retail-cycle-status").textContent="Qoldiq manfiy bo‘lmagan butun son bo‘lishi kerak.";return;}
+      lines.push({sku:input.dataset.sku,counted_quantity:qty});
+    }
+    if(!lines.length){$("retail-cycle-status").textContent="Avval kamida bitta variantni sanang.";return;}
+    const button=$("retail-cycle-submit");button.disabled=true;$("retail-cycle-status").textContent="Inventarizatsiya saqlanmoqda…";
+    try{const result=await retailPost("/sc-api/v1/retail/stocktake",{lines});
+      const changed=(result.data?.lines||[]).filter(x=>Number(x.difference)!==0).length;
+      $("retail-cycle-status").textContent=lines.length+" ta variant sanaldi; "+changed+" tasida farq topildi. Qoldiq yangilandi.";
+      await loadRetail();
+    }catch(error){$("retail-cycle-status").textContent="Inventarizatsiya saqlanmadi: "+error.message;}
+    finally{button.disabled=false;}
+  });
+  function updateRetailCountProgress(){
+    const inputs=[...$("retail-opening-list").querySelectorAll("input[data-sku]")];
+    const done=inputs.filter(input=>input.value.trim()!=="").length;
+    $("retail-opening-progress").textContent=fmt(done)+" / "+fmt(inputs.length)+" variant sanaldi";
+  }
   function renderRetail(){
     const list=$("retail-products-list"),opening=$("retail-opening-list"),picker=$("retail-sale-sku"),stockPicker=$("retail-stock-sku");
     list.replaceChildren();opening.replaceChildren();picker.replaceChildren(new Option("Mahsulotni tanlang",""));stockPicker.replaceChildren(new Option("Mahsulotni tanlang",""));
@@ -1716,13 +1808,24 @@
       openInfo.append(el("strong","",item.name+(label?" · "+label:"")));
       openInfo.append(el("small","",item.sku+" · "+item.unit));
       const input=el("input","");input.type="number";input.min="0";input.step="1";input.inputMode="numeric";
-      input.dataset.sku=item.sku;input.placeholder="Soni";input.setAttribute("aria-label",item.sku+" sanalgan qoldiq");
+      input.dataset.sku=item.sku;input.placeholder="Soni";input.setAttribute("aria-label",item.sku+" sanalgan qoldiq");input.addEventListener("input",updateRetailCountProgress);
       openRow.append(openInfo,input);opening.append(openRow);
       const option=item.name+(label?" · "+label:"")+" — "+item.sku;
       picker.append(new Option(option,item.sku));stockPicker.append(new Option(option,item.sku));
     });
     if(!retailItems.length){opening.append(el("div","muted","Avval mahsulotlar qo‘shilishi kerak."));}
-    renderRetailInventoryList();
+    renderRetailInventoryList();updateRetailCountProgress();
+    const cycle=$("retail-cycle-list");cycle.replaceChildren();
+    retailItems.forEach(item=>{
+      const label=[item.variant_color,item.variant_size].filter(Boolean).join(" · ");
+      const row=el("div","retail-opening-row"),info=el("div","");
+      info.append(el("strong","",item.name+(label?" · "+label:"")));
+      info.append(el("small","",item.sku+" · Tizimda: "+fmt(item.quantity)+" "+item.unit));
+      const input=el("input","");input.type="number";input.min="0";input.step="1";input.inputMode="numeric";
+      input.dataset.sku=item.sku;input.placeholder="Sanalgan son";input.setAttribute("aria-label",item.sku+" sanalgan son");
+      input.addEventListener("input",updateRetailCycleProgress);row.append(info,input);cycle.append(row);
+    });
+    updateRetailCycleProgress();
     $("retail-opening-submit").disabled=!retailItems.length;
     $("retail-sale-submit").disabled=!retailCart.length;
     $("retail-stock-submit").disabled=!retailItems.length;
@@ -1732,6 +1835,7 @@
     const data=await api("/sc-api/v1/retail/catalog");
     retailVersion=Number(data.data_version||1);
     retailItems=Array.isArray(data.items)?data.items:[];
+    retailGroups=Array.isArray(data.groups)?data.groups:[];retailMovements=Array.isArray(data.recent_movements)?data.recent_movements:[];retailAnalytics=data.analytics||{};
     retailSales=Array.isArray(data.recent_sales)?data.recent_sales:[];
     const enabled=data.profile_enabled===true;
     const openingApplied=data.opening_inventory_applied===true;
@@ -1744,6 +1848,7 @@
     $("retail-opening-list").hidden=openingApplied;
     $("retail-opening-submit").hidden=openingApplied;
     $("retail-opening-done").hidden=!openingApplied;
+    $("retail-cycle-count-card").hidden=!openingApplied;
     $("retail-sale-card").hidden=!openingApplied;
     $("retail-stock-in-card").hidden=!openingApplied;
     if(enabled){renderRetail();renderRetailSales();setRetailTab(retailActiveTab);}
@@ -1762,12 +1867,29 @@
     const enteredParent=$("retail-parent").value.trim();
     const parent=(retailSlug(enteredParent)||retailSlug(name)||("ITEM-"+Date.now().toString(36).toUpperCase())).slice(0,40);
     const generatedSku=[parent,retailSlug(color).slice(0,16),retailSlug(size).slice(0,16)].filter(Boolean).join("-").slice(0,80);
-    const payload={sku:manualSku||generatedSku,name,parent_sku:enteredParent||parent,color,size,
-      unit:$("retail-unit").value,unit_cost:$("retail-cost").value,selling_price:$("retail-price").value};
-    if(!payload.sku||!payload.name){status.textContent="Mahsulot nomini kiriting.";return;}
-    if(!manualSku)$("retail-sku").value=payload.sku;
+    const variantText=$("retail-variants").value.trim();
+    const common={name,parent_sku:enteredParent||parent,unit:$("retail-unit").value,
+      unit_cost:$("retail-cost").value,selling_price:$("retail-price").value};
+    let payload;
+    try{
+      if(variantText){
+        const variants=variantText.split(/\r?\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+          const parts=line.split("|").map(x=>x.trim());
+          if(parts.length!==2||!parts[0]||!parts[1])throw new Error("Har bir variant qatori Rang | O‘lcham formatida bo‘lsin.");
+          const sku=[parent,retailSlug(parts[0]).slice(0,16),retailSlug(parts[1]).slice(0,16)].filter(Boolean).join("-").slice(0,80);
+          return {sku,color:parts[0],size:parts[1]};
+        });
+        if(!variants.length)throw new Error("Kamida bitta variant kiriting.");
+        payload={...common,variants};
+      }else{
+        payload={...common,sku:manualSku||generatedSku,color,size};
+      }
+    }catch(error){status.textContent=error.message;return;}
+    if(!payload.name){status.textContent="Mahsulot nomini kiriting.";return;}
+    if(!payload.variants&&!payload.sku){status.textContent="SKU yaratilmadi. Rang va o‘lchamni tekshiring.";return;}
+    if(!payload.variants&&!manualSku)$("retail-sku").value=payload.sku;
     button.disabled=true;status.textContent="Saqlanmoqda…";
-    try{await retailPost("/sc-api/v1/retail/products",payload);["sku","name","parent","color","size","cost","price"].forEach(k=>$("retail-"+k).value="");status.textContent="Mahsulot qo‘shildi. Boshlang‘ich qoldiqni inventarizatsiyada kiriting.";await loadRetail();}
+    try{const result=await retailPost("/sc-api/v1/retail/products",payload);["sku","name","parent","color","size","cost","price","variants"].forEach(k=>{const node=$("retail-"+k);if(node)node.value="";});status.textContent=(result.data?.variant_count||1)+" ta variant qo‘shildi. Boshlang‘ich qoldiqni inventarizatsiyada kiriting.";await loadRetail();}
     catch(error){status.textContent="Mahsulot saqlanmadi: "+error.message;}
     finally{button.disabled=false;}
   });
