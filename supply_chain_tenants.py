@@ -80,17 +80,20 @@ class TenantStore:
             slug = "company-" + secrets.token_hex(4)
         return slug
 
-    def create_company(self, name: str, owner_telegram_id: int) -> dict:
+    def create_company(self, name: str, owner_telegram_id: int, business_type: str = "supply_chain") -> dict:
         name = str(name or "").strip()
         if not 2 <= len(name) <= 160:
             raise ValueError("Korxona nomi 2–160 belgi bo'lishi kerak.")
         owner_id = self._telegram_id(owner_telegram_id)
+        if business_type not in {"supply_chain", "retail_clothing"}:
+            raise ValueError("Korxona turi noto'g'ri.")
         # A random suffix prevents collisions without exposing internal IDs.
         slug = self._slug(name)[:52] + "-" + secrets.token_hex(4)
         result = self._rpc("sc_create_company", {
             "p_name": name,
             "p_slug": slug,
             "p_owner_telegram_id": owner_id,
+            "p_business_type": business_type,
         })
         if isinstance(result, list):
             result = result[0] if result else None
@@ -103,7 +106,7 @@ class TenantStore:
         query = urlencode({
             "telegram_user_id": "eq." + str(user_id),
             "status": "eq.active",
-            "select": "company_id,role,status,sc_companies(id,name,slug,status)",
+            "select": "company_id,role,status,sc_companies(id,name,slug,status,business_type)",
             "order": "joined_at.asc",
         }, safe=",.*()")
         rows = self._db_request("GET", "sc_company_members?" + query)

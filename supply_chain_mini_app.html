@@ -206,6 +206,8 @@
             <strong>Yangi korxona</strong>
             <p class="muted">Yangi alohida ombor yaratish</p>
             <input id="tenant-company-name" maxlength="160" placeholder="Korxona nomi">
+            <label for="tenant-business-type">Korxona turi</label>
+            <select id="tenant-business-type"><option value="supply_chain">Supply Chain — ombor va logistika</option><option value="retail_clothing">Retail — kiyim do‘koni</option></select>
             <button class="retry" id="tenant-create" type="button">Korxona yaratish</button>
           </div>
           <div class="card">
@@ -506,7 +508,7 @@
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const $ = id => document.getElementById(id);
   let token = "", page = 1, totalPages = 1, searchTimer = null, currentView = "dashboard";
-  let tenantCompanies = [], tenantCompanyId = "", tenantRole = "", tenantMode = false;
+  let tenantCompanies = [], tenantCompanyId = "", tenantRole = "", tenantMode = false, tenantBusinessType = "supply_chain";
   let inventoryBaseline = null, importVersion = null, importRows = [], importPreviewSeq = 0;
   let inventoryVersion = null, pendingImportOperationId = null, pendingImportFingerprint = null;
   const pendingArchiveOperations = new Map();
@@ -574,11 +576,16 @@
     const data=await tenantAction("list",{company_id:companyId});
     if(!data.session?.token||!data.selected)throw new Error("Korxona sessiyasi yaratilmadi.");
     token=data.session.token;tenantCompanyId=data.selected.company_id;
-    tenantRole=data.selected.role||"";tenantMode=true;
+    tenantRole=data.selected.role||"";tenantBusinessType=data.selected.business_type||"supply_chain";tenantMode=true;
     const selectedCompany=tenantCompanies.find(row=>row.company_id===tenantCompanyId);
     const companyName=selectedCompany?.sc_companies?.name||"Tanlangan korxona";
     $("tenant-company-label").textContent=companyName;
-    $("retail-nav").hidden=false;
+    $("retail-nav").hidden=tenantBusinessType!=="retail_clothing";
+    ["inventory","procurement","analytics","ai","logistics","excel","reports"].forEach(view=>{
+      const nav=document.querySelector('#app-nav button[data-view="'+view+'"]');
+      if(nav)nav.hidden=tenantBusinessType==="retail_clothing";
+    });
+    if(tenantBusinessType==="retail_clothing")switchView("retail");else switchView("dashboard");
     $("tenant-summary-role").textContent=tenantRole;
     $("tenant-summary").hidden=false;$("tenant-management").hidden=true;
     $("ai-nav").hidden=false;
@@ -1766,7 +1773,8 @@
     if(name.length<2){$("tenant-status").textContent="Korxona nomini kamida 2 belgi kiriting.";return;}
     $("tenant-create").disabled=true;
     try{
-      const data=await tenantAction("create_company",{name});
+      const business_type=$("tenant-business-type").value;
+      const data=await tenantAction("create_company",{name,business_type});
       tenantCompanies=Array.isArray(data.companies)?data.companies:[];
       renderTenantCompanies();$("tenant-company-name").value="";
       const id=data.created?.id;

@@ -2087,7 +2087,8 @@ def run_health_server():
                             raise sc_tenants.PermissionDenied(
                                 "Ommaviy korxona ro'yxati hali yoqilmagan.")
                         company = tenant_store.create_company(
-                            payload.get("name"), telegram_user_id)
+                            payload.get("name"), telegram_user_id,
+                            payload.get("business_type", "supply_chain"))
                         companies = tenant_store.list_companies(telegram_user_id)
                         self._sc_json({"data": {"companies": companies, "created": company,
                                                 "selected": None, "session": None},
@@ -2120,7 +2121,10 @@ def run_health_server():
                             raise sc_tenants.MembershipRequired("Bu korxonaga kirish huquqi yo'q.")
                         tenant_token, tenant_ttl = _SC_TENANT_SESSIONS.issue(
                             telegram_user_id, selected_id, member.get("role"))
-                        selected = {"company_id": selected_id, "role": member.get("role")}
+                        company_row = next((row.get("sc_companies") or {} for row in companies
+                                            if row.get("company_id") == selected_id), {})
+                        selected = {"company_id": selected_id, "role": member.get("role"),
+                                    "business_type": company_row.get("business_type", "supply_chain")}
                         session_data = {"token": tenant_token, "token_type": "Bearer",
                                         "expires_in": tenant_ttl}
                     self._sc_json({"data": {"companies": companies, "selected": selected,
