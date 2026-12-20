@@ -1665,11 +1665,55 @@
     $("retail-stock-submit").disabled=!retailItems.length;
     renderRetailCart();
   }
+  function retailCard(label,value,note=""){
+    const card=el("div","card"),title=el("div","kpi-label",label),number=el("div","kpi-value",value),sub=el("div","kpi-note",note);
+    card.append(title,number,sub);return card;
+  }
+  function renderRetailDashboard(data){
+    const d=data||{},today=d.today||{},all=d.all_time||{},stock=d.stock||{},payments=d.payment_totals||{};
+    const root=$("retail-kpis");root.replaceChildren(
+      retailCard("Bugungi tushum",retailMoney(today.revenue||0),"Sof sotuv"),
+      retailCard("Bugungi chek",fmt(today.transactions||0),"Sotuvlar soni"),
+      retailCard("Faol SKU",fmt(stock.sku_count||0),"Mahsulot variantlari"),
+      retailCard("Ombor qiymati",retailMoney(stock.value||0),"Tannarx bo‘yicha")
+    );
+    const pay=$("retail-payment-summary");pay.replaceChildren();
+    pay.append(el("div","retail-product-row","Naqd: "+retailMoney(payments.cash||0)));
+    pay.append(el("div","retail-product-row","Karta: "+retailMoney(payments.card||0)));
+    const low=$("retail-low-stock");low.replaceChildren();
+    low.append(el("div",Number(stock.low_stock_count||0)?"alert":"muted",
+      Number(stock.low_stock_count||0)?fmt(stock.low_stock_count)+" ta SKU minimal qoldiq chegarasida yoki undan past.":"Minimal qoldiq chegarasida mahsulot yo‘q."));
+    const daily=$("retail-daily-analytics");daily.replaceChildren();
+    (d.daily_sales||[]).slice(-30).reverse().forEach(x=>{
+      daily.append(el("div","retail-product-row",x.date+" · "+retailMoney(x.sales)+" · "+fmt(x.transactions)+" ta sotuv"));
+    });
+    if(!(d.daily_sales||[]).length)daily.append(el("div","muted","Hozircha sotuv tarixi yo‘q."));
+    const best=$("retail-best-sellers");best.replaceChildren();
+    (d.best_sellers||[]).forEach(x=>best.append(el("div","retail-product-row",(x.name||x.sku)+" · "+fmt(x.quantity)+" dona · "+retailMoney(x.revenue))));
+    if(!(d.best_sellers||[]).length)best.append(el("div","muted","Hozircha sotuvlar yo‘q."));
+    const finance=$("retail-finance-summary");finance.replaceChildren();
+    [["Jami tushum",all.gross_sales],["Chegirmalar",all.discounts],["Qaytarilgan qiymat",all.returns_value],["Sof tushum",all.net_sales],["O‘rtacha chek",all.average_ticket]].forEach(([label,value])=>finance.append(el("div","retail-product-row",label+": "+retailMoney(value||0))));
+  }
+  function setRetailTab(tab){
+    document.querySelectorAll("[data-retail-section]").forEach(node=>{node.hidden=node.dataset.retailSection!==tab;});
+    document.querySelectorAll("[data-retail-tab]").forEach(button=>button.classList.toggle("active",button.dataset.retailTab===tab));
+  }
+  document.querySelectorAll("[data-retail-tab]").forEach(button=>button.addEventListener("click",()=>setRetailTab(button.dataset.retailTab)));
+  setRetailTab("dashboard");
+  $("retail-export-csv").addEventListener("click",()=>{
+    const header=["SKU","Mahsulot","Rang","Razmer","Birlik","Qoldiq","Tannarx","Sotuv narxi"];
+    const rows=retailItems.map(x=>[x.sku,x.name,x.variant_color,x.variant_size,x.unit,x.quantity,x.unit_cost,x.selling_price]);
+    const csv=[header,...rows].map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="navyblue-retail-stock.csv";link.click();URL.revokeObjectURL(url);
+    $("retail-export-status").textContent="CSV tayyorlandi.";
+  });
   async function loadRetail(){
     const data=await api("/sc-api/v1/retail/catalog");
     retailVersion=Number(data.data_version||1);
     retailItems=Array.isArray(data.items)?data.items:[];
     retailSales=Array.isArray(data.recent_sales)?data.recent_sales:[];
+    renderRetailDashboard(data.dashboard||{});
     const enabled=data.profile_enabled===true;
     const openingApplied=data.opening_inventory_applied===true;
     $("retail-profile-status").textContent=enabled
@@ -1682,7 +1726,12 @@
     $("retail-opening-done").hidden=!openingApplied;
     $("retail-sale-card").hidden=!openingApplied;
     $("retail-stock-in-card").hidden=!openingApplied;
-    if(enabled){renderRetail();renderRetailSales();}
+    const canManage=["owner","admin","warehouse"].includes(tenantRole);
+    $("retail-product-form-card").hidden=!canManage;
+    $("retail-opening-card").hidden=!canManage||openingApplied;
+    $("retail-stock-in-card").hidden=!canManage||!openingApplied;
+    $("retail-catalog-card").hidden=false;
+    if(enabled){renderRetail();renderRetailSales();setRetailTab("dashboard");}
   }
   $("retail-refresh").addEventListener("click",()=>loadRetail().catch(e=>$("retail-profile-status").textContent="Yuklash xatosi: "+e.message));
   $("retail-enable").addEventListener("click",async()=>{
