@@ -1730,22 +1730,22 @@
         info.append(el("strong","",variant||item.sku));info.append(el("small","",item.sku+" · Tannarx: "+retailMoney(item.unit_cost)+" · Sotuv: "+retailMoney(item.selling_price)));
         const threshold=Number(item.reorder_point)>0?Number(item.reorder_point):2;
         const status=qty===0?"Tugagan":qty<=threshold?"Kam qoldi":"Mavjud";
-        row.append(info,el("strong",qty+" "+(item.unit||"dona")+" · "+status));body.append(row);
+        row.append(info,el("strong","",qty+" "+(item.unit||"dona")+" · "+status));body.append(row);
       });
       details.append(body);list.append(details);
     });
     if(!filtered.length)list.append(el("div","muted",retailItems.length?"Mos mahsulot topilmadi.":"Hozircha mahsulot yo‘q."));
     const a=retailAnalytics||{};
-    $("retail-value-cost").textContent=retailMoney(a.stock_cost_value||0);
-    $("retail-value-retail").textContent=retailMoney(a.stock_retail_value||0);
+    $("retail-value-cost").textContent=Number(a.cost_known_units)>0?retailMoney(a.stock_cost_value):"Ma’lumot yo‘q";
+    $("retail-value-retail").textContent=Number(a.price_known_units)>0?retailMoney(a.stock_retail_value):"Ma’lumot yo‘q";
     $("retail-value-variants").textContent=fmt(a.variant_count||0);$("retail-value-units").textContent=fmt(a.total_units||0);
     $("retail-value-coverage").textContent="Tannarxi ma’lum: "+fmt(a.cost_known_units||0)+" dona/juft · Sotuv narxi ma’lum: "+fmt(a.price_known_units||0)+" dona/juft. Yetishmayotgan narxlar 0 deb taxmin qilinmagan.";
     const history=$("retail-movement-list");history.replaceChildren();
-    const labels={in:"Kirim",out:"Sotuv / chiqim",return_damaged:"Nuqsonli qaytarish"};
+    const labels={in:"Kirim / qaytarish",out:"Chiqim",return_damaged:"Nuqsonli qaytarish"};
     (retailMovements||[]).forEach(m=>{
       const row=el("div","retail-history-row"),info=el("div","");
       const variant=[m.variant_color,m.variant_size].filter(Boolean).join(" · ");
-      info.append(el("strong","",(labels[m.type]||m.type)+" · "+m.product_name+(variant?" · "+variant:"")));
+      info.append(el("strong","",((m.source==="retail_sale"?"Sotuv":m.source==="opening_inventory"?"Inventarizatsiya":m.source==="retail_return"?"Qaytarish":labels[m.type]||m.type))+" · "+m.product_name+(variant?" · "+variant:"")));
       info.append(el("small","",m.sku+" · "+String(m.created_at||"").replace("T"," ").slice(0,16)+(m.note?" · "+m.note:"")));
       row.append(info,el("strong",(m.type==="in"?"+":m.type==="out"?"−":"↩ ")+fmt(m.quantity)));history.append(row);
     });
