@@ -275,6 +275,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.get_by_text("Boshlang‘ich qoldiqlar tasdiqlandi.").wait_for()
         self.page.locator("#retail-opening-submit").wait_for(state="hidden")
 
+        self.page.locator("[data-retail-tab='stock']").click()
         self.page.locator("#retail-stock-sku").select_option("DR-01-QORA-44")
         self.page.locator("#retail-stock-qty").fill("2")
         self.page.locator("#retail-stock-cost").fill("100000")
