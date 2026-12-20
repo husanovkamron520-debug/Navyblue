@@ -9,9 +9,12 @@ from __future__ import annotations
 
 import copy
 import math
+import re
 import uuid
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation
+
+import supply_chain_catalog as catalog
 
 
 def _now() -> str:
@@ -300,3 +303,107 @@ def apply_return(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     snapshot.clear()
     snapshot.update(candidate)
     return copy.deepcopy(result)
+
+
+
+def set_retail_profile(snapshot: dict, enabled: bool, actor_id: str = "") -> dict:
+    """Enable the isolated retail-clothing profile for one tenant snapshot."""
+    if not isinstance(enabled, bool):
+        raise ValueError("Retail profil holati noto'g'ri.")
+    candidate = _base(snapshot)
+    has_activity = bool(candidate.get("sales") or candidate.get("returns")
+                        or candidate.get("opening_inventory"))
+    if not enabled and has_activity:
+        raise ValueError("Savdo yoki inventarizatsiya boshlanganidan keyin Retail profilini o'chirib bo'lmaydi.")
+    candidate["business_profile"] = "retail_clothing" if enabled else None
+    candidate["business_profile_updated_at"] = _now()
+    candidate["business_profile_updated_by"] = str(actor_id)[:128]
+    snapshot.clear()
+    snapshot.update(candidate)
+    return {"business_profile": candidate["business_profile"], "currency": "UZS"}
+
+
+def apply_product_create(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
+    """Create one SKU-level clothing item; opening stock is entered separately."""
+    if not isinstance(payload, dict):
+        raise ValueError("Mahsulot ma'lumoti noto'g'ri.")
+    candidate = _base(snapshot)
+    if candidate.get("business_profile") != "retail_clothing":
+        raise ValueError("Avval Retail Clothing profilini yoqing.")
+    sku = str(payload.get("sku") or "").strip()
+    name = str(payload.get("name") or "").strip()
+    if not sku or len(sku) > 80 or not re.fullmatch(r"[A-Za-z0-9._/-]+", sku):
+        raise ValueError("SKU 1–80 belgi va faqat lotin harflari, raqam, nuqta, chiziq yoki / dan iborat bo'lishi kerak.")
+    if not name or len(name) > 160:
+        raise ValueError("Mahsulot nomi 1–160 belgi bo'lishi kerak.")
+    lookup = _sku_lookup(candidate["products"])
+    if sku.casefold() in lookup:
+        raise ValueError("Bu SKU avval mavjud.")
+    color = catalog.normalize_variant_value(payload.get("variant_color", payload.get("color")))
+    size = catalog.normalize_variant_value(payload.get("variant_size", payload.get("size")))
+    parent_sku = str(payload.get("parent_sku") or sku).strip()
+    if not parent_sku or len(parent_sku) > 80:
+        raise ValueError("Asosiy mahsulot SKU kodi noto'g'ri.")
+    for existing in candidate["products"].values():
+        if (str(existing.get("parent_sku") or existing.get("sku") or "").casefold() == parent_sku.casefold()
+                and catalog.normalize_variant_value(existing.get("variant_color")) == color
+                and catalog.normalize_variant_value(existing.get("variant_size")) == size):
+            raise ValueError("Bu rang va o'lcham kombinatsiyasi allaqachon mavjud.")
+    unit = catalog.normalize_unit(payload.get("unit"), "dona")
+    if unit not in {"dona", "juft"}:
+        raise ValueError("Kiyim uchun birlik dona yoki juft bo'lishi kerak.")
+    unit_cost = None if payload.get("unit_cost") in (None, "") else _money(payload.get("unit_cost"), "Tannarx")
+    selling_price = None if payload.get("selling_price") in (None, "") else _money(payload.get("selling_price"), "Sotuv narxi")
+    reorder_point = payload.get("reorder_point", 0)
+    if isinstance(reorder_point, bool) or not isinstance(reorder_point, int) or reorder_point < 0:
+        raise ValueError("Minimal qoldiq manfiy bo'lmagan butun son bo'lishi kerak.")
+    product = {
+        "sku": sku, "name": name, "quantity": 0, "unit": unit,
+        "unit_cost": unit_cost, "selling_price": selling_price,
+        "reorder_point": reorder_point, "created_at": _now(),
+        "created_by": str(actor_id)[:128], "is_active": True,
+    }
+    product = catalog.attach_variant(product, parent_sku=parent_sku, color=color, size=size)
+    candidate["products"][sku] = product
+    snapshot.clear()
+    snapshot.update(candidate)
+    return {
+        "sku": sku, "name": name, "parent_sku": parent_sku,
+        "variant_color": color, "variant_size": size,
+        "variant_label": product.get("variant_label", ""),
+        "quantity": 0, "unit": unit,
+    }
+
+
+def list_catalog(snapshot: dict) -> dict:
+    """Return an allow-listed, phone-friendly catalog response."""
+    data = snapshot if isinstance(snapshot, dict) else {}
+    products = data.get("products") if isinstance(data.get("products"), dict) else {}
+    rows = []
+    for key, product in products.items():
+        if not isinstance(product, dict) or product.get("archived") is True or product.get("is_active") is False:
+            continue
+        rows.append({
+            "sku": str(product.get("sku") or key),
+            "name": str(product.get("name") or key),
+            "parent_sku": str(product.get("parent_sku") or product.get("sku") or key),
+            "variant_color": catalog.normalize_variant_value(product.get("variant_color")),
+            "variant_size": catalog.normalize_variant_value(product.get("variant_size")),
+            "variant_label": str(product.get("variant_label") or catalog.variant_label(
+                product.get("variant_color"), product.get("variant_size"))),
+            "quantity": _product_quantity(product),
+            "unit": str(product.get("unit") or "dona"),
+            "unit_cost": product.get("unit_cost"),
+            "selling_price": product.get("selling_price"),
+            "reorder_point": product.get("reorder_point", 0),
+        })
+    rows.sort(key=lambda row: (row["name"].casefold(), row["parent_sku"].casefold(),
+                               str(row["variant_color"] or "").casefold(),
+                               str(row["variant_size"] or "").casefold(), row["sku"].casefold()))
+    return {
+        "business_profile": data.get("business_profile"),
+        "profile_enabled": data.get("business_profile") == "retail_clothing",
+        "currency": "UZS",
+        "items": rows,
+        "count": len(rows),
+    }
