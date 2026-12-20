@@ -166,6 +166,9 @@
     :root.tg-dark .live-chart-card select{background:#101d2e!important;color:var(--ink)!important;border-color:var(--line)!important}
     :root.tg-dark .live-chart-card .live-bar-track{background:#26384e!important}
 
+    .retail-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin:0 0 8px;scrollbar-width:none}
+    .retail-tabs button{flex:0 0 auto;border:0;border-radius:10px;padding:10px 13px;background:var(--paper);color:var(--muted);font-weight:700}
+    .retail-tabs button.active{background:var(--navy);color:#fff}
     .retail-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
     .retail-form-grid label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:650;min-width:0}
     .retail-form-grid input,.retail-form-grid select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px}
@@ -176,7 +179,9 @@
     .retail-opening-row input{width:88px;min-width:0;border:1px solid var(--line);border-radius:9px;padding:10px;background:var(--white);color:var(--ink);font-size:16px}
     :root.tg-dark .retail-product-row,:root.tg-dark .retail-opening-row{background:#101d2e}
     @media(max-width:420px){.retail-form-grid{grid-template-columns:1fr}.retail-opening-row input{width:76px}}
-  </style>
+  
+  .tenant-members-list{display:grid;gap:10px;margin-top:12px}.tenant-member-row{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--white)}.tenant-member-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.tenant-member-identity{font-weight:650;overflow-wrap:anywhere}.tenant-member-controls{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}.tenant-member-controls select{min-width:0}.tenant-member-controls button{white-space:normal}@media(max-width:560px){.tenant-member-controls{grid-template-columns:1fr 1fr}.tenant-member-controls select{grid-column:1/-1}.tenant-member-controls button{width:100%}}
+</style>
 </head>
 <body>
 <div class="shell">
@@ -223,6 +228,7 @@
           <div class="toolbar">
             <select id="tenant-invite-role">
               <option value="warehouse">Ombor xodimi</option>
+              <option value="sales">Sotuvchi (faqat savdo)</option>
               <option value="purchasing">Xarid mutaxassisi</option>
               <option value="transport">Logistika xodimi</option>
               <option value="viewer">Faqat ko‘rish</option>
@@ -231,6 +237,9 @@
             <button class="retry" id="tenant-invite-create" type="button">Taklif kodi yaratish</button>
           </div>
           <div class="alert" id="tenant-invite-result" hidden></div>
+          <div class="divider"></div>
+          <div class="section-head"><div><strong>Xodimlar</strong><p class="muted">Korxonaga kirish huquqi va rollar</p></div><button class="retry" id="tenant-members-refresh" type="button">Yangilash</button></div>
+          <div id="tenant-members-list" class="tenant-members-list" aria-live="polite"><p class="muted">Xodimlar ro‘yxati yuklanmagan.</p></div>
           <button class="retry" id="tenant-migrate" type="button" hidden>Eski ombor ma’lumotlarini ko‘chirish</button>
         </div>
         <p class="muted" id="tenant-status" aria-live="polite"></p>
@@ -283,13 +292,54 @@
     </section>
     <section id="retail-view" hidden>
       <div class="section-head"><div><h2>Kiyim do‘koni</h2><p>Mahsulot, rang, o‘lcham va sotuvlar · UZS</p></div><button class="retry" id="retail-refresh" type="button">Yangilash</button></div>
+      <div class="retail-tabs" id="retail-tabs" aria-label="Retail bo‘limlari">
+        <button type="button" data-retail-tab="dashboard" class="active">Dashboard</button>
+        <button type="button" data-retail-tab="sales">Sotuv</button>
+        <button type="button" data-retail-tab="products">Mahsulotlar</button>
+        <button type="button" data-retail-tab="stock">Ombor</button>
+        <button type="button" data-retail-tab="analytics">Analitika</button>
+        <button type="button" data-retail-tab="reports">Hisobot</button>
+      </div>
       <div class="card" id="retail-profile-card">
         <div class="chart-title">Retail Clothing profili</div>
         <p class="chart-sub" id="retail-profile-status">Profil holati tekshirilmoqda…</p>
         <button class="retry" id="retail-enable" type="button" hidden>Retail modulini yoqish</button>
       </div>
       <div id="retail-workspace" hidden>
-        <div class="card" style="margin-top:12px">
+        <div class="card" id="retail-dashboard-card" data-retail-section="dashboard" style="margin-top:12px">
+          <div class="chart-title">Do‘kon holati</div>
+          <div class="grid" id="retail-kpis"></div>
+          <div class="two" style="margin-top:12px">
+            <div><div class="chart-title">To‘lovlar taqsimoti</div><div id="retail-payment-summary" class="retail-products-list"></div></div>
+            <div><div class="chart-title">Kam qolgan mahsulotlar</div><div id="retail-low-stock" class="retail-products-list"></div></div>
+          </div>
+        </div>
+        <div class="card" id="retail-analytics-card" data-retail-section="analytics" hidden style="margin-top:12px">
+          <div class="chart-title">Sotuv dinamikasi</div><label class="retail-filter-label">Davr<select id="retail-analytics-range"><option value="7">7 kun</option><option value="30" selected>30 kun</option><option value="90">90 kun</option><option value="365">1 yil</option></select></label><div id="retail-daily-analytics" class="retail-products-list"></div>
+          <div class="chart-title" style="margin-top:14px">Eng ko‘p sotilgan mahsulotlar</div><div id="retail-best-sellers" class="retail-products-list"></div>
+          <div class="chart-title" style="margin-top:14px">Rang va razmer talabi</div><div id="retail-variant-demand" class="retail-products-list"></div><div class="chart-title" style="margin-top:14px">Sekin aylanayotgan zaxira</div><div id="retail-slow-movers" class="retail-products-list"></div><div class="chart-title" style="margin-top:14px">Moliyaviy ko‘rsatkichlar</div><div id="retail-finance-summary" class="retail-products-list"></div>
+        </div>
+        <div class="card" id="retail-reports-card" data-retail-section="reports" hidden style="margin-top:12px">
+          <div class="chart-title">Sotuv hisoboti</div>
+          <p class="chart-sub">Kunlik tushum va sotuvlar soni. Hisobot mavjud 365 kunlik tarix asosida tuziladi.</p>
+          <div class="retail-form-grid">
+            <label>Boshlanish sanasi<input id="retail-report-from" type="date"></label>
+            <label>Tugash sanasi<input id="retail-report-to" type="date"></label>
+          </div>
+          <div class="toolbar" style="margin-top:10px">
+            <button class="retry" id="retail-report-filter" type="button">Hisobotni ko‘rsatish</button>
+            <button class="retry" id="retail-report-csv" type="button">Excel uchun CSV</button>
+            <button class="retry" id="retail-report-pdf" type="button">PDF / Chop etish</button>
+          </div>
+          <div id="retail-report-summary" class="retail-products-list"></div>
+          <div id="retail-report-table" class="retail-products-list"></div>
+          <div class="divider"></div>
+          <div class="chart-title">Ombor qoldig‘i</div>
+          <p class="chart-sub">Mahsulot va variantlar ro‘yxati.</p>
+          <button class="retry" id="retail-export-csv" type="button">Mahsulot qoldig‘ini CSV yuklash</button>
+          <p class="muted" id="retail-export-status"></p>
+        </div>
+        <div class="card" id="retail-product-form-card" data-retail-section="products" style="margin-top:12px">
           <div class="chart-title">Yangi mahsulot qo‘shish</div>
           <p class="chart-sub">Har bir rang va o‘lcham alohida SKU bo‘ladi. O‘lcham 40 yoki XL kabi matn sifatida saqlanadi.</p>
           <div class="retail-form-grid">
@@ -305,20 +355,21 @@
           <button class="retry" id="retail-product-save" type="button" style="width:100%;margin-top:12px">Mahsulotni saqlash</button>
           <p class="muted" id="retail-product-status" aria-live="polite"></p>
         </div>
-        <div class="card" id="retail-sale-card" style="margin-top:12px">
+        <div class="card" id="retail-sale-card" data-retail-section="sales" style="margin-top:12px">
           <div class="chart-title">Sotuvni qayd qilish</div>
           <div class="retail-form-grid">
             <label>Mahsulot / variant<select id="retail-sale-sku"><option value="">Avval mahsulot qo‘shing</option></select></label>
             <label>Miqdor<input id="retail-sale-qty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
             <label>Sotuv narxi (UZS)<input id="retail-sale-price" type="number" min="0" step="1" inputmode="numeric"></label>
             <label>Chegirma (UZS)<input id="retail-sale-discount" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+            <label>To‘lov turi<select id="retail-sale-payment"><option value="cash">Naqd</option><option value="card">Karta</option></select></label>
           </div>
           <button class="retry" id="retail-cart-add" type="button" style="width:100%;margin-top:12px">Savatga qo‘shish</button>
           <div id="retail-cart-list" class="retail-products-list"><div class="muted">Savat bo‘sh.</div></div>
           <button class="retry" id="retail-sale-submit" type="button" style="width:100%;margin-top:12px">Sotuvni tasdiqlash</button>
           <p class="muted" id="retail-sale-status" aria-live="polite"></p>
         </div>
-        <div class="card" style="margin-top:12px">
+        <div class="card" id="retail-opening-card" data-retail-section="stock" style="margin-top:12px">
           <div class="chart-title">Boshlang‘ich inventarizatsiya</div>
           <p class="chart-sub">Do‘kondagi barcha variantlarni sanang. Har bir SKU uchun miqdor kiriting; nol ham alohida tasdiqlanadi.</p>
           <div id="retail-opening-list" class="retail-opening-list"></div>
@@ -326,7 +377,7 @@
           <p class="muted" id="retail-opening-status" aria-live="polite"></p>
           <p class="alert" id="retail-opening-done" hidden>Boshlang‘ich inventarizatsiya yakunlangan. Keyingi kirimlarni “Yangi kirim” bo‘limida qayd qiling.</p>
         </div>
-        <div class="card" id="retail-stock-in-card" style="margin-top:12px">
+        <div class="card" id="retail-stock-in-card" data-retail-section="stock" style="margin-top:12px">
           <div class="chart-title">Yangi kirim</div>
           <p class="chart-sub">Yetkazib beruvchidan kelgan mahsulotni aynan rang va o‘lcham SKU bo‘yicha qo‘shing.</p>
           <div class="retail-form-grid">
@@ -338,7 +389,7 @@
           <button class="retry" id="retail-stock-submit" type="button" style="width:100%;margin-top:12px">Kirimni saqlash</button>
           <p class="muted" id="retail-stock-status" aria-live="polite"></p>
         </div>
-        <div class="card" id="retail-returns-card" style="margin-top:12px">
+        <div class="card" id="retail-returns-card" data-retail-section="sales" style="margin-top:12px">
           <div class="chart-title">Qaytarish</div>
           <p class="chart-sub">Qaytarish asl sotuvga bog‘lanadi. Miqdor sotilgan va oldin qaytarilgan son bilan tekshiriladi.</p>
           <div class="retail-form-grid">
@@ -352,7 +403,7 @@
           <div class="chart-title" style="margin-top:14px">So‘nggi sotuvlar</div>
           <div id="retail-sales-list" class="retail-products-list"><div class="muted">Hozircha sotuv yo‘q.</div></div>
         </div>
-        <div class="card" style="margin-top:12px">
+        <div class="card" id="retail-catalog-card" data-retail-section="products" style="margin-top:12px">
           <div class="chart-title">Mahsulotlar va qoldiq</div>
           <div id="retail-products-list" class="retail-products-list"><div class="muted">Yuklanmoqda…</div></div>
         </div>
@@ -571,6 +622,59 @@
     if(previous&&tenantCompanies.some(row=>row.company_id===previous))picker.value=previous;
     else if(tenantCompanyId)picker.value=tenantCompanyId;
   }
+  const tenantMemberRoles=[
+    ["admin","Administrator"],["warehouse","Ombor xodimi"],["sales","Sotuvchi"],
+    ["purchasing","Xarid mutaxassisi"],["transport","Logistika xodimi"],["viewer","Faqat ko‘rish"]
+  ];
+  function renderTenantMembers(members){
+    const root=$("tenant-members-list");root.replaceChildren();
+    if(!Array.isArray(members)||!members.length){root.append(el("p","muted","Hozircha xodimlar yo‘q."));return;}
+    members.forEach(member=>{
+      const card=el("div","tenant-member-row");
+      const head=el("div","tenant-member-head");
+      const identity=el("div","tenant-member-identity","Telegram ID: "+String(member.telegram_user_id||"—"));
+      const status=el("span",member.status==="active"?"pill success":"pill warning",member.status==="active"?"Faol":"To‘xtatilgan");
+      head.append(identity,status);card.append(head);
+      const controls=el("div","toolbar tenant-member-controls");
+      const role=document.createElement("select");role.setAttribute("aria-label","Xodim roli");
+      tenantMemberRoles.filter(([value])=>tenantRole!=="admin"||value!=="admin").forEach(([value,label])=>role.append(new Option(label,value)));
+      role.value=member.role||"viewer";role.dataset.memberRole=String(member.telegram_user_id);
+      const save=el("button","retry","Rolni saqlash");save.type="button";save.dataset.memberSave=String(member.telegram_user_id);
+      const toggle=el("button",member.status==="active"?"danger":"retry",member.status==="active"?"Kirishni to‘xtatish":"Qayta faollashtirish");
+      toggle.type="button";toggle.dataset.memberStatus=String(member.telegram_user_id);
+      toggle.dataset.nextStatus=member.status==="active"?"suspended":"active";
+      if(member.role==="owner"||(tenantRole==="admin"&&member.role==="admin")){role.disabled=true;save.disabled=true;toggle.disabled=true;}
+      controls.append(role,save,toggle);card.append(controls);root.append(card);
+    });
+  }
+  async function loadTenantMembers(){
+    if(!tenantCompanyId||!["owner","admin"].includes(tenantRole))return;
+    const root=$("tenant-members-list");root.textContent="Xodimlar yuklanmoqda…";
+    const data=await tenantAction("list_members",{company_id:tenantCompanyId});
+    renderTenantMembers(data.members||[]);
+  }
+  $("tenant-members-refresh").addEventListener("click",()=>loadTenantMembers().catch(e=>$("tenant-members-list").textContent="Xodimlar yuklanmadi: "+e.message));
+  $("tenant-members-list").addEventListener("click",async event=>{
+    const save=event.target.closest("[data-member-save]"),toggle=event.target.closest("[data-member-status]");
+    if(!save&&!toggle)return;
+    const target=Number((save||toggle).dataset.memberSave||(toggle&&toggle.dataset.memberStatus));
+    if(!Number.isSafeInteger(target)||target<=0)return;
+    const buttons=$("tenant-members-list").querySelectorAll("button");buttons.forEach(b=>b.disabled=true);
+    try{
+      if(save){
+        const role=$("tenant-members-list").querySelector('[data-member-role="'+target+'"]').value;
+        await tenantAction("update_member_role",{company_id:tenantCompanyId,target_telegram_id:target,role});
+        $("tenant-status").textContent="Xodim roli yangilandi.";
+      }else{
+        const status=toggle.dataset.nextStatus;
+        if(!confirm(status==="suspended"?"Ushbu xodimning korxonaga kirishini to‘xtatasizmi?":"Xodim kirishini qayta faollashtirasizmi?"))return;
+        await tenantAction("set_member_status",{company_id:tenantCompanyId,target_telegram_id:target,status});
+        $("tenant-status").textContent=status==="suspended"?"Xodim kirishi to‘xtatildi.":"Xodim qayta faollashtirildi.";
+      }
+      await loadTenantMembers();
+    }catch(error){$("tenant-status").textContent="Xodim sozlamasi saqlanmadi: "+error.message;}
+    finally{$("tenant-members-list").querySelectorAll("button").forEach(b=>b.disabled=false);}
+  });
   async function activateTenantCompany(companyId) {
     if(!companyId)throw new Error("Avval korxonani tanlang.");
     const data=await tenantAction("list",{company_id:companyId});
@@ -580,7 +684,10 @@
     const selectedCompany=tenantCompanies.find(row=>row.company_id===tenantCompanyId);
     const companyName=selectedCompany?.sc_companies?.name||"Tanlangan korxona";
     $("tenant-company-label").textContent=companyName;
-    $("retail-nav").hidden=tenantBusinessType!=="retail_clothing";
+    const isRetailCompany=tenantBusinessType==="retail_clothing";
+    $("retail-nav").hidden=!isRetailCompany;
+    const dashboardNav=document.querySelector('#app-nav button[data-view="dashboard"]');
+    if(dashboardNav)dashboardNav.hidden=isRetailCompany;
     ["inventory","procurement","analytics","ai","logistics","excel","reports"].forEach(view=>{
       const nav=document.querySelector('#app-nav button[data-view="'+view+'"]');
       if(nav)nav.hidden=tenantBusinessType==="retail_clothing";
@@ -588,10 +695,12 @@
     if(tenantBusinessType==="retail_clothing")switchView("retail");else switchView("dashboard");
     $("tenant-summary-role").textContent=tenantRole;
     $("tenant-summary").hidden=false;$("tenant-management").hidden=true;
-    $("ai-nav").hidden=false;
+    $("ai-nav").hidden=isRetailCompany;
     $("tenant-role").textContent=tenantRole;
     $("tenant-owner-tools").hidden=!(tenantRole==="owner"||tenantRole==="admin");
     $("tenant-migrate").hidden=tenantRole!=="owner";
+    if(["owner","admin"].includes(tenantRole))loadTenantMembers().catch(error=>$("tenant-members-list").textContent="Xodimlar yuklanmadi: "+error.message);
+    else $("tenant-members-list").replaceChildren(el("p","muted","Xodimlar boshqaruvi faqat egasi va administrator uchun."));
     $("detail-delete").hidden=!["owner","admin","warehouse"].includes(tenantRole);
     const canWriteInventory=["owner","admin","warehouse"].includes(tenantRole);
     $("excel-file").disabled=!canWriteInventory;$("excel-import-confirm").disabled=true;
@@ -1635,11 +1744,113 @@
     $("retail-stock-submit").disabled=!retailItems.length;
     renderRetailCart();
   }
+  function retailCard(label,value,note=""){
+    const card=el("div","card"),title=el("div","kpi-label",label),number=el("div","kpi-value",value),sub=el("div","kpi-note",note);
+    card.append(title,number,sub);return card;
+  }
+  let retailAnalyticsData={};
+  function retailReportRows(){
+    const all=Array.isArray(retailAnalyticsData?.daily_sales)?retailAnalyticsData.daily_sales:[];
+    const from=$("retail-report-from").value,to=$("retail-report-to").value;
+    if(from&&to&&from>to)throw new Error("Boshlanish sanasi tugash sanasidan keyin bo‘lishi mumkin emas.");
+    return all.filter(row=>(!from||row.date>=from)&&(!to||row.date<=to)).sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  function renderRetailReport(){
+    const rows=retailReportRows(),summary=$("retail-report-summary"),table=$("retail-report-table");
+    const sales=rows.reduce((sum,row)=>sum+Number(row.sales||0),0);
+    const transactions=rows.reduce((sum,row)=>sum+Number(row.transactions||0),0);
+    summary.replaceChildren(
+      retailCard("Jami tushum",retailMoney(sales),"Tanlangan davr"),
+      retailCard("Sotuvlar soni",fmt(transactions),"Cheklar"),
+      retailCard("Kunlar",fmt(rows.length),"Sotuv bo‘lgan kunlar")
+    );
+    table.replaceChildren();
+    if(!rows.length){table.append(el("p","muted","Tanlangan davrda sotuv ma’lumoti topilmadi."));return rows;}
+    rows.forEach(row=>table.append(el("div","retail-product-row",row.date+" · "+retailMoney(row.sales)+" · "+fmt(row.transactions)+" ta sotuv")));
+    return rows;
+  }
+  function downloadRetailCsv(filename,headers,rows){
+    const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+    const csv="\uFEFF"+[headers,...rows].map(row=>row.map(quote).join(",")).join("\r\n");
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+  }
+  function printRetailReport(){
+    const rows=retailReportRows(),sales=rows.reduce((sum,row)=>sum+Number(row.sales||0),0);
+    $("print-title").textContent="Retail — kunlik sotuv hisoboti";
+    $("print-meta").textContent="Davr: "+($("retail-report-from").value||"—")+" — "+($("retail-report-to").value||"—")+" · Jami: "+retailMoney(sales)+" · Cheklar: "+fmt(rows.reduce((sum,row)=>sum+Number(row.transactions||0),0));
+    const head=$("print-head");head.replaceChildren();const hr=el("tr","");["Sana","Tushum (UZS)","Sotuvlar"].forEach(x=>hr.append(el("th","",x)));head.append(hr);
+    const body=$("print-body");body.replaceChildren();
+    rows.forEach(row=>{const tr=el("tr","");[row.date,retailMoney(row.sales),fmt(row.transactions)].forEach(x=>tr.append(el("td","",x)));body.append(tr);});
+    $("print-area").hidden=false;window.print();
+  }
+  $("retail-report-filter").addEventListener("click",()=>{try{renderRetailReport();$("retail-export-status").textContent="Hisobot yangilandi.";}catch(error){$("retail-export-status").textContent=error.message;}});
+  $("retail-report-csv").addEventListener("click",()=>{try{const rows=retailReportRows();downloadRetailCsv("retail-sotuv-hisoboti.csv",["Sana","Tushum UZS","Sotuvlar"],rows.map(x=>[x.date,x.sales,x.transactions]));$("retail-export-status").textContent="Excel uchun CSV tayyor.";}catch(error){$("retail-export-status").textContent=error.message;}});
+  $("retail-report-pdf").addEventListener("click",()=>{try{printRetailReport();}catch(error){$("retail-export-status").textContent=error.message;}});
+  function renderRetailDashboard(data){
+    const d=data||{},today=d.today||{},all=d.all_time||{},stock=d.stock||{},payments=d.payment_totals||{};
+    retailAnalyticsData=d;
+    const root=$("retail-kpis");root.replaceChildren(
+      retailCard("Bugungi tushum",retailMoney(today.revenue||0),"Sof sotuv"),
+      retailCard("Bugungi chek",fmt(today.transactions||0),"Sotuvlar soni"),
+      retailCard("Faol SKU",fmt(stock.sku_count||0),"Mahsulot variantlari"),
+      retailCard("Ombor qiymati",retailMoney(stock.value||0),"Tannarx bo‘yicha")
+    );
+    const pay=$("retail-payment-summary");pay.replaceChildren();
+    pay.append(el("div","retail-product-row","Naqd: "+retailMoney(payments.cash||0)));
+    pay.append(el("div","retail-product-row","Karta: "+retailMoney(payments.card||0)));
+    if(Number(payments.unknown||0)>0)pay.append(el("div","retail-product-row","Eski sotuvlar — to‘lov turi noma’lum: "+retailMoney(payments.unknown)));
+    const low=$("retail-low-stock");low.replaceChildren();
+    low.append(el("div",Number(stock.low_stock_count||0)?"alert":"muted",
+      Number(stock.low_stock_count||0)?fmt(stock.low_stock_count)+" ta SKU minimal qoldiq chegarasida yoki undan past.":"Minimal qoldiq chegarasida mahsulot yo‘q."));
+    const daily=$("retail-daily-analytics");daily.replaceChildren();
+    const range=Number($("retail-analytics-range")?.value||30);
+    const fromDate=new Date();fromDate.setHours(0,0,0,0);fromDate.setDate(fromDate.getDate()-range+1);
+    (d.daily_sales||[]).filter(x=>new Date(x.date+"T00:00:00+05:00")>=fromDate).slice().reverse().forEach(x=>{
+      daily.append(el("div","retail-product-row",x.date+" · "+retailMoney(x.sales)+" · "+fmt(x.transactions)+" ta sotuv"));
+    });
+    if(!(d.daily_sales||[]).length)daily.append(el("div","muted","Hozircha sotuv tarixi yo‘q."));
+    const best=$("retail-best-sellers");best.replaceChildren();
+    (d.best_sellers||[]).forEach(x=>best.append(el("div","retail-product-row",(x.name||x.sku)+" · "+fmt(x.quantity)+" dona · "+retailMoney(x.revenue))));
+    if(!(d.best_sellers||[]).length)best.append(el("div","muted","Hozircha sotuvlar yo‘q."));
+    const variants=$("retail-variant-demand");variants.replaceChildren();
+    (d.variant_demand||[]).forEach(x=>variants.append(el("div","retail-product-row",x.color+" / "+x.size+" · "+fmt(x.quantity)+" dona · "+retailMoney(x.revenue))));
+    if(!(d.variant_demand||[]).length)variants.append(el("div","muted","Rang va razmer bo‘yicha sotuv ma’lumoti hali yo‘q."));
+    const slow=$("retail-slow-movers");slow.replaceChildren();
+    (d.slow_movers||[]).forEach(x=>slow.append(el("div","retail-product-row",x.name+" · qoldiq "+fmt(x.quantity)+" · "+(x.days_without_sale===null?"Sotuv tarixi yo‘q":x.days_without_sale+" kundan beri sotilmagan"))));
+    if(!(d.slow_movers||[]).length)slow.append(el("div","muted","Sekin aylanayotgan qoldiq aniqlanmadi."));
+    const finance=$("retail-finance-summary");finance.replaceChildren();
+    [["Jami tushum",all.gross_sales],["Chegirmalar",all.discounts],["Qaytarilgan qiymat",all.returns_value],["Sof tushum",all.net_sales],["Tannarx (COGS)",all.cost_of_goods_sold],["Yalpi foyda",all.gross_profit],["O‘rtacha chek",all.average_ticket]].forEach(([label,value])=>finance.append(el("div","retail-product-row",label+": "+retailMoney(value))));
+    finance.append(el("div","muted",all.cost_coverage_complete?"Tannarx ma’lumotlari to‘liq.":"Ayrim sotuvlarda tannarx yo‘q — yalpi foyda to‘liq hisoblanmagan."));
+  }
+  $("retail-analytics-range").addEventListener("change",()=>renderRetailDashboard(retailAnalyticsData));
+  function setRetailTab(tab){
+    document.querySelectorAll("[data-retail-section]").forEach(node=>{node.hidden=node.dataset.retailSection!==tab||node.dataset.retailAllowed==="false";});
+    document.querySelectorAll("[data-retail-tab]").forEach(button=>button.classList.toggle("active",button.dataset.retailTab===tab));
+  }
+  document.querySelectorAll("[data-retail-tab]").forEach(button=>button.addEventListener("click",()=>setRetailTab(button.dataset.retailTab)));
+  setRetailTab("dashboard");
+  $("retail-export-csv").addEventListener("click",()=>{
+    const header=["SKU","Mahsulot","Rang","Razmer","Birlik","Qoldiq","Tannarx","Sotuv narxi"];
+    const rows=retailItems.map(x=>[x.sku,x.name,x.variant_color,x.variant_size,x.unit,x.quantity,x.unit_cost,x.selling_price]);
+    const csv=[header,...rows].map(row=>row.map(v=>'"'+String(v??"").replace(/"/g,'""')+'"').join(",")).join("\r\n");
+    const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8"});
+    const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="navyblue-retail-stock.csv";link.click();URL.revokeObjectURL(url);
+    $("retail-export-status").textContent="CSV tayyorlandi.";
+  });
   async function loadRetail(){
+    const activeRetailTab=document.querySelector("[data-retail-tab].active")?.dataset.retailTab||"dashboard";
     const data=await api("/sc-api/v1/retail/catalog");
     retailVersion=Number(data.data_version||1);
     retailItems=Array.isArray(data.items)?data.items:[];
     retailSales=Array.isArray(data.recent_sales)?data.recent_sales:[];
+    renderRetailDashboard(data.dashboard||{});
+    if(!$("retail-report-to").value){
+      const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tashkent"}).format(new Date());
+      $("retail-report-to").value=today;
+      $("retail-report-from").value=today.slice(0,8)+"01";
+    }
+    try{renderRetailReport();}catch(_){}
     const enabled=data.profile_enabled===true;
     const openingApplied=data.opening_inventory_applied===true;
     $("retail-profile-status").textContent=enabled
@@ -1652,7 +1863,15 @@
     $("retail-opening-done").hidden=!openingApplied;
     $("retail-sale-card").hidden=!openingApplied;
     $("retail-stock-in-card").hidden=!openingApplied;
-    if(enabled){renderRetail();renderRetailSales();}
+    const canManage=["owner","admin","warehouse"].includes(tenantRole);
+    $("retail-product-form-card").dataset.retailAllowed=String(canManage);
+    $("retail-opening-card").dataset.retailAllowed=String(canManage);
+    $("retail-stock-in-card").dataset.retailAllowed=String(canManage&&openingApplied);
+    const canSell=["owner","admin","sales"].includes(tenantRole);
+    $("retail-sale-card").dataset.retailAllowed=String(openingApplied&&canSell);
+    $("retail-returns-card").dataset.retailAllowed=String(openingApplied&&canSell);
+    $("retail-catalog-card").dataset.retailAllowed="true";
+    if(enabled){renderRetail();renderRetailSales();setRetailTab(activeRetailTab);}
   }
   $("retail-refresh").addEventListener("click",()=>loadRetail().catch(e=>$("retail-profile-status").textContent="Yuklash xatosi: "+e.message));
   $("retail-enable").addEventListener("click",async()=>{
@@ -1697,8 +1916,10 @@
     const subtotal=retailCart.reduce((sum,line)=>sum+line.quantity*line.unit_price,0);
     if(!retailCart.length||!Number.isSafeInteger(discount)||discount<0||discount>subtotal){status.textContent="Savatni to‘ldiring va chegirmani to‘g‘ri kiriting.";return;}
     button.disabled=true;status.textContent="Sotuv saqlanmoqda…";
-    try{const result=await retailPost("/sc-api/v1/retail/sales",{lines:retailCart,discount});
-      status.textContent="Sotuv saqlandi: "+retailMoney(result.data?.total??result.total)+". Ombor qoldig‘i yangilandi.";
+    try{const payment_method=$("retail-sale-payment")?.value||"cash";
+      const result=await retailPost("/sc-api/v1/retail/sales",{lines:retailCart,discount,payment_method});
+      const paymentLabel=payment_method==="card"?"Karta":"Naqd";
+      status.textContent="Sotuv saqlandi: "+retailMoney(result.data?.total??result.total)+" · "+paymentLabel+". Ombor qoldig‘i yangilandi.";
       retailCart=[];$("retail-sale-discount").value="0";renderRetailCart();await loadRetail();}
     catch(error){status.textContent="Sotuv bajarilmadi: "+error.message;}
     finally{button.disabled=!retailCart.length;}

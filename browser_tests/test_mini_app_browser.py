@@ -103,7 +103,13 @@ class MiniAppBrowserTests(unittest.TestCase):
                 "business_profile": "retail_clothing" if self.retail_enabled else None,
                 "profile_enabled": self.retail_enabled, "opening_inventory_applied": self.retail_opening_applied,
                 "currency": "UZS", "items": self.retail_products, "count": len(self.retail_products),
-                "recent_sales": self.retail_sales},
+                "recent_sales": self.retail_sales,
+                "dashboard": {"today": {"revenue": 240000, "transactions": 2},
+                              "all_time": {"net_sales": 240000, "transactions": 2},
+                              "stock": {"sku_count": len(self.retail_products), "units": sum(x["quantity"] for x in self.retail_products), "value": 0, "low_stock_count": 0},
+                              "payment_totals": {"cash": 0, "card": 240000, "unknown": 0},
+                              "daily_sales": [{"date": "2026-12-20", "sales": 240000, "transactions": 2}],
+                              "best_sellers": [], "variant_demand": [], "slow_movers": []}},
                 "meta": {"data_version": self.retail_version}})
             return
         if request.method == "POST" and path.startswith("/sc-api/v1/retail/"):
@@ -147,6 +153,7 @@ class MiniAppBrowserTests(unittest.TestCase):
                     "unit_price": line["unit_price"], "line_total": line["quantity"] * line["unit_price"]}
                 sale = {"id": "SALE-001", "created_at": "2026-12-20T04:00:00+00:00",
                     "total": sale_line["line_total"] - payload.get("discount", 0), "currency": "UZS",
+                    "payment_method": payload.get("payment_method", "cash"),
                     "lines": [sale_line]}
                 self.retail_sales.insert(0, sale)
                 result = {"id": "SALE-001", "total": sale["total"]}
@@ -256,6 +263,8 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.get_by_role("button", name="Retail", exact=True).click()
         self.page.get_by_role("button", name="Retail modulini yoqish").click()
         self.page.locator("#retail-workspace:not([hidden])").wait_for()
+        self.page.locator("#retail-dashboard-card:not([hidden])").wait_for()
+        self.page.locator("[data-retail-tab='products']").click()
 
         self.page.locator("#retail-name").fill("Ayollar ko‘ylagi")
         self.page.locator("#retail-parent").fill("DR-01")
@@ -266,11 +275,13 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
         self.page.locator("#retail-products-list .retail-product-row").filter(has_text="DR-01-QORA-44").wait_for()
 
+        self.page.locator("[data-retail-tab='stock']").click()
         self.page.locator("#retail-opening-list input[data-sku='DR-01-QORA-44']").fill("5")
         self.page.get_by_role("button", name="Barcha qoldiqlarni tasdiqlash").click()
         self.page.get_by_text("Boshlang‘ich qoldiqlar tasdiqlandi.").wait_for()
         self.page.locator("#retail-opening-submit").wait_for(state="hidden")
 
+        self.page.locator("[data-retail-tab='stock']").click()
         self.page.locator("#retail-stock-sku").select_option("DR-01-QORA-44")
         self.page.locator("#retail-stock-qty").fill("2")
         self.page.locator("#retail-stock-cost").fill("100000")
@@ -278,13 +289,28 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.get_by_text("Kirim saqlandi.", exact=False).wait_for()
         self.assertEqual(self.retail_products[0]["quantity"], 7)
 
+        self.page.locator("[data-retail-tab='sales']").click()
         self.page.locator("#retail-sale-sku").select_option("DR-01-QORA-44")
         self.page.locator("#retail-sale-qty").fill("2")
+        self.page.locator("#retail-sale-payment").select_option("card")
         self.page.get_by_role("button", name="Savatga qo‘shish").click()
         self.page.get_by_text("Mahsulot savatga qo‘shildi.").wait_for()
         self.page.get_by_role("button", name="Sotuvni tasdiqlash").click()
         self.page.get_by_text("Sotuv saqlandi:", exact=False).wait_for()
         self.assertEqual(self.retail_products[0]["quantity"], 5)
+        self.assertEqual(self.retail_sales[0]["payment_method"], "card")
+        self.page.locator("[data-retail-tab='analytics']").click()
+        self.page.locator("#retail-analytics-card:not([hidden])").wait_for()
+        self.page.locator("[data-retail-tab='reports']").click()
+        self.page.locator("#retail-reports-card:not([hidden])").wait_for()
+        self.page.locator("#retail-report-from").wait_for(state="visible")
+        self.page.locator("#retail-report-to").wait_for(state="visible")
+        self.page.locator("#retail-report-filter").click()
+        self.page.locator("#retail-report-summary").get_by_text("Jami tushum").wait_for()
+        with self.page.expect_download() as download_info:
+            self.page.locator("#retail-report-csv").click()
+        self.assertEqual(download_info.value.suggested_filename, "retail-sotuv-hisoboti.csv")
+        self.page.locator("[data-retail-tab='sales']").click()
         self.assertTrue(any(method == "POST" and path == "/sc-api/v1/retail/sales"
                             for method, path, _query, _auth in self.api_calls))
         self.page.locator("#retail-return-sale").select_option("SALE-001")

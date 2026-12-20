@@ -38,13 +38,14 @@ class TenantOperationConflict(TenantError):
 class TenantStore:
     """Small server-only repository around the existing Supabase REST adapter."""
 
-    ROLES = {"owner", "admin", "warehouse", "purchasing", "transport", "viewer"}
+    ROLES = {"owner", "admin", "warehouse", "purchasing", "transport", "sales", "viewer"}
     WRITE_ROLES = {
         "owner": {"*"},
         "admin": {"*"},
         "warehouse": {"inventory.read", "inventory.write", "movement.write", "reports.read"},
         "purchasing": {"inventory.read", "procurement.read", "procurement.write", "reports.read"},
         "transport": {"inventory.read", "logistics.read", "logistics.write", "reports.read"},
+        "sales": {"inventory.read", "retail.sales.write", "reports.read"},
         "viewer": {"inventory.read", "procurement.read", "logistics.read", "reports.read"},
     }
 
@@ -139,6 +140,44 @@ class TenantStore:
         if "*" not in allowed and permission not in allowed:
             raise PermissionDenied("Bu amal uchun ruxsat berilmagan.")
         return member
+
+
+    def list_company_members(self, company_id: str, actor_telegram_id: int) -> list[dict]:
+        """List minimal member details; only active owners/admins may manage staff."""
+        actor = self.membership(company_id, actor_telegram_id)
+        if not actor:
+            raise MembershipRequired("Bu korxonaga kirish huquqi yo'q.")
+        if actor.get("role") not in {"owner", "admin"}:
+            raise PermissionDenied("Xodimlar ro'yxatini faqat egasi yoki administrator ko'ra oladi.")
+        query = urlencode({
+            "company_id": "eq." + company_id,
+            "select": "telegram_user_id,role,status,joined_at",
+            "order": "joined_at.asc",
+        }, safe=",.*")
+        rows = self._db_request("GET", "sc_company_members?" + query)
+        return rows if isinstance(rows, list) else []
+
+    def update_company_member_role(self, company_id: str, actor_telegram_id: int,
+                                   target_telegram_id: int, role: str) -> None:
+        if role not in self.ROLES - {"owner"}:
+            raise ValueError("Xodim roli noto'g'ri.")
+        self._rpc("sc_update_company_member_role", {
+            "p_company_id": company_id,
+            "p_actor_telegram_id": self._telegram_id(actor_telegram_id),
+            "p_target_telegram_id": self._telegram_id(target_telegram_id),
+            "p_role": role,
+        })
+
+    def set_company_member_status(self, company_id: str, actor_telegram_id: int,
+                                  target_telegram_id: int, status: str) -> None:
+        if status not in {"active", "suspended"}:
+            raise ValueError("Xodim holati noto'g'ri.")
+        self._rpc("sc_set_company_member_status", {
+            "p_company_id": company_id,
+            "p_actor_telegram_id": self._telegram_id(actor_telegram_id),
+            "p_target_telegram_id": self._telegram_id(target_telegram_id),
+            "p_status": status,
+        })
 
     def create_invite(self, company_id: str, actor_telegram_id: int,
                       role: str, *, expires_in_hours: int = 72,
