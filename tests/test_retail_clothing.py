@@ -7,6 +7,7 @@ import retail_clothing
 def sample_snapshot():
     return {
         "business_profile": "retail_clothing",
+        "opening_inventory": {"status": "applied", "currency": "UZS"},
         "products": {
             "DR-BLK-44": {
                 "sku": "DR-BLK-44", "name": "Ko'ylak", "parent_sku": "DR-01",
@@ -79,6 +80,7 @@ class RetailClothingDomainTests(unittest.TestCase):
 
     def test_opening_inventory_applies_once_and_preserves_variant_size_as_text(self):
         snapshot = sample_snapshot()
+        snapshot.pop("opening_inventory")
         result = retail_clothing.apply_opening_inventory(snapshot, {
             "lines": [
                 {"sku": "DR-BLK-44", "counted_quantity": 7},
@@ -98,6 +100,7 @@ class RetailClothingDomainTests(unittest.TestCase):
 
     def test_opening_inventory_rejects_duplicates_without_partial_mutation(self):
         snapshot = sample_snapshot()
+        snapshot.pop("opening_inventory")
         before = copy.deepcopy(snapshot)
         with self.assertRaisesRegex(ValueError, "takrorlangan"):
             retail_clothing.apply_opening_inventory(snapshot, {"lines": [
@@ -140,7 +143,7 @@ class RetailClothingDomainTests(unittest.TestCase):
 
 
     def test_retail_profile_must_be_enabled_before_product_creation(self):
-        snapshot = sample_snapshot()
+        snapshot = {"products": {}, "movements": []}
         with self.assertRaisesRegex(ValueError, "profilini yoqing"):
             retail_clothing.apply_product_create(snapshot, {
                 "sku": "TS-BLK-L", "name": "Futbolka", "color": "Qora", "size": "L",
@@ -205,6 +208,7 @@ class RetailClothingDomainTests(unittest.TestCase):
 
     def test_opening_inventory_requires_count_for_every_variant(self):
         snapshot = sample_snapshot()
+        snapshot.pop("opening_inventory")
         before = copy.deepcopy(snapshot)
         with self.assertRaisesRegex(ValueError, "barcha SKU variantlari"):
             retail_clothing.apply_opening_inventory(snapshot, {
