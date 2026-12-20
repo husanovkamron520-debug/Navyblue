@@ -382,6 +382,15 @@
           <p class="muted" id="retail-opening-status" aria-live="polite"></p>
           <p class="alert" id="retail-opening-done" hidden>Boshlang‘ich inventarizatsiya yakunlangan. Keyingi kirimlarni “Yangi kirim” bo‘limida qayd qiling.</p>
         </div>
+        <div class="card" id="retail-cycle-count-card" data-retail-section="warehouse" style="margin-top:12px" hidden>
+          <div class="chart-title">Qayta inventarizatsiya</div>
+          <p class="chart-sub">Istalgan variantlarni sanang. Faqat son kiritilgan qatorlar yangilanadi; bo‘sh qatorlar o‘zgarishsiz qoladi.</p>
+          <input id="retail-cycle-search" type="search" placeholder="Mahsulot, rang yoki o‘lchamni qidirish…" aria-label="Inventarizatsiya qidiruvi" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px">
+          <div id="retail-cycle-progress" class="retail-count-progress">0 / 0 variant sanaldi</div>
+          <div id="retail-cycle-list" class="retail-opening-list"></div>
+          <button class="retry" id="retail-cycle-submit" type="button" style="width:100%;margin-top:12px">Sanalgan qoldiqlarni yangilash</button>
+          <p class="muted" id="retail-cycle-status" aria-live="polite"></p>
+        </div>
         <div class="card" id="retail-stock-in-card" data-retail-section="incoming" style="margin-top:12px">
           <div class="chart-title">Yangi kirim</div>
           <p class="chart-sub">Yetkazib beruvchidan kelgan mahsulotni aynan rang va o‘lcham SKU bo‘yicha qo‘shing.</p>
@@ -1761,6 +1770,30 @@
     const q=$("retail-opening-search").value.trim().toLocaleLowerCase();
     document.querySelectorAll("#retail-opening-list .retail-opening-row").forEach(row=>{row.hidden=!!q&&!row.textContent.toLocaleLowerCase().includes(q);});
   });
+  function updateRetailCycleProgress(){
+    const inputs=[...$("retail-cycle-list").querySelectorAll("input[data-sku]")];
+    const done=inputs.filter(input=>input.value.trim()!=="").length;
+    $("retail-cycle-progress").textContent=fmt(done)+" / "+fmt(inputs.length)+" variant sanaldi";
+  }
+  $("retail-cycle-search").addEventListener("input",()=>{
+    const q=$("retail-cycle-search").value.trim().toLocaleLowerCase();
+    document.querySelectorAll("#retail-cycle-list .retail-opening-row").forEach(row=>{row.hidden=!!q&&!row.textContent.toLocaleLowerCase().includes(q);});
+  });
+  $("retail-cycle-submit").addEventListener("click",async()=>{
+    const inputs=[...$("retail-cycle-list").querySelectorAll("input[data-sku]")],lines=[];
+    for(const input of inputs){if(input.value.trim()==="")continue;const qty=Number(input.value);
+      if(!Number.isSafeInteger(qty)||qty<0){$("retail-cycle-status").textContent="Qoldiq manfiy bo‘lmagan butun son bo‘lishi kerak.";return;}
+      lines.push({sku:input.dataset.sku,counted_quantity:qty});
+    }
+    if(!lines.length){$("retail-cycle-status").textContent="Avval kamida bitta variantni sanang.";return;}
+    const button=$("retail-cycle-submit");button.disabled=true;$("retail-cycle-status").textContent="Inventarizatsiya saqlanmoqda…";
+    try{const result=await retailPost("/sc-api/v1/retail/stocktake",{lines});
+      const changed=(result.data?.lines||[]).filter(x=>Number(x.difference)!==0).length;
+      $("retail-cycle-status").textContent=lines.length+" ta variant sanaldi; "+changed+" tasida farq topildi. Qoldiq yangilandi.";
+      await loadRetail();
+    }catch(error){$("retail-cycle-status").textContent="Inventarizatsiya saqlanmadi: "+error.message;}
+    finally{button.disabled=false;}
+  });
   function updateRetailCountProgress(){
     const inputs=[...$("retail-opening-list").querySelectorAll("input[data-sku]")];
     const done=inputs.filter(input=>input.value.trim()!=="").length;
@@ -1782,6 +1815,17 @@
     });
     if(!retailItems.length){opening.append(el("div","muted","Avval mahsulotlar qo‘shilishi kerak."));}
     renderRetailInventoryList();updateRetailCountProgress();
+    const cycle=$("retail-cycle-list");cycle.replaceChildren();
+    retailItems.forEach(item=>{
+      const label=[item.variant_color,item.variant_size].filter(Boolean).join(" · ");
+      const row=el("div","retail-opening-row"),info=el("div","");
+      info.append(el("strong","",item.name+(label?" · "+label:"")));
+      info.append(el("small","",item.sku+" · Tizimda: "+fmt(item.quantity)+" "+item.unit));
+      const input=el("input","");input.type="number";input.min="0";input.step="1";input.inputMode="numeric";
+      input.dataset.sku=item.sku;input.placeholder="Sanalgan son";input.setAttribute("aria-label",item.sku+" sanalgan son");
+      input.addEventListener("input",updateRetailCycleProgress);row.append(info,input);cycle.append(row);
+    });
+    updateRetailCycleProgress();
     $("retail-opening-submit").disabled=!retailItems.length;
     $("retail-sale-submit").disabled=!retailCart.length;
     $("retail-stock-submit").disabled=!retailItems.length;
@@ -1804,6 +1848,7 @@
     $("retail-opening-list").hidden=openingApplied;
     $("retail-opening-submit").hidden=openingApplied;
     $("retail-opening-done").hidden=!openingApplied;
+    $("retail-cycle-count-card").hidden=!openingApplied;
     $("retail-sale-card").hidden=!openingApplied;
     $("retail-stock-in-card").hidden=!openingApplied;
     if(enabled){renderRetail();renderRetailSales();setRetailTab(retailActiveTab);}
