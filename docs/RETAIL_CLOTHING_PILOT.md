@@ -90,6 +90,26 @@ Use concise Uzbek labels and large touch targets. The common sale should require
 - Margin: only when unit cost is present; do not equate revenue with profit.
 - Missing cost/price must be visible as incomplete data, not silently estimated.
 
+## Implemented pilot foundation
+
+- Tenant-only Retail profile activation; only the live owner/admin role can enable it.
+- SKU-level product creation with optional color and size; size is stored as text.
+- Retail SKU isolation via the `retail_item` marker. Existing Supply Chain stock is excluded from Retail catalog, sales, returns and opening counts.
+- One-time full opening count: every Retail SKU must be counted, including zero-stock variants.
+- Multi-line sale cart, atomic stock decrement and movement history.
+- Stock receiving with moving-average unit cost (AVCO).
+- Returns linked to the original sale line; resalable returns restore only the matching SKU, damaged returns do not increase available stock.
+- Recent sales and remaining returnable quantities are exposed to the mobile screen.
+- All writes go through the existing tenant snapshot CAS and idempotency mechanism.
+
+## Current pilot limitations
+
+- No cash/card/payment-method split or customer CRM yet.
+- No supplier purchase-order workflow in the Retail screen; stock is received through a direct stock-in operation.
+- No daily financial dashboard, export, or AI advice yet.
+- Historical notebook entries are not migrated; opening inventory establishes the starting point.
+- This is a draft implementation on an isolated branch. It has not been merged or deployed.
+
 ## Non-goals for v1
 
 - AI purchasing recommendations.
