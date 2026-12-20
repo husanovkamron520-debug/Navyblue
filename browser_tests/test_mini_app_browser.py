@@ -44,6 +44,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.retail_enabled = False
         self.retail_version = 1
         self.retail_products = []
+        self.retail_sales = []
         self.context = self.browser.new_context(viewport={"width": 390, "height": 844}, accept_downloads=True)
         self.context.add_init_script("""
             Object.defineProperty(window, "print", {
@@ -100,7 +101,7 @@ class MiniAppBrowserTests(unittest.TestCase):
             route.fulfill(status=200, json={"data": {
                 "business_profile": "retail_clothing" if self.retail_enabled else None,
                 "profile_enabled": self.retail_enabled, "currency": "UZS",
-                "items": self.retail_products, "count": len(self.retail_products)},
+                "items": self.retail_products, "count": len(self.retail_products), "recent_sales": self.retail_sales},
                 "meta": {"data_version": self.retail_version}})
             return
         if request.method == "POST" and path.startswith("/sc-api/v1/retail/"):
@@ -136,7 +137,28 @@ class MiniAppBrowserTests(unittest.TestCase):
                 if line["quantity"] > item["quantity"]:
                     route.fulfill(status=400, json={"error": {"message": "Omborda yetarli emas"}});return
                 item["quantity"] -= line["quantity"]
-                result = {"total": line["quantity"] * line["unit_price"] - payload.get("discount", 0)}
+                sale_line = {"sale_line_id": "LINE-001", "sku": line["sku"],
+                    "product_name": item["name"], "variant_color": item.get("variant_color") or "",
+                    "variant_size": item.get("variant_size") or "", "quantity": line["quantity"],
+                    "returned_quantity": 0, "returnable_quantity": line["quantity"],
+                    "unit_price": line["unit_price"], "line_total": line["quantity"] * line["unit_price"]}
+                sale = {"id": "SALE-001", "created_at": "2026-12-20T04:00:00+00:00",
+                    "total": sale_line["line_total"] - payload.get("discount", 0), "currency": "UZS",
+                    "lines": [sale_line]}
+                self.retail_sales.insert(0, sale)
+                result = {"id": "SALE-001", "total": sale["total"]}
+            elif path.endswith("/returns"):
+                sale = next(x for x in self.retail_sales if x["id"] == payload["sale_id"])
+                line = next(x for x in sale["lines"] if x["sale_line_id"] == payload["lines"][0]["sale_line_id"])
+                qty = payload["lines"][0]["quantity"]
+                if qty > line["returnable_quantity"]:
+                    route.fulfill(status=400, json={"error": {"message": "Qaytarish miqdori oshib ketdi"}});return
+                line["returned_quantity"] += qty
+                line["returnable_quantity"] -= qty
+                if payload["condition"] == "resalable":
+                    item = next(x for x in self.retail_products if x["sku"] == line["sku"])
+                    item["quantity"] += qty
+                result = {"id": "RETURN-001", "sale_id": sale["id"], "condition": payload["condition"]}
             else:
                 route.fulfill(status=404, json={"error": {"message": "Unmocked retail route"}});return
             self.retail_version += 1
@@ -264,6 +286,12 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertEqual(self.retail_products[0]["quantity"], 5)
         self.assertTrue(any(method == "POST" and path == "/sc-api/v1/retail/sales"
                             for method, path, _query, _auth in self.api_calls))
+        self.page.locator("#retail-return-sale").select_option("SALE-001")
+        self.page.locator("#retail-return-line").select_option("LINE-001")
+        self.page.locator("#retail-return-qty").fill("1")
+        self.page.get_by_role("button", name="Qaytarishni tasdiqlash").click()
+        self.page.get_by_text("Qaytarish qayd qilindi.", exact=False).wait_for()
+        self.assertEqual(self.retail_products[0]["quantity"], 6)
         self.assertEqual(self.page.locator("#retail-products-list").locator(".retail-product-row").count(), 1)
 
     def test_dashboard_auth_inventory_detail_and_responsive_layout(self):
