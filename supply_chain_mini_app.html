@@ -1725,6 +1725,7 @@
     $("retail-export-status").textContent="CSV tayyorlandi.";
   });
   async function loadRetail(){
+    const activeRetailTab=document.querySelector("[data-retail-tab].active")?.dataset.retailTab||"dashboard";
     const data=await api("/sc-api/v1/retail/catalog");
     retailVersion=Number(data.data_version||1);
     retailItems=Array.isArray(data.items)?data.items:[];
@@ -1750,7 +1751,7 @@
     $("retail-sale-card").dataset.retailAllowed=String(openingApplied&&canSell);
     $("retail-returns-card").dataset.retailAllowed=String(openingApplied&&canSell);
     $("retail-catalog-card").dataset.retailAllowed="true";
-    if(enabled){renderRetail();renderRetailSales();setRetailTab("dashboard");}
+    if(enabled){renderRetail();renderRetailSales();setRetailTab(activeRetailTab);}
   }
   $("retail-refresh").addEventListener("click",()=>loadRetail().catch(e=>$("retail-profile-status").textContent="Yuklash xatosi: "+e.message));
   $("retail-enable").addEventListener("click",async()=>{
