@@ -59,6 +59,12 @@ def handle_post(handler, parsed, db_request, db_enabled=True, limiter=None):
         return
     if context is False:
         return
+    # Profile activation changes the tenant's business mode; inventory-write
+    # permission alone is not sufficient. Re-check the live role supplied by
+    # _sc_tenant_context (which reads membership from the database).
+    if action == "profile" and str(context.get("role") or "").strip().lower() not in {"owner", "admin"}:
+        handler._sc_error("forbidden", "Retail profilini faqat korxona egasi yoki administratori yoqishi mumkin.", 403)
+        return
     if limiter is not None and not limiter.allow(
             "write:retail:" + str(context["company_id"]) + ":" + str(context["user_id"])):
         handler._sc_error("rate_limited", "Retail yozuvlari limiti tugadi. Birozdan keyin urinib ko'ring.", 429)
