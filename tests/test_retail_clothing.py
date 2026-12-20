@@ -137,5 +137,69 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(snapshot, before)
 
 
+    def test_retail_profile_must_be_enabled_before_product_creation(self):
+        snapshot = sample_snapshot()
+        with self.assertRaisesRegex(ValueError, "profilini yoqing"):
+            retail_clothing.apply_product_create(snapshot, {
+                "sku": "TS-BLK-L", "name": "Futbolka", "color": "Qora", "size": "L",
+            })
+        profile = retail_clothing.set_retail_profile(snapshot, True, actor_id="owner")
+        self.assertEqual(profile["business_profile"], "retail_clothing")
+        self.assertEqual(snapshot["business_profile_updated_by"], "owner")
+
+    def test_create_product_preserves_alpha_and_numeric_sizes_as_text(self):
+        snapshot = sample_snapshot()
+        retail_clothing.set_retail_profile(snapshot, True)
+        first = retail_clothing.apply_product_create(snapshot, {
+            "sku": "TS-BLK-L", "name": "Futbolka", "parent_sku": "TS-01",
+            "color": "Qora", "size": "L", "unit": "pcs",
+            "unit_cost": 45000, "selling_price": 75000,
+        })
+        second = retail_clothing.apply_product_create(snapshot, {
+            "sku": "SH-BLK-40", "name": "Krossovka", "parent_sku": "SH-01",
+            "color": "Qora", "size": 40, "unit": "juft",
+        })
+        self.assertEqual(first["variant_size"], "L")
+        self.assertEqual(first["unit"], "dona")
+        self.assertEqual(second["variant_size"], "40")
+        self.assertEqual(second["unit"], "juft")
+        self.assertEqual(snapshot["products"]["TS-BLK-L"]["quantity"], 0)
+
+    def test_duplicate_sku_and_duplicate_variant_combination_are_rejected(self):
+        snapshot = {"products": {}, "movements": []}
+        retail_clothing.set_retail_profile(snapshot, True)
+        retail_clothing.apply_product_create(snapshot, {
+            "sku": "TS-BLK-M", "name": "Futbolka", "parent_sku": "TS-01",
+            "color": "Qora", "size": "M",
+        })
+        before = copy.deepcopy(snapshot)
+        with self.assertRaisesRegex(ValueError, "kombinatsiyasi"):
+            retail_clothing.apply_product_create(snapshot, {
+                "sku": "TS-BLK-M-2", "name": "Futbolka", "parent_sku": "TS-01",
+                "color": "Qora", "size": "M",
+            })
+        self.assertEqual(snapshot, before)
+        with self.assertRaisesRegex(ValueError, "SKU avval mavjud"):
+            retail_clothing.apply_product_create(snapshot, {
+                "sku": "ts-blk-m", "name": "Boshqa",
+            })
+        self.assertEqual(snapshot, before)
+
+    def test_catalog_is_allow_listed_and_profile_cannot_be_disabled_after_activity(self):
+        snapshot = {"products": {}, "movements": []}
+        retail_clothing.set_retail_profile(snapshot, True)
+        retail_clothing.apply_product_create(snapshot, {
+            "sku": "DR-WHT-44", "name": "Ko'ylak", "color": "Oq", "size": 44,
+        })
+        catalog = retail_clothing.list_catalog(snapshot)
+        self.assertTrue(catalog["profile_enabled"])
+        self.assertEqual(catalog["currency"], "UZS")
+        self.assertEqual(catalog["items"][0]["variant_size"], "44")
+        self.assertNotIn("created_by", catalog["items"][0])
+        snapshot["opening_inventory"] = {"status": "applied"}
+        with self.assertRaisesRegex(ValueError, "o'chirib bo'lmaydi"):
+            retail_clothing.set_retail_profile(snapshot, False)
+
+
 if __name__ == "__main__":
     unittest.main()
