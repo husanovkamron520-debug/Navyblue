@@ -275,6 +275,24 @@ class RetailClothingDomainTests(unittest.TestCase):
 
 
 
+    def test_cycle_stocktake_updates_only_counted_retail_variants_and_records_difference(self):
+        snapshot = sample_snapshot()
+        result = retail_clothing.apply_stocktake(snapshot, {
+            "lines": [{"sku": "DR-BLK-44", "counted_quantity": 1}],
+        }, actor_id="counter")
+        self.assertEqual(result["counted_variants"], 1)
+        self.assertEqual(snapshot["products"]["DR-BLK-44"]["quantity"], 1)
+        self.assertEqual(snapshot["products"]["DR-WHT-46"]["quantity"], 2)
+        self.assertEqual(snapshot["movements"][-1]["source"], "retail_stocktake")
+        self.assertEqual(snapshot["movements"][-1]["quantity"], 2)
+        before = copy.deepcopy(snapshot)
+        with self.assertRaisesRegex(ValueError, "topilmadi"):
+            retail_clothing.apply_stocktake(snapshot, {
+                "lines": [{"sku": "UNKNOWN", "counted_quantity": 4}],
+            })
+        self.assertEqual(snapshot, before)
+
+
     def test_create_multiple_variants_under_one_parent_is_atomic(self):
         snapshot = {"products": {}, "movements": []}
         retail_clothing.set_retail_profile(snapshot, True)
