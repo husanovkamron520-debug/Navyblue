@@ -10,13 +10,14 @@ def sample_snapshot():
             "DR-BLK-44": {
                 "sku": "DR-BLK-44", "name": "Ko'ylak", "parent_sku": "DR-01",
                 "variant_color": "Qora", "variant_size": "44",
-                "quantity": 3, "unit": "dona", "unit_cost": 80000,
+                "quantity": 3, "unit": "dona", "unit_cost": 80000, "retail_item": True,
             },
             "DR-WHT-46": {
                 "sku": "DR-WHT-46", "name": "Ko'ylak", "parent_sku": "DR-01",
                 "variant_color": "Oq", "variant_size": "46",
-                "quantity": 2, "unit": "dona", "unit_cost": 85000,
+                "quantity": 2, "unit": "dona", "unit_cost": 85000, "retail_item": True,
             },
+            "LEGACY-KG": {"sku": "LEGACY-KG", "name": "Legacy stock", "quantity": 1.5, "unit": "kg"},
         },
         "movements": [],
     }
@@ -209,6 +210,18 @@ class RetailClothingDomainTests(unittest.TestCase):
                 "lines": [{"sku": "DR-BLK-44", "counted_quantity": 6}],
             })
         self.assertEqual(snapshot, before)
+
+
+    def test_retail_catalog_and_sales_do_not_touch_legacy_supply_chain_products(self):
+        snapshot = sample_snapshot()
+        catalog = retail_clothing.list_catalog(snapshot)
+        self.assertEqual(catalog["count"], 2)
+        before = snapshot["products"]["LEGACY-KG"]["quantity"]
+        with self.assertRaisesRegex(ValueError, "Mahsulot topilmadi"):
+            retail_clothing.apply_sale(snapshot, {"lines": [
+                {"sku": "LEGACY-KG", "quantity": 1, "unit_price": 1000},
+            ]})
+        self.assertEqual(snapshot["products"]["LEGACY-KG"]["quantity"], before)
 
 
 if __name__ == "__main__":
