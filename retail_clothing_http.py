@@ -98,7 +98,7 @@ def handle_post(handler, parsed, db_request, db_enabled=True):
             if action == "sale":
                 return retail_clothing.apply_sale(snapshot, payload, str(context["user_id"]))
             if action == "receipt":
-                return retail_clothing.apply_stock_receipt(snapshot, payload, str(context["user_id"]))
+                return retail_clothing.apply_stock_in(snapshot, payload, str(context["user_id"]))
             if action == "opening_inventory":
                 return retail_clothing.apply_opening_inventory(snapshot, payload, str(context["user_id"]))
             if action == "return":
