@@ -1659,8 +1659,8 @@
     const name=$("retail-name").value.trim(),manualSku=$("retail-sku").value.trim();
     const color=$("retail-color").value.trim(),size=$("retail-size").value.trim();
     const enteredParent=$("retail-parent").value.trim();
-    const parent=retailSlug(enteredParent)||retailSlug(name)||("ITEM-"+Date.now().toString(36).toUpperCase());
-    const generatedSku=[parent,retailSlug(color),retailSlug(size)].filter(Boolean).join("-").slice(0,80);
+    const parent=(retailSlug(enteredParent)||retailSlug(name)||("ITEM-"+Date.now().toString(36).toUpperCase())).slice(0,40);
+    const generatedSku=[parent,retailSlug(color).slice(0,16),retailSlug(size).slice(0,16)].filter(Boolean).join("-").slice(0,80);
     const payload={sku:manualSku||generatedSku,name,parent_sku:enteredParent||parent,color,size,
       unit:$("retail-unit").value,unit_cost:$("retail-cost").value,selling_price:$("retail-price").value};
     if(!payload.sku||!payload.name){status.textContent="Mahsulot nomini kiriting.";return;}
