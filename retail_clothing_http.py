@@ -1,6 +1,7 @@
 """Tenant-authenticated HTTP handlers for the Retail Clothing pilot."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import uuid
@@ -119,8 +120,11 @@ def handle_post(handler, parsed, db_request, db_enabled=True, limiter=None):
             context["company_id"], context["user_id"], "inventory.write", mutate,
             expected_version=expected, operation_id=operation_id, request_hash=request_hash,
         )
+        public_result = copy.deepcopy(committed["result"])
+        if isinstance(public_result, dict):
+            public_result.pop("actor", None)
         handler._sc_json({
-            "data": committed["result"],
+            "data": public_result,
             "meta": {"request_id": uuid.uuid4().hex, "data_version": committed["version"]},
             "error": None,
         }, 200 if committed.get("replayed") else 201)
