@@ -320,8 +320,24 @@
           <div class="chart-title" style="margin-top:14px">Rang va razmer talabi</div><div id="retail-variant-demand" class="retail-products-list"></div><div class="chart-title" style="margin-top:14px">Sekin aylanayotgan zaxira</div><div id="retail-slow-movers" class="retail-products-list"></div><div class="chart-title" style="margin-top:14px">Moliyaviy ko‘rsatkichlar</div><div id="retail-finance-summary" class="retail-products-list"></div>
         </div>
         <div class="card" id="retail-reports-card" data-retail-section="reports" hidden style="margin-top:12px">
-          <div class="chart-title">Hisobotlar</div><p class="chart-sub">Joriy mahsulot qoldig‘ini CSV formatida eksport qilish.</p>
-          <button class="retry" id="retail-export-csv" type="button">Mahsulot qoldig‘ini CSV yuklash</button><p class="muted" id="retail-export-status"></p>
+          <div class="chart-title">Sotuv hisoboti</div>
+          <p class="chart-sub">Kunlik tushum va sotuvlar soni. Hisobot mavjud 365 kunlik tarix asosida tuziladi.</p>
+          <div class="retail-form-grid">
+            <label>Boshlanish sanasi<input id="retail-report-from" type="date"></label>
+            <label>Tugash sanasi<input id="retail-report-to" type="date"></label>
+          </div>
+          <div class="toolbar" style="margin-top:10px">
+            <button class="retry" id="retail-report-filter" type="button">Hisobotni ko‘rsatish</button>
+            <button class="retry" id="retail-report-csv" type="button">Excel uchun CSV</button>
+            <button class="retry" id="retail-report-pdf" type="button">PDF / Chop etish</button>
+          </div>
+          <div id="retail-report-summary" class="retail-products-list"></div>
+          <div id="retail-report-table" class="retail-products-list"></div>
+          <div class="divider"></div>
+          <div class="chart-title">Ombor qoldig‘i</div>
+          <p class="chart-sub">Mahsulot va variantlar ro‘yxati.</p>
+          <button class="retry" id="retail-export-csv" type="button">Mahsulot qoldig‘ini CSV yuklash</button>
+          <p class="muted" id="retail-export-status"></p>
         </div>
         <div class="card" id="retail-product-form-card" data-retail-section="products" style="margin-top:12px">
           <div class="chart-title">Yangi mahsulot qo‘shish</div>
@@ -1733,6 +1749,44 @@
     card.append(title,number,sub);return card;
   }
   let retailAnalyticsData={};
+  function retailReportRows(){
+    const all=Array.isArray(retailAnalyticsData?.daily_sales)?retailAnalyticsData.daily_sales:[];
+    const from=$("retail-report-from").value,to=$("retail-report-to").value;
+    if(from&&to&&from>to)throw new Error("Boshlanish sanasi tugash sanasidan keyin bo‘lishi mumkin emas.");
+    return all.filter(row=>(!from||row.date>=from)&&(!to||row.date<=to)).sort((a,b)=>a.date.localeCompare(b.date));
+  }
+  function renderRetailReport(){
+    const rows=retailReportRows(),summary=$("retail-report-summary"),table=$("retail-report-table");
+    const sales=rows.reduce((sum,row)=>sum+Number(row.sales||0),0);
+    const transactions=rows.reduce((sum,row)=>sum+Number(row.transactions||0),0);
+    summary.replaceChildren(
+      retailCard("Jami tushum",retailMoney(sales),"Tanlangan davr"),
+      retailCard("Sotuvlar soni",fmt(transactions),"Cheklar"),
+      retailCard("Kunlar",fmt(rows.length),"Sotuv bo‘lgan kunlar")
+    );
+    table.replaceChildren();
+    if(!rows.length){table.append(el("p","muted","Tanlangan davrda sotuv ma’lumoti topilmadi."));return rows;}
+    rows.forEach(row=>table.append(el("div","retail-product-row",row.date+" · "+retailMoney(row.sales)+" · "+fmt(row.transactions)+" ta sotuv")));
+    return rows;
+  }
+  function downloadRetailCsv(filename,headers,rows){
+    const quote=value=>'"'+String(value??"").replace(/"/g,'""')+'"';
+    const csv="\\uFEFF"+[headers,...rows].map(row=>row.map(quote).join(",")).join("\\r\\n");
+    const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+    const link=document.createElement("a");link.href=url;link.download=filename;document.body.append(link);link.click();link.remove();URL.revokeObjectURL(url);
+  }
+  function printRetailReport(){
+    const rows=retailReportRows(),sales=rows.reduce((sum,row)=>sum+Number(row.sales||0),0);
+    $("print-title").textContent="Retail — kunlik sotuv hisoboti";
+    $("print-meta").textContent="Davr: "+($("retail-report-from").value||"—")+" — "+($("retail-report-to").value||"—")+" · Jami: "+retailMoney(sales)+" · Cheklar: "+fmt(rows.reduce((sum,row)=>sum+Number(row.transactions||0),0));
+    const head=$("print-head");head.replaceChildren();const hr=el("tr","");["Sana","Tushum (UZS)","Sotuvlar"].forEach(x=>hr.append(el("th","",x)));head.append(hr);
+    const body=$("print-body");body.replaceChildren();
+    rows.forEach(row=>{const tr=el("tr","");[row.date,retailMoney(row.sales),fmt(row.transactions)].forEach(x=>tr.append(el("td","",x)));body.append(tr);});
+    $("print-area").hidden=false;window.print();
+  }
+  $("retail-report-filter").addEventListener("click",()=>{try{renderRetailReport();$("retail-export-status").textContent="Hisobot yangilandi.";}catch(error){$("retail-export-status").textContent=error.message;}});
+  $("retail-report-csv").addEventListener("click",()=>{try{const rows=retailReportRows();downloadRetailCsv("retail-sotuv-hisoboti.csv",["Sana","Tushum UZS","Sotuvlar"],rows.map(x=>[x.date,x.sales,x.transactions]));$("retail-export-status").textContent="Excel uchun CSV tayyor.";}catch(error){$("retail-export-status").textContent=error.message;}});
+  $("retail-report-pdf").addEventListener("click",()=>{try{printRetailReport();}catch(error){$("retail-export-status").textContent=error.message;}});
   function renderRetailDashboard(data){
     const d=data||{},today=d.today||{},all=d.all_time||{},stock=d.stock||{},payments=d.payment_totals||{};
     retailAnalyticsData=d;
@@ -1791,6 +1845,12 @@
     retailItems=Array.isArray(data.items)?data.items:[];
     retailSales=Array.isArray(data.recent_sales)?data.recent_sales:[];
     renderRetailDashboard(data.dashboard||{});
+    if(!$("retail-report-to").value){
+      const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Tashkent"}).format(new Date());
+      $("retail-report-to").value=today;
+      $("retail-report-from").value=today.slice(0,8)+"01";
+    }
+    try{renderRetailReport();}catch(_){}
     const enabled=data.profile_enabled===true;
     const openingApplied=data.opening_inventory_applied===true;
     $("retail-profile-status").textContent=enabled
