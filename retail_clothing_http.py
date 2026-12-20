@@ -18,6 +18,7 @@ POST_PATHS = {
     "/sc-api/v1/retail/products": "product",
     "/sc-api/v1/retail/sales": "sale",
     "/sc-api/v1/retail/stock-in": "stock_in",
+    "/sc-api/v1/retail/stocktake": "stocktake",
     "/sc-api/v1/retail/opening-inventory": "opening_inventory",
     "/sc-api/v1/retail/returns": "return",
 }
@@ -115,6 +116,8 @@ def handle_post(handler, parsed, db_request, db_enabled=True, limiter=None):
                 return retail_clothing.apply_sale(snapshot, payload, str(context["user_id"]))
             if action == "stock_in":
                 return retail_clothing.apply_stock_in(snapshot, payload, str(context["user_id"]))
+            if action == "stocktake":
+                return retail_clothing.apply_stocktake(snapshot, payload, str(context["user_id"]))
             if action == "opening_inventory":
                 return retail_clothing.apply_opening_inventory(snapshot, payload, str(context["user_id"]))
             if action == "return":
