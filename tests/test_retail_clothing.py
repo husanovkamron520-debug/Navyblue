@@ -6,6 +6,7 @@ import retail_clothing
 
 def sample_snapshot():
     return {
+        "business_profile": "retail_clothing",
         "products": {
             "DR-BLK-44": {
                 "sku": "DR-BLK-44", "name": "Ko'ylak", "parent_sku": "DR-01",
