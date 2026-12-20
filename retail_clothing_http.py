@@ -1,0 +1,136 @@
+"""Tenant-authenticated HTTP handlers for the Retail Clothing pilot."""
+from __future__ import annotations
+
+import hashlib
+import json
+import uuid
+
+import retail_clothing
+import supply_chain_tenants as sc_tenants
+import supply_chain_persistence as sc_persistence
+
+
+GET_PATH = "/retail-api/v1/catalog"
+POST_PATHS = {
+    "/retail-api/v1/profile": "profile",
+    "/retail-api/v1/products": "product",
+    "/retail-api/v1/sales": "sale",
+    "/retail-api/v1/opening-inventory": "opening_inventory",
+    "/retail-api/v1/returns": "return",
+}
+
+
+def handle_get(handler, parsed):
+    if parsed.path != GET_PATH:
+        handler._sc_error("not_found", "Retail API endpoint topilmadi.", 404)
+        return
+    context = handler._sc_tenant_context("inventory.read")
+    if context is None:
+        handler._sc_error("unauthorized", "Retail Clothing uchun korxona sessiyasi talab qilinadi.", 401)
+        return
+    if context is False:
+        return
+    try:
+        store = sc_tenants.TenantStore(_db_request_ref(handler))
+        record = store.load_snapshot_record(context["company_id"])
+        result = retail_clothing.list_catalog(record["data"])
+        result["version"] = record["version"]
+        handler._sc_json({"data": result, "meta": {"request_id": uuid.uuid4().hex}, "error": None})
+    except Exception:
+        handler.log_error("Retail catalog read failed")
+        handler._sc_error("storage_error", "Retail katalogini yuklab bo'lmadi.", 503)
+
+
+def _db_request_ref(handler):
+    # Handler exposes the server's database adapter through the module-level
+    # callback installed by bot.py; this is assigned during configure().
+    return handler.server.retail_db_request
+
+
+def handle_post(handler, parsed):
+    action = POST_PATHS.get(parsed.path)
+    if not action:
+        handler._sc_error("not_found", "Retail API endpoint topilmadi.", 404)
+        return
+    context = handler._sc_tenant_context("inventory.write")
+    if context is None:
+        handler._sc_error("unauthorized", "Retail Clothing uchun korxona sessiyasi talab qilinadi.", 401)
+        return
+    if context is False:
+        return
+    if not handler.server.retail_db_enabled:
+        handler._sc_error("storage_unavailable", "Retail pilot uchun Supabase saqlash xizmati kerak.", 503)
+        return
+    try:
+        length = int(handler.headers.get("Content-Length", "0"))
+        if length <= 0 or length > 1_000_000:
+            handler._sc_error("invalid_request", "So'rov hajmi noto'g'ri.", 413)
+            return
+        if "application/json" not in handler.headers.get("Content-Type", "").lower():
+            handler._sc_error("invalid_request", "JSON format talab qilinadi.", 415)
+            return
+        raw = handler.rfile.read(length)
+        if len(raw) != length:
+            handler._sc_error("invalid_request", "So'rov to'liq kelmadi.", 400)
+            return
+        request = json.loads(raw.decode("utf-8"))
+        if not isinstance(request, dict):
+            raise ValueError("So'rov obyekti noto'g'ri.")
+        expected = request.get("expected_version")
+        operation_id = request.get("operation_id")
+        payload = request.get("payload")
+        if not isinstance(payload, dict):
+            raise ValueError("Amal ma'lumoti kiritilmagan.")
+        if not isinstance(operation_id, str) or not operation_id:
+            raise ValueError("operation_id majburiy.")
+        if isinstance(expected, bool) or not isinstance(expected, int) or expected < 1:
+            raise ValueError("expected_version noto'g'ri.")
+        request_hash = hashlib.sha256(json.dumps(
+            {"action": action, "payload": payload, "expected_version": expected},
+            sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")).hexdigest()
+
+        if action == "sale" and not payload.get("sale_id"):
+            payload["sale_id"] = operation_id
+
+        def mutate(snapshot):
+            if action == "profile":
+                return retail_clothing.set_retail_profile(
+                    snapshot, payload.get("enabled") is True, str(context["user_id"]))
+            if action == "product":
+                return retail_clothing.apply_product_create(snapshot, payload, str(context["user_id"]))
+            if action == "sale":
+                return retail_clothing.apply_sale(snapshot, payload, str(context["user_id"]))
+            if action == "opening_inventory":
+                return retail_clothing.apply_opening_inventory(snapshot, payload, str(context["user_id"]))
+            if action == "return":
+                return retail_clothing.apply_return(snapshot, payload, str(context["user_id"]))
+            raise ValueError("Retail amali topilmadi.")
+
+        store = sc_tenants.TenantStore(_db_request_ref(handler))
+        committed = store.mutate_snapshot(
+            context["company_id"], context["user_id"], "inventory.write", mutate,
+            expected_version=expected, operation_id=operation_id, request_hash=request_hash,
+        )
+        handler._sc_json({
+            "data": {"result": committed["result"], "version": committed["version"],
+                     "replayed": committed.get("replayed", False)},
+            "meta": {"request_id": uuid.uuid4().hex}, "error": None,
+        }, 200 if committed.get("replayed") else 201)
+    except sc_tenants.TenantOperationConflict as exc:
+        handler._sc_error("idempotency_conflict", str(exc), 409)
+    except sc_tenants.SnapshotVersionConflict:
+        handler._sc_error("version_conflict", "Ma'lumotlar o'zgargan. Sahifani yangilang.", 409)
+    except sc_tenants.MembershipRequired as exc:
+        handler._sc_error("forbidden", str(exc), 403)
+    except sc_tenants.PermissionDenied as exc:
+        handler._sc_error("forbidden", str(exc), 403)
+    except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        handler._sc_error("invalid_request", str(exc) or "So'rov noto'g'ri.", 400)
+    except sc_persistence.CommitOutcomeUnknown:
+        handler._sc_error("outcome_unknown", "Saqlash natijasi tasdiqlanmadi. Qayta yuborishdan oldin katalogni yangilang.", 503)
+    except sc_persistence.PersistenceError as exc:
+        handler._sc_error("storage_error", str(exc), 503)
+    except Exception:
+        handler.log_error("Retail mutation failed")
+        handler._sc_error("internal_error", "Retail amalini bajarib bo'lmadi.", 500)
