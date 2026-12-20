@@ -1545,13 +1545,22 @@
   $("excel-import-confirm").addEventListener("click",confirmInventoryImport);
   let retailVersion=null, retailItems=[];
   let retailCart=[], retailSales=[];
+  let retailPendingOperation=null;
   const retailMoney=n=>n==null?"—":fmt(n)+" UZS";
   function retailOperationId(){return (crypto?.randomUUID?crypto.randomUUID():"retail-"+Date.now()+"-"+Math.random().toString(36).slice(2));}
   async function retailPost(path,payload){
     if(retailVersion==null)throw new Error("Retail ma’lumotlari hali yuklanmagan. Yangilang.");
+    const signature=path+"|"+JSON.stringify(payload);
+    let pending=retailPendingOperation;
+    try{const stored=JSON.parse(sessionStorage.getItem("retailPendingOperation")||"null");if(stored?.signature===signature)pending=stored;}catch(_){}
+    if(!pending||pending.signature!==signature)pending={signature,id:retailOperationId()};
+    retailPendingOperation=pending;
+    try{sessionStorage.setItem("retailPendingOperation",JSON.stringify(pending));}catch(_){}
     const result=await api(path,{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({...payload,expected_version:retailVersion,operation_id:retailOperationId()})});
+      body:JSON.stringify({...payload,expected_version:retailVersion,operation_id:pending.id})});
     if(Number.isInteger(result?.data_version))retailVersion=result.data_version;
+    if(retailPendingOperation?.id===pending.id)retailPendingOperation=null;
+    try{const stored=JSON.parse(sessionStorage.getItem("retailPendingOperation")||"null");if(stored?.id===pending.id)sessionStorage.removeItem("retailPendingOperation");}catch(_){}
     return result;
   }
   function renderRetailSales(){
