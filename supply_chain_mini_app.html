@@ -1884,7 +1884,7 @@
     draw("retail-color-chips",retailDraftColors,"color");draw("retail-size-chips",retailDraftSizes,"size");
     const count=retailDraftColors.length*retailDraftSizes.length;
     $("retail-matrix-summary").textContent=count?retailDraftColors.length+" rang × "+retailDraftSizes.length+" razmer = "+count+" ta variant.": "Rang va razmer qo‘shing — variantlar avtomatik tuziladi.";
-    $("retail-variants").value=retailDraftColors.flatMap(color=>retailDraftSizes.map(size=>color+" | "+size)).join("\\n");
+    $("retail-variants").value=retailDraftColors.flatMap(color=>retailDraftSizes.map(size=>color+" | "+size)).join(String.fromCharCode(10));
   }
   function addRetailDraftValue(inputId,values,label){
     const node=$(inputId),value=node.value.trim();
@@ -1898,7 +1898,7 @@
   $("retail-size-entry").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();addRetailDraftValue("retail-size-entry",retailDraftSizes,"Bu razmer");}});
   $("retail-copy-variants").addEventListener("click",()=>{
     const groups=new Map();retailItems.forEach(item=>{const key=item.parent_sku||item.sku;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);});
-    const previous=[...groups.values()].sort((a,b)=>String(b[0].created_at||"").localeCompare(String(a[0].created_at||"")))[0];
+    const previous=[...groups.values()].at(-1);
     if(!previous?.length){$("retail-product-status").textContent="Nusxa olish uchun avval mahsulot bo‘lishi kerak.";return;}
     retailDraftColors=[...new Set(previous.map(x=>String(x.variant_color||"").trim()).filter(Boolean))];
     retailDraftSizes=[...new Set(previous.map(x=>String(x.variant_size||"").trim()).filter(Boolean))];
