@@ -481,6 +481,43 @@ def list_catalog(snapshot: dict) -> dict:
     rows.sort(key=lambda row: (row["name"].casefold(), row["parent_sku"].casefold(),
                                str(row["variant_color"] or "").casefold(),
                                str(row["variant_size"] or "").casefold(), row["sku"].casefold()))
+    returned_by_line = {}
+    returns = data.get("returns") if isinstance(data.get("returns"), list) else []
+    for prior in returns:
+        if not isinstance(prior, dict):
+            continue
+        for returned_line in prior.get("lines", []):
+            if isinstance(returned_line, dict):
+                line_id = str(returned_line.get("sale_line_id") or "")
+                returned_by_line[line_id] = returned_by_line.get(line_id, 0) + int(returned_line.get("quantity", 0))
+    retail_skus = {row["sku"].casefold() for row in rows}
+    sales = data.get("sales") if isinstance(data.get("sales"), list) else []
+    recent_sales = []
+    for sale in sorted((x for x in sales if isinstance(x, dict) and x.get("status") == "completed"),
+                       key=lambda x: str(x.get("created_at") or ""), reverse=True)[:20]:
+        sale_lines = []
+        for line in sale.get("lines", []):
+            if not isinstance(line, dict) or str(line.get("sku") or "").casefold() not in retail_skus:
+                continue
+            line_id = str(line.get("id") or "")
+            quantity = int(line.get("quantity", 0))
+            returned = returned_by_line.get(line_id, 0)
+            sale_lines.append({
+                "sale_line_id": line_id, "sku": str(line.get("sku") or ""),
+                "product_name": str(line.get("product_name") or line.get("sku") or ""),
+                "variant_color": str(line.get("variant_color") or ""),
+                "variant_size": str(line.get("variant_size") or ""),
+                "quantity": quantity, "returned_quantity": returned,
+                "returnable_quantity": max(0, quantity - returned),
+                "unit_price": line.get("unit_price"), "line_total": line.get("line_total"),
+            })
+        recent_sales.append({
+            "id": str(sale.get("id") or ""),
+            "created_at": str(sale.get("created_at") or ""),
+            "total": sale.get("total", 0),
+            "currency": "UZS",
+            "lines": sale_lines,
+        })
     return {
         "business_profile": data.get("business_profile"),
         "profile_enabled": data.get("business_profile") == "retail_clothing",
@@ -488,4 +525,5 @@ def list_catalog(snapshot: dict) -> dict:
         "currency": "UZS",
         "items": rows,
         "count": len(rows),
+        "recent_sales": recent_sales,
     }
