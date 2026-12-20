@@ -12,7 +12,7 @@ import math
 import re
 import uuid
 from datetime import datetime, timezone
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import supply_chain_catalog as catalog
 
@@ -238,6 +238,70 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
     snapshot.clear()
     snapshot.update(candidate)
     return copy.deepcopy(record)
+
+
+
+def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
+    """Receive new clothing stock and update moving-average unit cost."""
+    if not isinstance(payload, dict):
+        raise ValueError("Kirim ma'lumoti noto'g'ri.")
+    candidate = _base(snapshot)
+    lines = payload.get("lines")
+    if not isinstance(lines, list) or not 1 <= len(lines) <= 100:
+        raise ValueError("Kirimda 1 dan 100 tagacha mahsulot bo'lishi kerak.")
+    retail_products = {key: product for key, product in candidate["products"].items()
+                       if isinstance(product, dict) and product.get("retail_item") is True}
+    lookup = _sku_lookup(retail_products)
+    seen = set()
+    normalized = []
+    note = str(payload.get("note") or "Yangi kirim").strip()
+    if len(note) > 120:
+        raise ValueError("Kirim izohi 120 belgidan oshmasligi kerak.")
+    for row in lines:
+        if not isinstance(row, dict):
+            raise ValueError("Kirim qatori noto'g'ri.")
+        sku = row.get("sku")
+        if not isinstance(sku, str) or not sku.strip():
+            raise ValueError("SKU kiritilmagan.")
+        key = lookup.get(sku.strip().casefold())
+        if key is None:
+            raise ValueError(f"Retail mahsuloti topilmadi: {sku}.")
+        if key in seen:
+            raise ValueError("Bir SKU kirimda takrorlangan; miqdorni bitta qatorga jamlang.")
+        seen.add(key)
+        qty = _quantity(row.get("quantity"), "Kirim miqdori")
+        cost = None if row.get("unit_cost") in (None, "") else _money(row.get("unit_cost"), "Yangi tannarx")
+        normalized.append((key, str(retail_products[key].get("sku") or key), qty, cost))
+    stamp = _now()
+    movements = []
+    received = []
+    for key, sku, qty, cost in normalized:
+        product = candidate["products"][key]
+        old_qty = _product_quantity(product)
+        new_qty = old_qty + qty
+        if cost is not None:
+            old_cost = product.get("unit_cost")
+            if old_cost in (None, ""):
+                product["unit_cost"] = cost
+            else:
+                old_cost_value = _money(old_cost, "Amaldagi tannarx")
+                weighted = (Decimal(old_qty) * Decimal(old_cost_value) + Decimal(qty) * Decimal(cost)) / Decimal(new_qty)
+                product["unit_cost"] = int(weighted.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        product["quantity"] = new_qty
+        product["updated_at"] = stamp
+        movement = {
+            "id": uuid.uuid4().hex, "sku": sku, "type": "in", "quantity": qty,
+            "note": note, "source": "retail_stock_in", "actor": str(actor_id)[:128],
+            "created_at": stamp,
+        }
+        candidate["movements"].append(movement)
+        movements.append(movement)
+        received.append({"sku": sku, "quantity": qty, "new_quantity": new_qty,
+                         "unit_cost": product.get("unit_cost")})
+    snapshot.clear()
+    snapshot.update(candidate)
+    return {"currency": "UZS", "received": received, "created_at": stamp}
+
 
 
 def apply_return(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
