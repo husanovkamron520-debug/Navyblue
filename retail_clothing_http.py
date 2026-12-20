@@ -22,7 +22,7 @@ POST_PATHS = {
 }
 
 
-def handle_get(handler, parsed, db_request):
+def handle_get(handler, parsed, db_request, limiter=None):
     if parsed.path != GET_PATH:
         handler._sc_error("not_found", "Retail API endpoint topilmadi.", 404)
         return
@@ -31,6 +31,10 @@ def handle_get(handler, parsed, db_request):
         handler._sc_error("unauthorized", "Retail Clothing uchun korxona sessiyasi talab qilinadi.", 401)
         return
     if context is False:
+        return
+    if limiter is not None and not limiter.allow(
+            "read:retail:" + str(context["company_id"]) + ":" + str(context["user_id"])):
+        handler._sc_error("rate_limited", "Retail so'rovlari limiti tugadi. Birozdan keyin urinib ko'ring.", 429)
         return
     try:
         store = sc_tenants.TenantStore(db_request)
@@ -43,7 +47,7 @@ def handle_get(handler, parsed, db_request):
         handler._sc_error("storage_error", "Retail katalogini yuklab bo'lmadi.", 503)
 
 
-def handle_post(handler, parsed, db_request, db_enabled=True):
+def handle_post(handler, parsed, db_request, db_enabled=True, limiter=None):
     action = POST_PATHS.get(parsed.path)
     if not action:
         handler._sc_error("not_found", "Retail API endpoint topilmadi.", 404)
@@ -53,6 +57,10 @@ def handle_post(handler, parsed, db_request, db_enabled=True):
         handler._sc_error("unauthorized", "Retail Clothing uchun korxona sessiyasi talab qilinadi.", 401)
         return
     if context is False:
+        return
+    if limiter is not None and not limiter.allow(
+            "write:retail:" + str(context["company_id"]) + ":" + str(context["user_id"])):
+        handler._sc_error("rate_limited", "Retail yozuvlari limiti tugadi. Birozdan keyin urinib ko'ring.", 429)
         return
     if not db_enabled:
         handler._sc_error("storage_unavailable", "Retail pilot uchun Supabase saqlash xizmati kerak.", 503)
