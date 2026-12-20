@@ -291,9 +291,9 @@
           <div class="chart-title">Yangi mahsulot qo‘shish</div>
           <p class="chart-sub">Har bir rang va o‘lcham alohida SKU bo‘ladi. O‘lcham 40 yoki XL kabi matn sifatida saqlanadi.</p>
           <div class="retail-form-grid">
-            <label>SKU<input id="retail-sku" maxlength="80" placeholder="KYL-QORA-44"></label>
+            <label>SKU (ixtiyoriy)<input id="retail-sku" maxlength="80" placeholder="Bo‘sh qoldirsangiz avtomatik"></label>
             <label>Mahsulot nomi<input id="retail-name" maxlength="160" placeholder="Ayollar ko‘ylagi"></label>
-            <label>Asosiy SKU<input id="retail-parent" maxlength="80" placeholder="KYL-01"></label>
+            <label>Model kodi (ixtiyoriy)<input id="retail-parent" maxlength="80" placeholder="Masalan: KYL-01"></label>
             <label>Rang<input id="retail-color" maxlength="80" placeholder="Qora"></label>
             <label>O‘lcham<input id="retail-size" maxlength="40" placeholder="44 yoki XL"></label>
             <label>Birlik<select id="retail-unit"><option value="dona">Dona</option><option value="juft">Juft</option></select></label>
@@ -1547,6 +1547,7 @@
   let retailCart=[], retailSales=[];
   let retailPendingOperation=null;
   const retailMoney=n=>n==null?"—":fmt(n)+" UZS";
+  function retailSlug(value){return String(value||"").normalize("NFKD").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").toUpperCase();}
   function retailOperationId(){return (crypto?.randomUUID?crypto.randomUUID():"retail-"+Date.now()+"-"+Math.random().toString(36).slice(2));}
   async function retailPost(path,payload){
     if(retailVersion==null)throw new Error("Retail ma’lumotlari hali yuklanmagan. Yangilang.");
@@ -1655,11 +1656,15 @@
   });
   $("retail-product-save").addEventListener("click",async()=>{
     const button=$("retail-product-save"),status=$("retail-product-status");
-    const payload={sku:$("retail-sku").value.trim(),name:$("retail-name").value.trim(),
-      parent_sku:$("retail-parent").value.trim(),color:$("retail-color").value.trim(),
-      size:$("retail-size").value.trim(),unit:$("retail-unit").value,
-      unit_cost:$("retail-cost").value,selling_price:$("retail-price").value};
-    if(!payload.sku||!payload.name){status.textContent="SKU va mahsulot nomini kiriting.";return;}
+    const name=$("retail-name").value.trim(),manualSku=$("retail-sku").value.trim();
+    const color=$("retail-color").value.trim(),size=$("retail-size").value.trim();
+    const enteredParent=$("retail-parent").value.trim();
+    const parent=retailSlug(enteredParent)||retailSlug(name)||("ITEM-"+Date.now().toString(36).toUpperCase());
+    const generatedSku=[parent,retailSlug(color),retailSlug(size)].filter(Boolean).join("-").slice(0,80);
+    const payload={sku:manualSku||generatedSku,name,parent_sku:enteredParent||parent,color,size,
+      unit:$("retail-unit").value,unit_cost:$("retail-cost").value,selling_price:$("retail-price").value};
+    if(!payload.sku||!payload.name){status.textContent="Mahsulot nomini kiriting.";return;}
+    if(!manualSku)$("retail-sku").value=payload.sku;
     button.disabled=true;status.textContent="Saqlanmoqda…";
     try{await retailPost("/sc-api/v1/retail/products",payload);["sku","name","parent","color","size","cost","price"].forEach(k=>$("retail-"+k).value="");status.textContent="Mahsulot qo‘shildi. Boshlang‘ich qoldiqni inventarizatsiyada kiriting.";await loadRetail();}
     catch(error){status.textContent="Mahsulot saqlanmadi: "+error.message;}
