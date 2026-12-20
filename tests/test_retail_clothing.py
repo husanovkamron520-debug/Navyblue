@@ -269,5 +269,16 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(after["recent_sales"][0]["lines"][0]["returnable_quantity"], 1)
 
 
+    def test_stock_in_does_not_guess_average_when_existing_stock_cost_is_unknown(self):
+        snapshot = sample_snapshot()
+        snapshot["products"]["DR-BLK-44"]["unit_cost"] = None
+        result = retail_clothing.apply_stock_in(snapshot, {
+            "lines": [{"sku": "DR-BLK-44", "quantity": 2, "unit_cost": 100000}],
+        })
+        self.assertIsNone(snapshot["products"]["DR-BLK-44"]["unit_cost"])
+        self.assertEqual(snapshot["movements"][-1]["unit_cost"], 100000)
+        self.assertEqual(result["received"][0]["purchase_unit_cost"], 100000)
+
+
 if __name__ == "__main__":
     unittest.main()
