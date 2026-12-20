@@ -301,7 +301,24 @@
         <button class="retry" id="retail-enable" type="button" hidden>Retail modulini yoqish</button>
       </div>
       <div id="retail-workspace" hidden>
-        <div class="card" style="margin-top:12px">
+        <div class="card" id="retail-dashboard-card" data-retail-section="dashboard" style="margin-top:12px">
+          <div class="chart-title">Do‘kon holati</div>
+          <div class="grid" id="retail-kpis"></div>
+          <div class="two" style="margin-top:12px">
+            <div><div class="chart-title">To‘lovlar taqsimoti</div><div id="retail-payment-summary" class="retail-products-list"></div></div>
+            <div><div class="chart-title">Kam qolgan mahsulotlar</div><div id="retail-low-stock" class="retail-products-list"></div></div>
+          </div>
+        </div>
+        <div class="card" id="retail-analytics-card" data-retail-section="analytics" hidden style="margin-top:12px">
+          <div class="chart-title">Sotuv dinamikasi · oxirgi 30 kun</div><div id="retail-daily-analytics" class="retail-products-list"></div>
+          <div class="chart-title" style="margin-top:14px">Eng ko‘p sotilgan mahsulotlar</div><div id="retail-best-sellers" class="retail-products-list"></div>
+          <div class="chart-title" style="margin-top:14px">Moliyaviy ko‘rsatkichlar</div><div id="retail-finance-summary" class="retail-products-list"></div>
+        </div>
+        <div class="card" id="retail-reports-card" data-retail-section="reports" hidden style="margin-top:12px">
+          <div class="chart-title">Hisobotlar</div><p class="chart-sub">Joriy mahsulot qoldig‘ini CSV formatida eksport qilish.</p>
+          <button class="retry" id="retail-export-csv" type="button">Mahsulot qoldig‘ini CSV yuklash</button><p class="muted" id="retail-export-status"></p>
+        </div>
+        <div class="card" id="retail-product-form-card" data-retail-section="products" style="margin-top:12px">
           <div class="chart-title">Yangi mahsulot qo‘shish</div>
           <p class="chart-sub">Har bir rang va o‘lcham alohida SKU bo‘ladi. O‘lcham 40 yoki XL kabi matn sifatida saqlanadi.</p>
           <div class="retail-form-grid">
@@ -317,7 +334,7 @@
           <button class="retry" id="retail-product-save" type="button" style="width:100%;margin-top:12px">Mahsulotni saqlash</button>
           <p class="muted" id="retail-product-status" aria-live="polite"></p>
         </div>
-        <div class="card" id="retail-sale-card" style="margin-top:12px">
+        <div class="card" id="retail-sale-card" data-retail-section="sales" style="margin-top:12px">
           <div class="chart-title">Sotuvni qayd qilish</div>
           <div class="retail-form-grid">
             <label>Mahsulot / variant<select id="retail-sale-sku"><option value="">Avval mahsulot qo‘shing</option></select></label>
@@ -331,7 +348,7 @@
           <button class="retry" id="retail-sale-submit" type="button" style="width:100%;margin-top:12px">Sotuvni tasdiqlash</button>
           <p class="muted" id="retail-sale-status" aria-live="polite"></p>
         </div>
-        <div class="card" style="margin-top:12px">
+        <div class="card" id="retail-opening-card" data-retail-section="stock" style="margin-top:12px">
           <div class="chart-title">Boshlang‘ich inventarizatsiya</div>
           <p class="chart-sub">Do‘kondagi barcha variantlarni sanang. Har bir SKU uchun miqdor kiriting; nol ham alohida tasdiqlanadi.</p>
           <div id="retail-opening-list" class="retail-opening-list"></div>
@@ -339,7 +356,7 @@
           <p class="muted" id="retail-opening-status" aria-live="polite"></p>
           <p class="alert" id="retail-opening-done" hidden>Boshlang‘ich inventarizatsiya yakunlangan. Keyingi kirimlarni “Yangi kirim” bo‘limida qayd qiling.</p>
         </div>
-        <div class="card" id="retail-stock-in-card" style="margin-top:12px">
+        <div class="card" id="retail-stock-in-card" data-retail-section="stock" style="margin-top:12px">
           <div class="chart-title">Yangi kirim</div>
           <p class="chart-sub">Yetkazib beruvchidan kelgan mahsulotni aynan rang va o‘lcham SKU bo‘yicha qo‘shing.</p>
           <div class="retail-form-grid">
@@ -351,7 +368,7 @@
           <button class="retry" id="retail-stock-submit" type="button" style="width:100%;margin-top:12px">Kirimni saqlash</button>
           <p class="muted" id="retail-stock-status" aria-live="polite"></p>
         </div>
-        <div class="card" id="retail-returns-card" style="margin-top:12px">
+        <div class="card" id="retail-returns-card" data-retail-section="sales" style="margin-top:12px">
           <div class="chart-title">Qaytarish</div>
           <p class="chart-sub">Qaytarish asl sotuvga bog‘lanadi. Miqdor sotilgan va oldin qaytarilgan son bilan tekshiriladi.</p>
           <div class="retail-form-grid">
@@ -365,7 +382,7 @@
           <div class="chart-title" style="margin-top:14px">So‘nggi sotuvlar</div>
           <div id="retail-sales-list" class="retail-products-list"><div class="muted">Hozircha sotuv yo‘q.</div></div>
         </div>
-        <div class="card" style="margin-top:12px">
+        <div class="card" id="retail-catalog-card" data-retail-section="products" style="margin-top:12px">
           <div class="chart-title">Mahsulotlar va qoldiq</div>
           <div id="retail-products-list" class="retail-products-list"><div class="muted">Yuklanmoqda…</div></div>
         </div>
