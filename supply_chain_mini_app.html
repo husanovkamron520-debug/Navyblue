@@ -1710,8 +1710,10 @@
     const subtotal=retailCart.reduce((sum,line)=>sum+line.quantity*line.unit_price,0);
     if(!retailCart.length||!Number.isSafeInteger(discount)||discount<0||discount>subtotal){status.textContent="Savatni to‘ldiring va chegirmani to‘g‘ri kiriting.";return;}
     button.disabled=true;status.textContent="Sotuv saqlanmoqda…";
-    try{const result=await retailPost("/sc-api/v1/retail/sales",{lines:retailCart,discount});
-      status.textContent="Sotuv saqlandi: "+retailMoney(result.data?.total??result.total)+". Ombor qoldig‘i yangilandi.";
+    try{const payment_method=$("retail-sale-payment")?.value||"cash";
+      const result=await retailPost("/sc-api/v1/retail/sales",{lines:retailCart,discount,payment_method});
+      const paymentLabel=payment_method==="card"?"Karta":"Naqd";
+      status.textContent="Sotuv saqlandi: "+retailMoney(result.data?.total??result.total)+" · "+paymentLabel+". Ombor qoldig‘i yangilandi.";
       retailCart=[];$("retail-sale-discount").value="0";renderRetailCart();await loadRetail();}
     catch(error){status.textContent="Sotuv bajarilmadi: "+error.message;}
     finally{button.disabled=!retailCart.length;}
