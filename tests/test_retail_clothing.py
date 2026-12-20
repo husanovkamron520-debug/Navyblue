@@ -275,6 +275,31 @@ class RetailClothingDomainTests(unittest.TestCase):
 
 
 
+    def test_create_multiple_variants_under_one_parent_is_atomic(self):
+        snapshot = {"products": {}, "movements": []}
+        retail_clothing.set_retail_profile(snapshot, True)
+        result = retail_clothing.apply_product_create(snapshot, {
+            "name": "Futbolka", "parent_sku": "TS-01", "unit": "dona",
+            "variants": [
+                {"sku": "TS-01-BLK-S", "color": "Qora", "size": "S"},
+                {"sku": "TS-01-BLK-M", "color": "Qora", "size": "M"},
+                {"sku": "TS-01-WHT-S", "color": "Oq", "size": "S"},
+            ],
+        })
+        self.assertEqual(result["variant_count"], 3)
+        self.assertEqual(len(retail_clothing.list_catalog(snapshot)["groups"]), 1)
+        self.assertEqual(retail_clothing.list_catalog(snapshot)["groups"][0]["variant_count"], 3)
+        before = copy.deepcopy(snapshot)
+        with self.assertRaisesRegex(ValueError, "kombinatsiyasi"):
+            retail_clothing.apply_product_create(snapshot, {
+                "name": "Futbolka", "parent_sku": "TS-01",
+                "variants": [
+                    {"sku": "TS-01-GRN-S", "color": "Yashil", "size": "S"},
+                    {"sku": "TS-01-BLK-S-2", "color": "Qora", "size": "S"},
+                ],
+            })
+        self.assertEqual(snapshot, before)
+
     def test_catalog_exposes_variant_groups_stock_valuation_alerts_and_movements(self):
         snapshot = sample_snapshot()
         retail_clothing.apply_sale(snapshot, {"sale_id": "SALE-AUDIT", "lines": [
