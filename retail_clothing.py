@@ -557,6 +557,8 @@ def list_catalog(snapshot: dict) -> dict:
                 "returnable_quantity": max(0, quantity - returned),
                 "unit_price": line.get("unit_price"), "line_total": line.get("line_total"),
             })
+        if not sale_lines:
+            continue
         recent_sales.append({
             "id": str(sale.get("id") or ""),
             "created_at": str(sale.get("created_at") or ""),
@@ -566,7 +568,10 @@ def list_catalog(snapshot: dict) -> dict:
         })
     # Dashboard and analytics use the complete tenant snapshot, not just recent sales.
     today = datetime.now(_LOCAL_TZ).date().isoformat()
-    completed_sales = [x for x in sales if isinstance(x, dict) and x.get("status") == "completed"]
+    completed_sales = [x for x in sales if isinstance(x, dict) and x.get("status") == "completed"
+                       and any(isinstance(line, dict)
+                               and str(line.get("sku") or "").casefold() in retail_skus
+                               for line in x.get("lines", []))]
     sale_lines_by_sku = {}
     for sale in completed_sales:
         for line in sale.get("lines", []):
