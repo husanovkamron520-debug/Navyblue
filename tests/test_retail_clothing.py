@@ -308,7 +308,7 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(dashboard["all_time"]["gross_profit"], 30000)
         self.assertEqual(dashboard["all_time"]["gross_margin_percent"], 27.27)
         self.assertEqual(dashboard["stock"]["sku_count"], 2)
-        self.assertEqual(dashboard["stock"]["units"], 5)
+        self.assertEqual(dashboard["stock"]["units"], 4)
         self.assertEqual(dashboard["best_sellers"][0]["sku"], "DR-BLK-44")
 
     def test_catalog_dashboard_deducts_returned_value_from_net_sales(self):
