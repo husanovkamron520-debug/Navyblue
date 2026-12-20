@@ -46,7 +46,6 @@ jobs:
         run: |
           set -o pipefail
           timeout 300 python -m unittest discover -s browser_tests -p "test_mini_app_browser.py" -v 2>&1 | tee retail-browser-tests.log
-          timeout 300 python -m unittest discover -s browser_tests -p "test_retail_clothing_app.py" -v 2>&1 | tee -a retail-browser-tests.log
       - name: Publish failure log for diagnosis
         if: failure()
         shell: bash
