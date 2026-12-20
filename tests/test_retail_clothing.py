@@ -274,6 +274,52 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(after["recent_sales"][0]["lines"][0]["returnable_quantity"], 1)
 
 
+    def test_sale_records_cash_or_card_payment_method(self):
+        snapshot = sample_snapshot()
+        sale = retail_clothing.apply_sale(snapshot, {
+            "lines": [{"sku": "DR-BLK-44", "quantity": 1, "unit_price": 120000}],
+            "payment_method": "card",
+        })
+        self.assertEqual(sale["payment_method"], "card")
+        with self.assertRaisesRegex(ValueError, "To'lov turi"):
+            retail_clothing.apply_sale(snapshot, {
+                "lines": [{"sku": "DR-BLK-44", "quantity": 1, "unit_price": 120000}],
+                "payment_method": "terminal_unknown",
+            })
+
+    def test_catalog_dashboard_aggregates_full_sales_and_payment_mix(self):
+        snapshot = sample_snapshot()
+        sale = retail_clothing.apply_sale(snapshot, {
+            "sale_id": "DASH-1",
+            "lines": [{"sku": "DR-BLK-44", "quantity": 1, "unit_price": 120000}],
+            "discount": 10000,
+            "payment_method": "card",
+        })
+        data = retail_clothing.list_catalog(snapshot)
+        dashboard = data["dashboard"]
+        self.assertEqual(dashboard["all_time"]["gross_sales"], 120000)
+        self.assertEqual(dashboard["all_time"]["discounts"], 10000)
+        self.assertEqual(dashboard["all_time"]["net_sales"], 110000)
+        self.assertEqual(dashboard["payment_totals"]["card"], 110000)
+        self.assertEqual(dashboard["all_time"]["transactions"], 1)
+        self.assertEqual(dashboard["stock"]["sku_count"], 2)
+        self.assertEqual(dashboard["stock"]["units"], 5)
+        self.assertEqual(dashboard["best_sellers"][0]["sku"], "DR-BLK-44")
+
+    def test_catalog_dashboard_deducts_returned_value_from_net_sales(self):
+        snapshot = sample_snapshot()
+        sale = retail_clothing.apply_sale(snapshot, {
+            "sale_id": "DASH-RETURN",
+            "lines": [{"sku": "DR-BLK-44", "quantity": 2, "unit_price": 100000}],
+        })
+        retail_clothing.apply_return(snapshot, {
+            "sale_id": "DASH-RETURN", "condition": "resalable",
+            "lines": [{"sale_line_id": sale["lines"][0]["id"], "quantity": 1}],
+        })
+        dashboard = retail_clothing.list_catalog(snapshot)["dashboard"]
+        self.assertEqual(dashboard["all_time"]["returns_value"], 100000)
+        self.assertEqual(dashboard["all_time"]["net_sales"], 100000)
+
     def test_stock_in_does_not_guess_average_when_existing_stock_cost_is_unknown(self):
         snapshot = sample_snapshot()
         snapshot["products"]["DR-BLK-44"]["unit_cost"] = None
