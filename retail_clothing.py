@@ -564,7 +564,21 @@ def list_catalog(snapshot: dict) -> dict:
             row["revenue"] += int(line.get("line_total", 0) or 0)
     gross_sales = sum(int(x.get("subtotal", 0) or 0) for x in completed_sales)
     discounts = sum(int(x.get("discount", 0) or 0) for x in completed_sales)
-    net_sales = sum(int(x.get("total", 0) or 0) for x in completed_sales)
+    sales_by_id = {str(x.get("id")): x for x in completed_sales}
+    returns_value = 0
+    for returned in returns:
+        if not isinstance(returned, dict):
+            continue
+        original = sales_by_id.get(str(returned.get("sale_id") or ""))
+        if not original:
+            continue
+        lines_by_id = {str(line.get("id")): line for line in original.get("lines", []) if isinstance(line, dict)}
+        for returned_line in returned.get("lines", []):
+            if isinstance(returned_line, dict):
+                original_line = lines_by_id.get(str(returned_line.get("sale_line_id") or ""))
+                if original_line:
+                    returns_value += int(original_line.get("unit_price", 0) or 0) * int(returned_line.get("quantity", 0) or 0)
+    net_sales = max(0, sum(int(x.get("total", 0) or 0) for x in completed_sales) - returns_value)
     today_sales = [x for x in completed_sales if str(x.get("created_at") or "")[:10] == today]
     stock_quantity = sum(int(x.get("quantity", 0) or 0) for x in rows)
     stock_value = sum(int(x.get("quantity", 0) or 0) * int(x.get("unit_cost") or 0) for x in rows)
@@ -600,8 +614,9 @@ def list_catalog(snapshot: dict) -> dict:
                       "transactions": len(today_sales),
                       "items_sold": sum(int(line.get("quantity", 0) or 0) for sale in today_sales
                                         for line in sale.get("lines", []) if isinstance(line, dict))},
-            "all_time": {"gross_sales": gross_sales, "discounts": discounts, "net_sales": net_sales,
-                         "transactions": len(completed_sales), "returns": len(returns)},
+            "all_time": {"gross_sales": gross_sales, "discounts": discounts, "returns_value": returns_value,
+                         "net_sales": net_sales, "transactions": len(completed_sales),
+                         "returns": len(returns), "average_ticket": (net_sales // len(completed_sales)) if completed_sales else 0},
             "stock": {"sku_count": len(rows), "units": stock_quantity,
                       "value": stock_value, "low_stock_count": len(low_stock)},
             "payment_totals": payment_totals,
