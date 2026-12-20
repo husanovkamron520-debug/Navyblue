@@ -336,6 +336,20 @@
           <button class="retry" id="retail-stock-submit" type="button" style="width:100%;margin-top:12px">Kirimni saqlash</button>
           <p class="muted" id="retail-stock-status" aria-live="polite"></p>
         </div>
+        <div class="card" id="retail-returns-card" style="margin-top:12px">
+          <div class="chart-title">Qaytarish</div>
+          <p class="chart-sub">Qaytarish asl sotuvga bog‘lanadi. Miqdor sotilgan va oldin qaytarilgan son bilan tekshiriladi.</p>
+          <div class="retail-form-grid">
+            <label>Sotuv<select id="retail-return-sale"><option value="">Sotuvni tanlang</option></select></label>
+            <label>Mahsulot / variant<select id="retail-return-line"><option value="">Avval sotuvni tanlang</option></select></label>
+            <label>Qaytarish miqdori<input id="retail-return-qty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
+            <label>Mahsulot holati<select id="retail-return-condition"><option value="resalable">Qayta sotish mumkin</option><option value="damaged">Nuqsonli / sotilmaydi</option></select></label>
+          </div>
+          <button class="retry" id="retail-return-submit" type="button" style="width:100%;margin-top:12px">Qaytarishni tasdiqlash</button>
+          <p class="muted" id="retail-return-status" aria-live="polite"></p>
+          <div class="chart-title" style="margin-top:14px">So‘nggi sotuvlar</div>
+          <div id="retail-sales-list" class="retail-products-list"><div class="muted">Hozircha sotuv yo‘q.</div></div>
+        </div>
         <div class="card" style="margin-top:12px">
           <div class="chart-title">Mahsulotlar va qoldiq</div>
           <div id="retail-products-list" class="retail-products-list"><div class="muted">Yuklanmoqda…</div></div>
@@ -1530,7 +1544,7 @@
   });
   $("excel-import-confirm").addEventListener("click",confirmInventoryImport);
   let retailVersion=null, retailItems=[];
-  let retailCart=[];
+  let retailCart=[], retailSales=[];
   const retailMoney=n=>n==null?"—":fmt(n)+" UZS";
   function retailOperationId(){return (crypto?.randomUUID?crypto.randomUUID():"retail-"+Date.now()+"-"+Math.random().toString(36).slice(2));}
   async function retailPost(path,payload){
@@ -1539,6 +1553,30 @@
       body:JSON.stringify({...payload,expected_version:retailVersion,operation_id:retailOperationId()})});
     if(Number.isInteger(result?.data_version))retailVersion=result.data_version;
     return result;
+  }
+  function renderRetailSales(){
+    const picker=$("retail-return-sale"),root=$("retail-sales-list");
+    picker.replaceChildren(new Option("Sotuvni tanlang",""));root.replaceChildren();
+    retailSales.forEach(sale=>{
+      const date=String(sale.created_at||"").slice(0,10);
+      picker.append(new Option(date+" · "+retailMoney(sale.total)+" · "+sale.id,sale.id));
+      const row=el("div","retail-product-row"),info=el("div","");
+      info.append(el("strong","",date+" · "+retailMoney(sale.total)));
+      info.append(el("small","",sale.id+" · "+fmt((sale.lines||[]).length)+" ta qator"));
+      row.append(info);root.append(row);
+    });
+    if(!retailSales.length)root.append(el("div","muted","Hozircha sotuv yo‘q."));
+    renderRetailReturnLines();
+  }
+  function renderRetailReturnLines(){
+    const picker=$("retail-return-line"),sale=retailSales.find(x=>x.id===$("retail-return-sale").value);
+    picker.replaceChildren(new Option("Mahsulotni tanlang",""));
+    const lines=(sale?.lines||[]).filter(line=>Number(line.returnable_quantity)>0);
+    lines.forEach(line=>{
+      const variant=[line.variant_color,line.variant_size].filter(Boolean).join(" / ");
+      picker.append(new Option(line.product_name+(variant?" · "+variant:"")+" · Qaytarish mumkin: "+line.returnable_quantity,line.sale_line_id));
+    });
+    if(!lines.length)picker.replaceChildren(new Option(sale?"Qaytariladigan mahsulot yo‘q":"Avval sotuvni tanlang",""));
   }
   function renderRetailCart(){
     const root=$("retail-cart-list");root.replaceChildren();
@@ -1584,6 +1622,7 @@
     const data=await api("/sc-api/v1/retail/catalog");
     retailVersion=Number(data.data_version||1);
     retailItems=Array.isArray(data.items)?data.items:[];
+    retailSales=Array.isArray(data.recent_sales)?data.recent_sales:[];
     const enabled=data.profile_enabled===true;
     const openingApplied=data.opening_inventory_applied===true;
     $("retail-profile-status").textContent=enabled
@@ -1594,7 +1633,7 @@
     $("retail-opening-list").hidden=openingApplied;
     $("retail-opening-submit").hidden=openingApplied;
     $("retail-opening-done").hidden=!openingApplied;
-    if(enabled)renderRetail();
+    if(enabled){renderRetail();renderRetailSales();}
   }
   $("retail-refresh").addEventListener("click",()=>loadRetail().catch(e=>$("retail-profile-status").textContent="Yuklash xatosi: "+e.message));
   $("retail-enable").addEventListener("click",async()=>{
@@ -1640,6 +1679,18 @@
       retailCart=[];$("retail-sale-discount").value="0";renderRetailCart();await loadRetail();}
     catch(error){status.textContent="Sotuv bajarilmadi: "+error.message;}
     finally{button.disabled=!retailCart.length;}
+  });
+  $("retail-return-sale").addEventListener("change",renderRetailReturnLines);
+  $("retail-return-submit").addEventListener("click",async()=>{
+    const sale_id=$("retail-return-sale").value,sale_line_id=$("retail-return-line").value;
+    const quantity=Number($("retail-return-qty").value),condition=$("retail-return-condition").value;
+    const status=$("retail-return-status"),button=$("retail-return-submit");
+    if(!sale_id||!sale_line_id||!Number.isSafeInteger(quantity)||quantity<=0){status.textContent="Sotuv, mahsulot va musbat butun miqdorni tanlang.";return;}
+    button.disabled=true;status.textContent="Qaytarish saqlanmoqda…";
+    try{await retailPost("/sc-api/v1/retail/returns",{sale_id,condition,lines:[{sale_line_id,quantity}]});
+      status.textContent="Qaytarish qayd qilindi. Qayta sotiladigan mahsulot omborga qaytarildi.";await loadRetail();}
+    catch(error){status.textContent="Qaytarish bajarilmadi: "+error.message;}
+    finally{button.disabled=false;}
   });
   $("retail-stock-submit").addEventListener("click",async()=>{
     const sku=$("retail-stock-sku").value,quantity=Number($("retail-stock-qty").value);
