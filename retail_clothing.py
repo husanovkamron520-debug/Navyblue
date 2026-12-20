@@ -11,7 +11,7 @@ import copy
 import math
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 
 import supply_chain_catalog as catalog
@@ -19,6 +19,19 @@ import supply_chain_catalog as catalog
 
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+_LOCAL_TZ = timezone(timedelta(hours=5))
+
+
+def _local_day(value) -> str:
+    try:
+        parsed = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(_LOCAL_TZ).date().isoformat()
+    except (TypeError, ValueError):
+        return str(value or "")[:10]
 
 
 def _money(value, field: str) -> int:
@@ -139,6 +152,7 @@ def apply_sale(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
             "quantity": qty,
             "unit": str(product.get("unit") or "dona")[:24],
             "unit_price": price,
+            "unit_cost": product.get("unit_cost"),
             "line_total": line_total,
         })
     discount = _money(payload.get("discount", 0), "Chegirma")
@@ -551,7 +565,7 @@ def list_catalog(snapshot: dict) -> dict:
             "lines": sale_lines,
         })
     # Dashboard and analytics use the complete tenant snapshot, not just recent sales.
-    today = datetime.now(timezone.utc).date().isoformat()
+    today = datetime.now(_LOCAL_TZ).date().isoformat()
     completed_sales = [x for x in sales if isinstance(x, dict) and x.get("status") == "completed"]
     sale_lines_by_sku = {}
     for sale in completed_sales:
@@ -579,23 +593,48 @@ def list_catalog(snapshot: dict) -> dict:
                 if original_line:
                     returns_value += int(original_line.get("unit_price", 0) or 0) * int(returned_line.get("quantity", 0) or 0)
     net_sales = max(0, sum(int(x.get("total", 0) or 0) for x in completed_sales) - returns_value)
-    today_sales = [x for x in completed_sales if str(x.get("created_at") or "")[:10] == today]
+    sold_cost = 0
+    cost_complete = True
+    for sale in completed_sales:
+        for line in sale.get("lines", []):
+            if not isinstance(line, dict):
+                continue
+            if line.get("unit_cost") in (None, ""):
+                cost_complete = False
+            else:
+                sold_cost += int(line.get("unit_cost") or 0) * int(line.get("quantity", 0) or 0)
+    resalable_return_cost = 0
+    for returned in returns:
+        if not isinstance(returned, dict) or returned.get("condition") != "resalable":
+            continue
+        original = sales_by_id.get(str(returned.get("sale_id") or ""))
+        if not original:
+            continue
+        lines_by_id = {str(line.get("id")): line for line in original.get("lines", []) if isinstance(line, dict)}
+        for returned_line in returned.get("lines", []):
+            original_line = lines_by_id.get(str(returned_line.get("sale_line_id") or "")) if isinstance(returned_line, dict) else None
+            if original_line and original_line.get("unit_cost") not in (None, ""):
+                resalable_return_cost += int(original_line.get("unit_cost") or 0) * int(returned_line.get("quantity", 0) or 0)
+    net_cogs = max(0, sold_cost - resalable_return_cost)
+    gross_profit = net_sales - net_cogs if cost_complete else None
+    today_sales = [x for x in completed_sales if _local_day(x.get("created_at")) == today]
     stock_quantity = sum(int(x.get("quantity", 0) or 0) for x in rows)
     stock_value = sum(int(x.get("quantity", 0) or 0) * int(x.get("unit_cost") or 0) for x in rows)
     low_stock = [x for x in rows if int(x.get("reorder_point", 0) or 0) > 0
                  and int(x.get("quantity", 0) or 0) <= int(x.get("reorder_point", 0) or 0)]
-    payment_totals = {"cash": 0, "card": 0}
+    payment_totals = {"cash": 0, "card": 0, "unknown": 0}
     for sale in completed_sales:
-        method = str(sale.get("payment_method") or "cash").lower()
-        if method in payment_totals:
-            payment_totals[method] += int(sale.get("total", 0) or 0)
+        method = str(sale.get("payment_method") or "unknown").lower()
+        if method not in payment_totals:
+            payment_totals[method] = 0
+        payment_totals[method] += int(sale.get("total", 0) or 0)
     best_sellers = sorted(
         [{"sku": sku, **value} for sku, value in sale_lines_by_sku.items()],
         key=lambda x: (x["quantity"], x["revenue"]), reverse=True
     )[:10]
     daily = {}
     for sale in completed_sales:
-        day = str(sale.get("created_at") or "")[:10]
+        day = _local_day(sale.get("created_at"))
         if day:
             point = daily.setdefault(day, {"date": day, "sales": 0, "transactions": 0})
             point["sales"] += int(sale.get("total", 0) or 0)
@@ -616,7 +655,11 @@ def list_catalog(snapshot: dict) -> dict:
                                         for line in sale.get("lines", []) if isinstance(line, dict))},
             "all_time": {"gross_sales": gross_sales, "discounts": discounts, "returns_value": returns_value,
                          "net_sales": net_sales, "transactions": len(completed_sales),
-                         "returns": len(returns), "average_ticket": (net_sales // len(completed_sales)) if completed_sales else 0},
+                         "returns": len(returns), "average_ticket": (net_sales // len(completed_sales)) if completed_sales else 0,
+                         "cost_of_goods_sold": net_cogs if cost_complete else None,
+                         "gross_profit": gross_profit,
+                         "gross_margin_percent": round((gross_profit / net_sales) * 100, 2) if gross_profit is not None and net_sales > 0 else None,
+                         "cost_coverage_complete": cost_complete},
             "stock": {"sku_count": len(rows), "units": stock_quantity,
                       "value": stock_value, "low_stock_count": len(low_stock)},
             "payment_totals": payment_totals,
