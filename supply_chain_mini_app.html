@@ -1691,7 +1691,7 @@
       Number(stock.low_stock_count||0)?fmt(stock.low_stock_count)+" ta SKU minimal qoldiq chegarasida yoki undan past.":"Minimal qoldiq chegarasida mahsulot yo‘q."));
     const daily=$("retail-daily-analytics");daily.replaceChildren();
     const range=Number($("retail-analytics-range")?.value||30);
-    const fromDate=new Date();fromDate.setDate(fromDate.getDate()-range+1);
+    const fromDate=new Date();fromDate.setHours(0,0,0,0);fromDate.setDate(fromDate.getDate()-range+1);
     (d.daily_sales||[]).filter(x=>new Date(x.date+"T00:00:00+05:00")>=fromDate).slice().reverse().forEach(x=>{
       daily.append(el("div","retail-product-row",x.date+" · "+retailMoney(x.sales)+" · "+fmt(x.transactions)+" ta sotuv"));
     });
