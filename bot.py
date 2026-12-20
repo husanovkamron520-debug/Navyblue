@@ -3053,13 +3053,7 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     )
                 ]]),
             )
-    # Education is a separate entry point and does not bypass company membership.
-    await update.message.reply_text(
-        "🎓 Ta'lim — Ustoz va Shogird tizimi",
-        reply_markup=InlineKeyboardMarkup([[
-            InlineKeyboardButton("👨‍🏫 Ustoz / 👨‍🎓 Shogird", callback_data="education:open")
-        ]]),
-    )
+    # Ta'lim menyusi /start oqimidan yashirilgan; /ertaga14 orqali ochiladi.
 
 
 async def owner_tools_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -3105,7 +3099,8 @@ async def myid_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     )
 
 
-async def education_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def ertaga14_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """Yashirilgan Ustoz / Shogird ta'lim bo'limini maxsus buyruq bilan ochadi."""
     await show_role_picker(update.effective_message)
 
 
@@ -13303,7 +13298,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["awaiting_feedback"] = False
         MENU_OPEN.discard(int(update.effective_chat.id))
         await update.message.reply_text(
-            "Asosiy menyuga qaytdingiz. Ta'limni qayta ochish: /talim",
+            "Asosiy menyuga qaytdingiz.",
             reply_markup=collapsed_menu(update.effective_chat.id),
         )
         return
@@ -15612,7 +15607,7 @@ def main():
             app, lambda: sc_tenants.TenantStore(_db_request)
         )
     app.add_error_handler(_on_error)
-    app.add_handler(CommandHandler(["talim", "ta_lim"], education_command, filters=filters.ChatType.PRIVATE))
+    app.add_handler(CommandHandler("ertaga14", ertaga14_command, filters=filters.ChatType.PRIVATE))
     scm_arena.configure_save_json(save_json)
     scm_arena.configure_session_recorder(lambda record: class_session.record_arena_game(_db_request, record))
     async def _scm_arena_callback(update, context):
