@@ -166,6 +166,9 @@
     :root.tg-dark .live-chart-card select{background:#101d2e!important;color:var(--ink)!important;border-color:var(--line)!important}
     :root.tg-dark .live-chart-card .live-bar-track{background:#26384e!important}
 
+    .retail-tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px;margin:0 0 8px;scrollbar-width:none}
+    .retail-tabs button{flex:0 0 auto;border:0;border-radius:10px;padding:10px 13px;background:var(--paper);color:var(--muted);font-weight:700}
+    .retail-tabs button.active{background:var(--navy);color:#fff}
     .retail-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
     .retail-form-grid label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:650;min-width:0}
     .retail-form-grid input,.retail-form-grid select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px}
@@ -223,6 +226,7 @@
           <div class="toolbar">
             <select id="tenant-invite-role">
               <option value="warehouse">Ombor xodimi</option>
+              <option value="sales">Sotuvchi (faqat savdo)</option>
               <option value="purchasing">Xarid mutaxassisi</option>
               <option value="transport">Logistika xodimi</option>
               <option value="viewer">Faqat ko‘rish</option>
@@ -283,6 +287,14 @@
     </section>
     <section id="retail-view" hidden>
       <div class="section-head"><div><h2>Kiyim do‘koni</h2><p>Mahsulot, rang, o‘lcham va sotuvlar · UZS</p></div><button class="retry" id="retail-refresh" type="button">Yangilash</button></div>
+      <div class="retail-tabs" id="retail-tabs" aria-label="Retail bo‘limlari">
+        <button type="button" data-retail-tab="dashboard" class="active">Dashboard</button>
+        <button type="button" data-retail-tab="sales">Sotuv</button>
+        <button type="button" data-retail-tab="products">Mahsulotlar</button>
+        <button type="button" data-retail-tab="stock">Ombor</button>
+        <button type="button" data-retail-tab="analytics">Analitika</button>
+        <button type="button" data-retail-tab="reports">Hisobot</button>
+      </div>
       <div class="card" id="retail-profile-card">
         <div class="chart-title">Retail Clothing profili</div>
         <p class="chart-sub" id="retail-profile-status">Profil holati tekshirilmoqda…</p>
@@ -312,6 +324,7 @@
             <label>Miqdor<input id="retail-sale-qty" type="number" min="1" step="1" value="1" inputmode="numeric"></label>
             <label>Sotuv narxi (UZS)<input id="retail-sale-price" type="number" min="0" step="1" inputmode="numeric"></label>
             <label>Chegirma (UZS)<input id="retail-sale-discount" type="number" min="0" step="1" value="0" inputmode="numeric"></label>
+            <label>To‘lov turi<select id="retail-sale-payment"><option value="cash">Naqd</option><option value="card">Karta</option></select></label>
           </div>
           <button class="retry" id="retail-cart-add" type="button" style="width:100%;margin-top:12px">Savatga qo‘shish</button>
           <div id="retail-cart-list" class="retail-products-list"><div class="muted">Savat bo‘sh.</div></div>
