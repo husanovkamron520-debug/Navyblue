@@ -252,6 +252,63 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
 
 
 
+def apply_stocktake(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
+    """Apply a partial physical stock count to selected Retail SKU variants."""
+    if not isinstance(payload, dict):
+        raise ValueError("Inventarizatsiya ma'lumoti noto'g'ri.")
+    candidate = _base(snapshot)
+    if candidate.get("business_profile") != "retail_clothing":
+        raise ValueError("Retail Clothing profili yoqilmagan.")
+    if not (isinstance(candidate.get("opening_inventory"), dict)
+            and candidate["opening_inventory"].get("status") == "applied"):
+        raise ValueError("Avval boshlang'ich inventarizatsiyani tasdiqlang.")
+    lines = payload.get("lines")
+    if not isinstance(lines, list) or not 1 <= len(lines) <= 100:
+        raise ValueError("Inventarizatsiyada 1 dan 100 tagacha variant bo'lishi kerak.")
+    retail_products = {key: product for key, product in candidate["products"].items()
+                       if isinstance(product, dict) and product.get("retail_item") is True
+                       and product.get("archived") is not True and product.get("is_active") is not False}
+    lookup = _sku_lookup(retail_products)
+    normalized, seen = [], set()
+    for row in lines:
+        if not isinstance(row, dict):
+            raise ValueError("Inventarizatsiya qatori noto'g'ri.")
+        sku = row.get("sku")
+        if not isinstance(sku, str) or not sku.strip():
+            raise ValueError("SKU kiritilmagan.")
+        key = lookup.get(sku.strip().casefold())
+        if key is None:
+            raise ValueError(f"Retail varianti topilmadi: {sku}.")
+        if key in seen:
+            raise ValueError(f"SKU takrorlangan: {sku}.")
+        seen.add(key)
+        qty = row.get("counted_quantity")
+        if isinstance(qty, bool) or not isinstance(qty, int) or qty < 0:
+            raise ValueError("Sanalgan qoldiq manfiy bo'lmagan butun son bo'lishi kerak.")
+        normalized.append((key, str(retail_products[key].get("sku") or key), qty))
+    stamp = _now()
+    results = []
+    for key, sku, counted in normalized:
+        product = candidate["products"][key]
+        before = _product_quantity(product)
+        diff = counted - before
+        product["quantity"] = counted
+        product["updated_at"] = stamp
+        if diff:
+            candidate["movements"].append({
+                "id": uuid.uuid4().hex, "sku": sku,
+                "type": "in" if diff > 0 else "out", "quantity": abs(diff),
+                "note": "Jismoniy inventarizatsiya tuzatishi",
+                "source": "retail_stocktake", "actor": str(actor_id)[:128],
+                "created_at": stamp,
+            })
+        results.append({"sku": sku, "system_quantity": before,
+                        "counted_quantity": counted, "difference": diff})
+    snapshot.clear()
+    snapshot.update(candidate)
+    return {"counted_variants": len(results), "lines": results, "created_at": stamp}
+
+
 def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     """Receive new clothing stock and update moving-average unit cost."""
     if not isinstance(payload, dict):
