@@ -166,6 +166,12 @@
     :root.tg-dark .live-chart-card select{background:#101d2e!important;color:var(--ink)!important;border-color:var(--line)!important}
     :root.tg-dark .live-chart-card .live-bar-track{background:#26384e!important}
 
+    .retail-subnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:12px 0;position:sticky;top:0;z-index:5;padding:7px;background:var(--white);border:1px solid var(--line);border-radius:14px;box-shadow:0 4px 14px rgba(16,35,63,.06)}
+    .retail-subnav button{min-width:0;border:0;border-radius:9px;padding:10px 4px;background:transparent;color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap}
+    .retail-subnav button.active{background:var(--navy);color:#fff}
+    :root.tg-dark .retail-subnav{background:#101d2e;border-color:#26384e}
+    :root.tg-dark .retail-subnav button.active{background:#285987;color:#fff}
+    @media(max-width:420px){.retail-subnav{gap:3px;padding:5px}.retail-subnav button{font-size:10px;padding:10px 1px}}
     .retail-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
     .retail-form-grid label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:650;min-width:0}
     .retail-form-grid input,.retail-form-grid select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px}
@@ -289,7 +295,15 @@
         <button class="retry" id="retail-enable" type="button" hidden>Retail modulini yoqish</button>
       </div>
       <div id="retail-workspace" hidden>
-        <div class="card" style="margin-top:12px">
+      <nav class="retail-subnav" aria-label="Retail bo‘limlari">
+        <button type="button" class="active" data-retail-tab="overview">Bosh sahifa</button>
+        <button type="button" data-retail-tab="sales">Savdo</button>
+        <button type="button" data-retail-tab="incoming">Kirim</button>
+        <button type="button" data-retail-tab="outgoing">Qaytarish</button>
+        <button type="button" data-retail-tab="warehouse">Ombor</button>
+      </nav>
+
+        <div class="card" data-retail-section="warehouse" style="margin-top:12px">
           <div class="chart-title">Yangi mahsulot qo‘shish</div>
           <p class="chart-sub">Har bir rang va o‘lcham alohida SKU bo‘ladi. O‘lcham 40 yoki XL kabi matn sifatida saqlanadi.</p>
           <div class="retail-form-grid">
@@ -305,7 +319,7 @@
           <button class="retry" id="retail-product-save" type="button" style="width:100%;margin-top:12px">Mahsulotni saqlash</button>
           <p class="muted" id="retail-product-status" aria-live="polite"></p>
         </div>
-        <div class="card" id="retail-sale-card" style="margin-top:12px">
+        <div class="card" id="retail-sale-card" data-retail-section="sales" style="margin-top:12px">
           <div class="chart-title">Sotuvni qayd qilish</div>
           <div class="retail-form-grid">
             <label>Mahsulot / variant<select id="retail-sale-sku"><option value="">Avval mahsulot qo‘shing</option></select></label>
@@ -318,7 +332,7 @@
           <button class="retry" id="retail-sale-submit" type="button" style="width:100%;margin-top:12px">Sotuvni tasdiqlash</button>
           <p class="muted" id="retail-sale-status" aria-live="polite"></p>
         </div>
-        <div class="card" style="margin-top:12px">
+        <div class="card" data-retail-section="warehouse" style="margin-top:12px">
           <div class="chart-title">Boshlang‘ich inventarizatsiya</div>
           <p class="chart-sub">Do‘kondagi barcha variantlarni sanang. Har bir SKU uchun miqdor kiriting; nol ham alohida tasdiqlanadi.</p>
           <div id="retail-opening-list" class="retail-opening-list"></div>
@@ -326,7 +340,7 @@
           <p class="muted" id="retail-opening-status" aria-live="polite"></p>
           <p class="alert" id="retail-opening-done" hidden>Boshlang‘ich inventarizatsiya yakunlangan. Keyingi kirimlarni “Yangi kirim” bo‘limida qayd qiling.</p>
         </div>
-        <div class="card" id="retail-stock-in-card" style="margin-top:12px">
+        <div class="card" id="retail-stock-in-card" data-retail-section="incoming" style="margin-top:12px">
           <div class="chart-title">Yangi kirim</div>
           <p class="chart-sub">Yetkazib beruvchidan kelgan mahsulotni aynan rang va o‘lcham SKU bo‘yicha qo‘shing.</p>
           <div class="retail-form-grid">
@@ -338,7 +352,7 @@
           <button class="retry" id="retail-stock-submit" type="button" style="width:100%;margin-top:12px">Kirimni saqlash</button>
           <p class="muted" id="retail-stock-status" aria-live="polite"></p>
         </div>
-        <div class="card" id="retail-returns-card" style="margin-top:12px">
+        <div class="card" id="retail-returns-card" data-retail-section="outgoing" style="margin-top:12px">
           <div class="chart-title">Qaytarish</div>
           <p class="chart-sub">Qaytarish asl sotuvga bog‘lanadi. Miqdor sotilgan va oldin qaytarilgan son bilan tekshiriladi.</p>
           <div class="retail-form-grid">
@@ -352,7 +366,7 @@
           <div class="chart-title" style="margin-top:14px">So‘nggi sotuvlar</div>
           <div id="retail-sales-list" class="retail-products-list"><div class="muted">Hozircha sotuv yo‘q.</div></div>
         </div>
-        <div class="card" style="margin-top:12px">
+        <div class="card" data-retail-section="overview" style="margin-top:12px">
           <div class="chart-title">Mahsulotlar va qoldiq</div>
           <div id="retail-products-list" class="retail-products-list"><div class="muted">Yuklanmoqda…</div></div>
         </div>
@@ -1550,6 +1564,14 @@
     $("excel-import-confirm").disabled=!event.target.checked||!importRows.length||importVersion==null||hasErrors;
   });
   $("excel-import-confirm").addEventListener("click",confirmInventoryImport);
+  let retailActiveTab="overview";
+  function setRetailTab(tab){
+    const allowed=["overview","sales","incoming","outgoing","warehouse"];
+    retailActiveTab=allowed.includes(tab)?tab:"overview";
+    document.querySelectorAll("[data-retail-section]").forEach(node=>{node.hidden=node.dataset.retailSection!==retailActiveTab;});
+    document.querySelectorAll("[data-retail-tab]").forEach(button=>{const active=button.dataset.retailTab===retailActiveTab;button.classList.toggle("active",active);button.setAttribute("aria-current",active?"page":"false");});
+  }
+  document.querySelectorAll("[data-retail-tab]").forEach(button=>button.addEventListener("click",()=>setRetailTab(button.dataset.retailTab)));
   let retailVersion=null, retailItems=[];
   let retailCart=[], retailSales=[];
   let retailPendingOperation=null;
@@ -1652,7 +1674,7 @@
     $("retail-opening-done").hidden=!openingApplied;
     $("retail-sale-card").hidden=!openingApplied;
     $("retail-stock-in-card").hidden=!openingApplied;
-    if(enabled){renderRetail();renderRetailSales();}
+    if(enabled){renderRetail();renderRetailSales();setRetailTab(retailActiveTab);}
   }
   $("retail-refresh").addEventListener("click",()=>loadRetail().catch(e=>$("retail-profile-status").textContent="Yuklash xatosi: "+e.message));
   $("retail-enable").addEventListener("click",async()=>{

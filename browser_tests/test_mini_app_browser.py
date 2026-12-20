@@ -256,6 +256,8 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.get_by_role("button", name="Retail", exact=True).click()
         self.page.get_by_role("button", name="Retail modulini yoqish").click()
         self.page.locator("#retail-workspace:not([hidden])").wait_for()
+        self.page.locator("[data-retail-tab='warehouse']").click()
+        self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
 
         self.page.locator("#retail-name").fill("Ayollar ko‘ylagi")
         self.page.locator("#retail-parent").fill("DR-01")
@@ -264,13 +266,20 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-cost").fill("80000")
         self.page.locator("#retail-price").fill("120000")
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
+        self.page.locator("[data-retail-tab='overview']").click()
+        self.page.locator("[data-retail-section='overview']:not([hidden])").wait_for()
         self.page.locator("#retail-products-list .retail-product-row").filter(has_text="DR-01-QORA-44").wait_for()
-
+        self.page.locator("[data-retail-tab='warehouse']").click()
+        self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
+        self.assertTrue(self.page.locator("[data-retail-section='warehouse']").first.is_visible())
+        self.assertFalse(self.page.locator("[data-retail-section='sales']").is_visible())
         self.page.locator("#retail-opening-list input[data-sku='DR-01-QORA-44']").fill("5")
         self.page.get_by_role("button", name="Barcha qoldiqlarni tasdiqlash").click()
         self.page.get_by_text("Boshlang‘ich qoldiqlar tasdiqlandi.").wait_for()
         self.page.locator("#retail-opening-submit").wait_for(state="hidden")
 
+        self.page.get_by_role("button", name="Kirim", exact=True).click()
+        self.page.locator("[data-retail-section='incoming']:not([hidden])").wait_for()
         self.page.locator("#retail-stock-sku").select_option("DR-01-QORA-44")
         self.page.locator("#retail-stock-qty").fill("2")
         self.page.locator("#retail-stock-cost").fill("100000")
@@ -278,6 +287,8 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.get_by_text("Kirim saqlandi.", exact=False).wait_for()
         self.assertEqual(self.retail_products[0]["quantity"], 7)
 
+        self.page.get_by_role("button", name="Savdo", exact=True).click()
+        self.page.locator("[data-retail-section='sales']:not([hidden])").wait_for()
         self.page.locator("#retail-sale-sku").select_option("DR-01-QORA-44")
         self.page.locator("#retail-sale-qty").fill("2")
         self.page.get_by_role("button", name="Savatga qo‘shish").click()
@@ -287,6 +298,8 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertEqual(self.retail_products[0]["quantity"], 5)
         self.assertTrue(any(method == "POST" and path == "/sc-api/v1/retail/sales"
                             for method, path, _query, _auth in self.api_calls))
+        self.page.get_by_role("button", name="Qaytarish", exact=True).click()
+        self.page.locator("[data-retail-section='outgoing']:not([hidden])").wait_for()
         self.page.locator("#retail-return-sale").select_option("SALE-001")
         self.page.locator("#retail-return-line").select_option("LINE-001")
         self.page.locator("#retail-return-qty").fill("1")
