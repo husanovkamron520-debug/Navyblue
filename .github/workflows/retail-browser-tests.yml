@@ -23,7 +23,7 @@ on:
       - ".github/workflows/retail-browser-tests.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   retail-browser:
@@ -42,13 +42,11 @@ jobs:
         run: |
           set -o pipefail
           timeout 300 python -m unittest discover -s browser_tests -p "test_mini_app_browser.py" -v 2>&1 | tee retail-browser-tests.log
-      - name: Publish failure log for diagnosis
+      - name: Upload failure log for diagnosis
         if: failure()
-        shell: bash
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git checkout -B retail-browser-diagnostics
-          git add -f retail-browser-tests.log
-          git commit -m "Retail browser test failure log" || true
-          git push -f origin retail-browser-diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: retail-browser-test-log
+          path: retail-browser-tests.log
+          if-no-files-found: ignore
+          retention-days: 7
