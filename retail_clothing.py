@@ -197,6 +197,12 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
         if isinstance(qty, bool) or not isinstance(qty, int) or qty < 0:
             raise ValueError("Sanalgan qoldiq manfiy bo'lmagan butun son bo'lishi kerak.")
         normalized.append((key, str(candidate["products"][key].get("sku") or key), qty))
+    expected_keys = set(candidate["products"].keys())
+    if seen != expected_keys:
+        missing = sorted(str(candidate["products"][key].get("sku") or key)
+                         for key in expected_keys - seen)
+        raise ValueError("Boshlang'ich inventarizatsiyada barcha SKU variantlari sanalishi kerak. Yetishmayapti: "
+                         + ", ".join(missing[:10]))
     stamp = _now()
     movement_rows = []
     for key, sku, qty in normalized:
