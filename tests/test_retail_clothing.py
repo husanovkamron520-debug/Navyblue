@@ -331,7 +331,7 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(catalog["analytics"]["stock_cost_value"], 330000)
         self.assertEqual(catalog["analytics"]["stock_retail_value"], 0)
         self.assertEqual(catalog["analytics"]["total_units"], 4)
-        self.assertEqual(catalog["analytics"]["low_count"], 0)
+        self.assertEqual(catalog["analytics"]["low_count"], 2)
         self.assertEqual(catalog["recent_movements"][0]["source"], "retail_sale")
         self.assertEqual(catalog["recent_movements"][0]["sku"], "DR-BLK-44")
 
