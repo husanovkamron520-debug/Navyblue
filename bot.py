@@ -33,6 +33,7 @@ import supply_chain_api as sc_api
 import supply_chain_tenants as sc_tenants
 import supply_chain_telegram_tenants as sc_telegram_tenants
 import supply_chain_persistence as sc_persistence
+import retail_clothing as sc_retail
 import supply_chain_mini_app_import as sc_import
 import supply_chain_reports as sc_reports
 import october_plus
@@ -1535,6 +1536,96 @@ def run_health_server():
                 self._sc_error("tenant_auth_error", "Korxona ruxsatini tekshirib bo‘lmadi.", 503)
                 return False
 
+        def _sc_retail_mutation(self, parsed):
+            """Tenant-only Retail writes, protected by live permissions, CAS and idempotency."""
+            if not _SC_STORAGE_READY.is_set():
+                self._sc_error("not_ready", "Ma'lumotlar bazasi hali tayyor emas.", 503)
+                return
+            tenant_context = self._sc_tenant_context("inventory.write")
+            if tenant_context is None:
+                self._sc_error("unauthorized", "Retail amallari uchun korxona sessiyasi kerak.", 401)
+                return
+            if tenant_context is False:
+                return
+            rate_key = "retail-write:" + str(tenant_context.get("company_id")) + ":" + str(tenant_context.get("user_id"))
+            if not _SC_API_LIMITER.allow(rate_key):
+                self._sc_error("rate_limited", "Savdo amallari limiti tugadi. Birozdan keyin qayta urinib ko'ring.", 429)
+                return
+            path_actions = {
+                "/sc-api/v1/retail/profile": "profile",
+                "/sc-api/v1/retail/products": "create_product",
+                "/sc-api/v1/retail/sales": "sale",
+                "/sc-api/v1/retail/opening-inventory": "opening_inventory",
+                "/sc-api/v1/retail/returns": "return",
+            }
+            action = path_actions.get(parsed.path)
+            if not action:
+                self._sc_error("not_found", "Retail endpoint topilmadi.", 404)
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length <= 0 or length > 32768 or "application/json" not in self.headers.get("Content-Type", "").lower():
+                    self._sc_error("invalid_request", "JSON so'rov hajmi yoki formati noto'g'ri.", 400)
+                    return
+                raw = self.rfile.read(length)
+                if len(raw) != length:
+                    self._sc_error("invalid_request", "So'rov to'liq kelmadi.", 400)
+                    return
+                payload = json.loads(raw.decode("utf-8"))
+                if not isinstance(payload, dict):
+                    raise ValueError("JSON object talab qilinadi.")
+                expected = payload.get("expected_version")
+                operation_id = payload.get("operation_id")
+                if isinstance(expected, bool) or not isinstance(expected, int) or expected < 1:
+                    raise ValueError("Ma'lumot versiyasi noto'g'ri.")
+                if not isinstance(operation_id, str) or not re.fullmatch(r"[A-Za-z0-9._:-]{1,128}", operation_id):
+                    raise ValueError("Amal identifikatori noto'g'ri.")
+                if action == "profile" and tenant_context.get("role") not in {"owner", "admin"}:
+                    raise sc_tenants.PermissionDenied("Retail profilini faqat egasi yoki administrator yoqishi mumkin.")
+                request_hash = hashlib.sha256(json.dumps(
+                    {"action": action, "payload": {k: v for k, v in payload.items() if k != "operation_id"}},
+                    sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                ).encode("utf-8")).hexdigest()
+
+                def mutate(snapshot):
+                    if action != "profile" and snapshot.get("business_profile") != "retail_clothing":
+                        raise ValueError("Bu korxonada Retail Clothing profili yoqilmagan.")
+                    actor = str(tenant_context.get("user_id") or "")
+                    if action == "profile":
+                        return sc_retail.set_retail_profile(snapshot, payload.get("enabled"), actor)
+                    if action == "create_product":
+                        return sc_retail.apply_product_create(snapshot, payload, actor)
+                    if action == "sale":
+                        return sc_retail.apply_sale(snapshot, payload, actor)
+                    if action == "opening_inventory":
+                        return sc_retail.apply_opening_inventory(snapshot, payload, actor)
+                    if action == "return":
+                        return sc_retail.apply_return(snapshot, payload, actor)
+                    raise ValueError("Retail amali noma'lum.")
+
+                mutation = sc_tenants.TenantStore(_db_request).mutate_snapshot(
+                    tenant_context["company_id"], tenant_context["user_id"], "inventory.write",
+                    mutate, expected_version=expected, operation_id=operation_id,
+                    request_hash=request_hash)
+                result = {"data": mutation["result"], "data_version": mutation["version"],
+                          "replayed": mutation.get("replayed", False)}
+                self._sc_json({"data": result, "meta": {"request_id": uuid.uuid4().hex}, "error": None})
+            except sc_tenants.TenantOperationConflict as exc:
+                self._sc_error("idempotency_conflict", str(exc), 409)
+            except sc_tenants.SnapshotVersionConflict:
+                self._sc_error("version_conflict", "Ma'lumotlar o'zgargan. Yangilang va qayta urinib ko'ring.", 409)
+            except (sc_tenants.PermissionDenied, sc_tenants.MembershipRequired):
+                self._sc_error("forbidden", "Bu Retail amali uchun ruxsat berilmagan.", 403)
+            except (ValueError, UnicodeDecodeError, json.JSONDecodeError, TypeError, OverflowError) as exc:
+                self._sc_error("invalid_request", str(exc) or "So'rov noto'g'ri.", 400)
+            except sc_persistence.CommitOutcomeUnknown:
+                self._sc_error("outcome_unknown", "Saqlash natijasi noaniq. Avval katalogni yangilang.", 503)
+            except sc_persistence.PersistenceError as exc:
+                self._sc_error("storage_error", str(exc), 503)
+            except Exception:
+                logger.exception("Retail mutation failed")
+                self._sc_error("internal_error", "Retail amalini bajarib bo'lmadi.", 500)
+
         def _sc_api_get(self, parsed):
             if len(self.path.encode("utf-8")) > 8192:
                 self._sc_error("request_too_large", "API so‘rov manzili juda uzun.", 414)
@@ -1548,7 +1639,7 @@ def run_health_server():
                 "/sc-api/v1/analytics/demand", "/sc-api/v1/analytics/abc",
                 "/sc-api/v1/analytics/eoq", "/sc-api/v1/analytics/replenishment",
                 "/sc-api/v1/analytics/inventory-finance",
-                "/sc-api/v1/analytics/summary",
+                "/sc-api/v1/analytics/summary", "/sc-api/v1/retail/catalog",
                 "/sc-api/v1/procurement/orders", "/sc-api/v1/procurement/suppliers",
                 "/sc-api/v1/logistics/shipments", "/sc-api/v1/logistics/vehicles",
             }
@@ -1607,7 +1698,14 @@ def run_health_server():
                     return int((query.get(key) or [str(default)])[0])
                 except (TypeError, ValueError):
                     return default
-            if parsed.path == "/sc-api/v1/bootstrap":
+            if parsed.path == "/sc-api/v1/retail/catalog" and not is_tenant_request:
+                self._sc_error("unauthorized", "Retail katalogi uchun korxona sessiyasi kerak.", 401)
+                return
+            if parsed.path == "/sc-api/v1/retail/catalog":
+                data = sc_retail.list_catalog(snapshot)
+                result = {"data": data, "meta": {"data_version": snapshot.get("version", 1),
+                          "source": "sc_company_snapshots"}, "error": None}
+            elif parsed.path == "/sc-api/v1/bootstrap":
                 result = sc_api.build_bootstrap(snapshot)
             elif parsed.path == "/sc-api/v1/dashboard":
                 result = sc_api.build_dashboard(snapshot)
@@ -1931,6 +2029,9 @@ def run_health_server():
                 self._sc_error("internal_error", "Hisobotni tayyorlab bo'lmadi.", 500)
 
         def _sc_api_post(self, parsed):
+            if parsed.path.startswith("/sc-api/v1/retail/"):
+                self._sc_retail_mutation(parsed)
+                return
             if parsed.path == "/sc-api/v1/inventory/adjust":
                 self._sc_inventory_adjust()
                 return
