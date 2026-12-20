@@ -34,6 +34,7 @@ import supply_chain_tenants as sc_tenants
 import supply_chain_telegram_tenants as sc_telegram_tenants
 import supply_chain_persistence as sc_persistence
 import supply_chain_mini_app_import as sc_import
+import retail_clothing_http as retail_http
 import supply_chain_reports as sc_reports
 import october_plus
 import scm_arena
@@ -1536,6 +1537,15 @@ def run_health_server():
                 return False
 
         def _sc_api_get(self, parsed):
+            if parsed.path.startswith("/sc-api/v1/retail/"):
+                if len(self.path.encode("utf-8")) > 8192:
+                    self._sc_error("request_too_large", "API so‘rov manzili juda uzun.", 414)
+                    return
+                if not _SC_STORAGE_READY.is_set():
+                    self._sc_error("not_ready", "Ma’lumotlar bazasi hali tayyor emas.", 503)
+                    return
+                retail_http.handle_get(self, parsed, _db_request, limiter=_SC_API_LIMITER)
+                return
             if len(self.path.encode("utf-8")) > 8192:
                 self._sc_error("request_too_large", "API so‘rov manzili juda uzun.", 414)
                 return
@@ -1931,6 +1941,12 @@ def run_health_server():
                 self._sc_error("internal_error", "Hisobotni tayyorlab bo'lmadi.", 500)
 
         def _sc_api_post(self, parsed):
+            if parsed.path.startswith("/sc-api/v1/retail/"):
+                if not _SC_STORAGE_READY.is_set():
+                    self._sc_error("not_ready", "Ma’lumotlar bazasi hali tayyor emas.", 503)
+                    return
+                retail_http.handle_post(self, parsed, _db_request, db_enabled=USE_DB, limiter=_SC_API_LIMITER)
+                return
             if parsed.path == "/sc-api/v1/inventory/adjust":
                 self._sc_inventory_adjust()
                 return
