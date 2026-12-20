@@ -1730,7 +1730,7 @@
     $("retail-stock-result-count").textContent=filtered.length+" / "+retailItems.length+" ta variant · "+new Set(filtered.map(x=>x.parent_sku||x.sku)).size+" ta model";
     const byParent=new Map();filtered.forEach(item=>{const key=item.parent_sku||item.sku;if(!byParent.has(key))byParent.set(key,[]);byParent.get(key).push(item);});
     [...byParent.entries()].forEach(([parent,variants])=>{
-      const details=el("details","retail-group");details.open=!!query||filter!=="all";
+      const details=el("details","retail-group");details.open=!!query||filter!=="all"||byParent.size===1;
       const summary=el("summary",""),left=el("div","");
       const name=variants[0].name;left.append(el("strong","",name));
       left.append(el("small","",parent+" · "+variants.length+" variant · "+fmt(variants.reduce((s,x)=>s+(Number(x.quantity)||0),0))+" dona/juft"));
