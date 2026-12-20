@@ -348,6 +348,10 @@
             <label>Model kodi (ixtiyoriy)<input id="retail-parent" maxlength="80" placeholder="Masalan: KYL-01"></label>
             <label>Rang<input id="retail-color" maxlength="80" placeholder="Qora"></label>
             <label>O‘lcham<input id="retail-size" maxlength="40" placeholder="44 yoki XL"></label>
+            <label style="grid-column:1/-1">Bir nechta variant (ixtiyoriy)
+              <textarea id="retail-variants" rows="4" placeholder="Qora | S&#10;Qora | M&#10;Oq | S&#10;Oq | M" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font:inherit;font-size:15px"></textarea>
+              <small class="muted">Har bir qatorga Rang | O‘lcham yozing. SKU avtomatik yaratiladi. Bo‘sh qoldirsangiz yuqoridagi bitta variant saqlanadi.</small>
+            </label>
             <label>Birlik<select id="retail-unit"><option value="dona">Dona</option><option value="juft">Juft</option></select></label>
             <label>Tannarx (UZS)<input id="retail-cost" inputmode="numeric" type="number" min="0" step="1" placeholder="90000"></label>
             <label>Sotuv narxi (UZS)<input id="retail-price" inputmode="numeric" type="number" min="0" step="1" placeholder="150000"></label>
@@ -1818,12 +1822,26 @@
     const enteredParent=$("retail-parent").value.trim();
     const parent=(retailSlug(enteredParent)||retailSlug(name)||("ITEM-"+Date.now().toString(36).toUpperCase())).slice(0,40);
     const generatedSku=[parent,retailSlug(color).slice(0,16),retailSlug(size).slice(0,16)].filter(Boolean).join("-").slice(0,80);
-    const payload={sku:manualSku||generatedSku,name,parent_sku:enteredParent||parent,color,size,
-      unit:$("retail-unit").value,unit_cost:$("retail-cost").value,selling_price:$("retail-price").value};
-    if(!payload.sku||!payload.name){status.textContent="Mahsulot nomini kiriting.";return;}
-    if(!manualSku)$("retail-sku").value=payload.sku;
+    const variantText=$("retail-variants").value.trim();
+    const common={name,parent_sku:enteredParent||parent,unit:$("retail-unit").value,
+      unit_cost:$("retail-cost").value,selling_price:$("retail-price").value};
+    let payload;
+    if(variantText){
+      const variants=variantText.split(/\\r?\\n/).map(line=>line.trim()).filter(Boolean).map(line=>{
+        const parts=line.split("|").map(x=>x.trim());
+        if(parts.length!==2||!parts[0]||!parts[1])throw new Error("Har bir variant qatori Rang | O‘lcham formatida bo‘lsin.");
+        const sku=[parent,retailSlug(parts[0]).slice(0,16),retailSlug(parts[1]).slice(0,16)].filter(Boolean).join("-").slice(0,80);
+        return {sku,color:parts[0],size:parts[1]};
+      });
+      payload={...common,variants};
+    }else{
+      payload={...common,sku:manualSku||generatedSku,color,size};
+    }
+    if(!payload.name){status.textContent="Mahsulot nomini kiriting.";return;}
+    if(!payload.variants&&!payload.sku){status.textContent="SKU yaratilmadi. Rang va o‘lchamni tekshiring.";return;}
+    if(!payload.variants&&!manualSku)$("retail-sku").value=payload.sku;
     button.disabled=true;status.textContent="Saqlanmoqda…";
-    try{await retailPost("/sc-api/v1/retail/products",payload);["sku","name","parent","color","size","cost","price"].forEach(k=>$("retail-"+k).value="");status.textContent="Mahsulot qo‘shildi. Boshlang‘ich qoldiqni inventarizatsiyada kiriting.";await loadRetail();}
+    try{const result=await retailPost("/sc-api/v1/retail/products",payload);["sku","name","parent","color","size","cost","price","variants"].forEach(k=>{const node=$("retail-"+k);if(node)node.value="";});status.textContent=(result.data?.variant_count||1)+" ta variant qo‘shildi. Boshlang‘ich qoldiqni inventarizatsiyada kiriting.";await loadRetail();}
     catch(error){status.textContent="Mahsulot saqlanmadi: "+error.message;}
     finally{button.disabled=false;}
   });
