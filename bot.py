@@ -1544,7 +1544,7 @@ def run_health_server():
                 if not _SC_STORAGE_READY.is_set():
                     self._sc_error("not_ready", "Ma’lumotlar bazasi hali tayyor emas.", 503)
                     return
-                retail_http.handle_get(self, parsed, _db_request)
+                retail_http.handle_get(self, parsed, _db_request, limiter=_SC_API_LIMITER)
                 return
             if len(self.path.encode("utf-8")) > 8192:
                 self._sc_error("request_too_large", "API so‘rov manzili juda uzun.", 414)
@@ -1945,7 +1945,7 @@ def run_health_server():
                 if not _SC_STORAGE_READY.is_set():
                     self._sc_error("not_ready", "Ma’lumotlar bazasi hali tayyor emas.", 503)
                     return
-                retail_http.handle_post(self, parsed, _db_request, db_enabled=USE_DB)
+                retail_http.handle_post(self, parsed, _db_request, db_enabled=USE_DB, limiter=_SC_API_LIMITER)
                 return
             if parsed.path == "/sc-api/v1/inventory/adjust":
                 self._sc_inventory_adjust()
