@@ -59,13 +59,13 @@ Target: mobile-first clothing retail workspace for UZS, with cash/card sales, mu
 - Retail-specific mobile navigation and Dashboard/Analytics screens.
 - Stock CSV export.
 - Least-privilege `sales` role plus SQL migration for role constraints and invite validation.
-- Existing invite creation/redemption flow is available; staff listing, revoke and suspend controls are not yet implemented.
+- Existing invite creation/redemption flow is available. Owner/admin staff list, role update, and suspend/reactivate controls are implemented on this branch; server-side RPCs prevent changing the owner, self-suspension, and admin privilege escalation.
 - Tests cover sales, payments, returns, dashboard metrics, variants, slow movers, and Retail/Supply Chain SKU isolation.
 
 ## Remaining before production rollout
 1. Complete and pass all latest CI checks, including mobile browser and tenant isolation.
-2. Finish staff management: list members, change eligible roles, revoke/suspend access, and test server-side authorization.
-3. Add Retail report date filters and appropriate CSV/Excel/PDF exports.
-4. Review the role migration against the live Supabase schema; apply only after explicit production approval.
-5. Complete mobile and tenant-isolation regression review.
-6. Deploy only after explicit production approval, then verify real save/reload and multi-user concurrency without touching existing Supply Chain data.
+2. Finish report date filters and CSV/Excel/PDF exports.
+3. Review both Supabase migrations against the live schema; apply only after explicit production approval.
+4. Complete mobile and tenant-isolation regression review.
+5. Deploy only after explicit production approval, then verify real save/reload and multi-user concurrency without touching existing Supply Chain data.
+
