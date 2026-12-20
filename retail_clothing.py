@@ -633,13 +633,42 @@ def list_catalog(snapshot: dict) -> dict:
         key=lambda x: (x["quantity"], x["revenue"]), reverse=True
     )[:10]
     daily = {}
+    variant_demand = {}
+    last_sold = {}
     for sale in completed_sales:
         day = _local_day(sale.get("created_at"))
         if day:
             point = daily.setdefault(day, {"date": day, "sales": 0, "transactions": 0})
             point["sales"] += int(sale.get("total", 0) or 0)
             point["transactions"] += 1
-    daily_sales = [daily[key] for key in sorted(daily)][-30:]
+        for line in sale.get("lines", []):
+            if not isinstance(line, dict) or str(line.get("sku") or "").casefold() not in retail_skus:
+                continue
+            sku = str(line.get("sku") or "")
+            variant_key = (str(line.get("variant_color") or "Rangsiz"),
+                           str(line.get("variant_size") or "O‘lchamsiz"))
+            variant = variant_demand.setdefault(variant_key, {"color": variant_key[0],
+                "size": variant_key[1], "quantity": 0, "revenue": 0})
+            variant["quantity"] += int(line.get("quantity", 0) or 0)
+            variant["revenue"] += int(line.get("line_total", 0) or 0)
+            if day and (sku not in last_sold or day > last_sold[sku]):
+                last_sold[sku] = day
+    daily_sales = [daily[key] for key in sorted(daily)][-365:]
+    today_date = datetime.now(_LOCAL_TZ).date()
+    slow_movers = []
+    for row in rows:
+        last_day = last_sold.get(row["sku"])
+        reference_day = last_day or _local_day(products.get(row["sku"], {}).get("created_at"))
+        try:
+            days_idle = (today_date - datetime.fromisoformat(reference_day).date()).days if reference_day else None
+        except (TypeError, ValueError):
+            days_idle = None
+        if row["quantity"] > 0 and (days_idle is None or days_idle >= 30):
+            slow_movers.append({"sku": row["sku"], "name": row["name"],
+                "quantity": row["quantity"], "last_sale_date": last_day,
+                "days_without_sale": days_idle})
+    slow_movers.sort(key=lambda x: (x["days_without_sale"] is not None,
+                                    x["days_without_sale"] or 0), reverse=True)
     return {
         "business_profile": data.get("business_profile"),
         "profile_enabled": data.get("business_profile") == "retail_clothing",
