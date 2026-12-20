@@ -234,7 +234,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-cost").fill("80000")
         self.page.locator("#retail-price").fill("120000")
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
-        self.page.get_by_text("DR-BLK-44", exact=False).first.wait_for()
+        self.page.locator("#retail-products-list .retail-product-row").filter(has_text="DR-BLK-44").wait_for()
 
         self.page.locator("#retail-opening-list input[data-sku='DR-BLK-44']").fill("5")
         self.page.get_by_role("button", name="Barcha qoldiqlarni tasdiqlash").click()
