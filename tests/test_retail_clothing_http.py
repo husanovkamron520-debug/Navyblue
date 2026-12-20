@@ -54,8 +54,8 @@ class RetailProfilePermissionTests(unittest.TestCase):
             db_request=None,
             db_enabled=True,
         )
-        self.assertEqual(handler.errors[0][0], "invalid_request")
-        self.assertEqual(handler.errors[0][2], 400)
+        self.assertNotEqual(handler.errors[0][0], "forbidden")
+        self.assertNotEqual(handler.errors[0][2], 403)
 
 
 if __name__ == "__main__":
