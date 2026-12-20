@@ -1745,7 +1745,7 @@
     $("retail-stock-in-card").hidden=!openingApplied;
     const canManage=["owner","admin","warehouse"].includes(tenantRole);
     $("retail-product-form-card").dataset.retailAllowed=String(canManage);
-    $("retail-opening-card").dataset.retailAllowed=String(canManage&&!openingApplied);
+    $("retail-opening-card").dataset.retailAllowed=String(canManage);
     $("retail-stock-in-card").dataset.retailAllowed=String(canManage&&openingApplied);
     const canSell=["owner","admin","sales"].includes(tenantRole);
     $("retail-sale-card").dataset.retailAllowed=String(openingApplied&&canSell);
