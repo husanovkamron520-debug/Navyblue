@@ -201,5 +201,15 @@ class RetailClothingDomainTests(unittest.TestCase):
             retail_clothing.set_retail_profile(snapshot, False)
 
 
+    def test_opening_inventory_requires_count_for_every_variant(self):
+        snapshot = sample_snapshot()
+        before = copy.deepcopy(snapshot)
+        with self.assertRaisesRegex(ValueError, "barcha SKU variantlari"):
+            retail_clothing.apply_opening_inventory(snapshot, {
+                "lines": [{"sku": "DR-BLK-44", "counted_quantity": 6}],
+            })
+        self.assertEqual(snapshot, before)
+
+
 if __name__ == "__main__":
     unittest.main()
