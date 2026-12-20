@@ -53,7 +53,8 @@ def handle_post(handler, parsed, db_request, db_enabled=True, limiter=None):
     if not action:
         handler._sc_error("not_found", "Retail API endpoint topilmadi.", 404)
         return
-    context = handler._sc_tenant_context("inventory.write")
+    permission = "retail.sales.write" if action in {"sale", "return"} else "inventory.write"
+    context = handler._sc_tenant_context(permission)
     if context is None:
         handler._sc_error("unauthorized", "Retail Clothing uchun korxona sessiyasi talab qilinadi.", 401)
         return
@@ -98,7 +99,7 @@ def handle_post(handler, parsed, db_request, db_enabled=True, limiter=None):
         if isinstance(expected, bool) or not isinstance(expected, int) or expected < 1:
             raise ValueError("expected_version noto'g'ri.")
         request_hash = hashlib.sha256(json.dumps(
-            {"action": action, "payload": payload},
+            {"action": action, "permission": permission, "payload": payload},
             sort_keys=True, separators=(",", ":"), ensure_ascii=False
         ).encode("utf-8")).hexdigest()
 
@@ -123,7 +124,7 @@ def handle_post(handler, parsed, db_request, db_enabled=True, limiter=None):
 
         store = sc_tenants.TenantStore(db_request)
         committed = store.mutate_snapshot(
-            context["company_id"], context["user_id"], "inventory.write", mutate,
+            context["company_id"], context["user_id"], permission, mutate,
             expected_version=expected, operation_id=operation_id, request_hash=request_hash,
         )
         public_result = copy.deepcopy(committed["result"])
