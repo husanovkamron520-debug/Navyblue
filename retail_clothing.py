@@ -256,6 +256,11 @@ def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     if not isinstance(payload, dict):
         raise ValueError("Kirim ma'lumoti noto'g'ri.")
     candidate = _base(snapshot)
+    if candidate.get("business_profile") != "retail_clothing":
+        raise ValueError("Retail Clothing profili yoqilmagan.")
+    if not (isinstance(candidate.get("opening_inventory"), dict)
+            and candidate["opening_inventory"].get("status") == "applied"):
+        raise ValueError("Avval boshlang'ich inventarizatsiyani tasdiqlang.")
     lines = payload.get("lines")
     if not isinstance(lines, list) or not 1 <= len(lines) <= 100:
         raise ValueError("Kirimda 1 dan 100 tagacha mahsulot bo'lishi kerak.")
@@ -311,44 +316,6 @@ def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     snapshot.update(candidate)
     return {"currency": "UZS", "received": received, "created_at": stamp}
 
-
-
-def apply_stock_receipt(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
-    """Record received stock against one exact retail SKU."""
-    if not isinstance(payload, dict):
-        raise ValueError("Kirim ma'lumoti noto'g'ri.")
-    candidate = _base(snapshot)
-    if candidate.get("business_profile") != "retail_clothing":
-        raise ValueError("Retail Clothing profili yoqilmagan.")
-    if not (isinstance(candidate.get("opening_inventory"), dict)
-            and candidate["opening_inventory"].get("status") == "applied"):
-        raise ValueError("Avval boshlang'ich inventarizatsiyani tasdiqlang.")
-    sku = payload.get("sku")
-    if not isinstance(sku, str) or not sku.strip():
-        raise ValueError("SKU kiritilmagan.")
-    lookup = _sku_lookup({k: p for k, p in candidate["products"].items()
-                          if isinstance(p, dict) and p.get("retail_item") is True})
-    key = lookup.get(sku.strip().casefold())
-    if key is None:
-        raise ValueError("Retail Clothing mahsuloti topilmadi.")
-    product = candidate["products"][key]
-    if product.get("archived") is True or product.get("is_active") is False:
-        raise ValueError("Mahsulot faol emas.")
-    qty = _quantity(payload.get("quantity"), "Kirim miqdori")
-    note = str(payload.get("note") or "Tovar kirimi").strip()[:120]
-    stamp = _now()
-    product["quantity"] = _product_quantity(product) + qty
-    product["updated_at"] = stamp
-    movement = {
-        "id": uuid.uuid4().hex, "sku": str(product.get("sku") or key),
-        "type": "in", "quantity": qty, "note": note,
-        "source": "retail_receipt", "actor": str(actor_id)[:128],
-        "created_at": stamp,
-    }
-    candidate["movements"].append(movement)
-    snapshot.clear()
-    snapshot.update(candidate)
-    return copy.deepcopy(movement)
 
 
 def apply_return(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
