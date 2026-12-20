@@ -295,7 +295,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertEqual(self.retail_products[0]["quantity"], 5)
         self.assertTrue(any(method == "POST" and path == "/sc-api/v1/retail/sales"
                             for method, path, _query, _auth in self.api_calls))
-        self.page.get_by_role("button", name="Chiqim", exact=True).click()
+        self.page.get_by_role("button", name="Qaytarish", exact=True).click()
         self.page.locator("[data-retail-section='outgoing']:not([hidden])").wait_for()
         self.page.locator("#retail-return-sale").select_option("SALE-001")
         self.page.locator("#retail-return-line").select_option("LINE-001")
