@@ -303,7 +303,7 @@
           <button class="retry" id="retail-product-save" type="button" style="width:100%;margin-top:12px">Mahsulotni saqlash</button>
           <p class="muted" id="retail-product-status" aria-live="polite"></p>
         </div>
-        <div class="card" style="margin-top:12px">
+        <div class="card" id="retail-sale-card" style="margin-top:12px">
           <div class="chart-title">Sotuvni qayd qilish</div>
           <div class="retail-form-grid">
             <label>Mahsulot / variant<select id="retail-sale-sku"><option value="">Avval mahsulot qo‘shing</option></select></label>
@@ -1633,6 +1633,8 @@
     $("retail-opening-list").hidden=openingApplied;
     $("retail-opening-submit").hidden=openingApplied;
     $("retail-opening-done").hidden=!openingApplied;
+    $("retail-sale-card").hidden=!openingApplied;
+    $("retail-stock-in-card").hidden=!openingApplied;
     if(enabled){renderRetail();renderRetailSales();}
   }
   $("retail-refresh").addEventListener("click",()=>loadRetail().catch(e=>$("retail-profile-status").textContent="Yuklash xatosi: "+e.message));
