@@ -431,12 +431,32 @@ def set_retail_profile(snapshot: dict, enabled: bool, actor_id: str = "") -> dic
 
 
 def apply_product_create(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
-    """Create one SKU-level clothing item; opening stock is entered separately."""
+    """Create one SKU or an atomic set of color/size SKU variants."""
     if not isinstance(payload, dict):
         raise ValueError("Mahsulot ma'lumoti noto'g'ri.")
     candidate = _base(snapshot)
     if candidate.get("business_profile") != "retail_clothing":
         raise ValueError("Avval Retail Clothing profilini yoqing.")
+    variants = payload.get("variants")
+    if variants is not None:
+        if not isinstance(variants, list) or not 1 <= len(variants) <= 100:
+            raise ValueError("Bir mahsulotda 1 dan 100 tagacha rang/o‘lcham varianti bo‘lishi kerak.")
+        common = {key: value for key, value in payload.items() if key not in {"variants", "sku", "color", "size", "variant_color", "variant_size"}}
+        created = []
+        for variant in variants:
+            if not isinstance(variant, dict):
+                raise ValueError("Variant qatori noto‘g‘ri.")
+            one = dict(common)
+            one.update({
+                "sku": variant.get("sku"),
+                "color": variant.get("color", variant.get("variant_color")),
+                "size": variant.get("size", variant.get("variant_size")),
+            })
+            created.append(apply_product_create(candidate, one, actor_id))
+        snapshot.clear()
+        snapshot.update(candidate)
+        return {"parent_sku": created[0]["parent_sku"], "name": created[0]["name"],
+                "created_variants": created, "variant_count": len(created)}
     sku = str(payload.get("sku") or "").strip()
     name = str(payload.get("name") or "").strip()
     if not sku or len(sku) > 80 or not re.fullmatch(r"[A-Za-z0-9._/-]+", sku):
