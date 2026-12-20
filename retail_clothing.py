@@ -546,12 +546,85 @@ def list_catalog(snapshot: dict) -> dict:
             "currency": "UZS",
             "lines": sale_lines,
         })
+    # Group SKU variants under one parent model without changing stored product rows.
+    grouped_map = {}
+    for row in rows:
+        parent = row["parent_sku"] or row["sku"]
+        group = grouped_map.setdefault(parent, {
+            "parent_sku": parent, "name": row["name"], "variants": [],
+            "total_quantity": 0, "low_count": 0, "empty_count": 0,
+            "stock_cost_value": 0, "stock_retail_value": 0,
+            "cost_known_units": 0, "price_known_units": 0,
+        })
+        group["variants"].append(row)
+        qty = row["quantity"]
+        group["total_quantity"] += qty
+        threshold = row["reorder_point"] if isinstance(row["reorder_point"], int) and row["reorder_point"] > 0 else 2
+        if qty == 0:
+            group["empty_count"] += 1
+        elif qty <= threshold:
+            group["low_count"] += 1
+        if row["unit_cost"] is not None:
+            try:
+                group["stock_cost_value"] += qty * _money(row["unit_cost"], "Tannarx")
+                group["cost_known_units"] += qty
+            except ValueError:
+                pass
+        if row["selling_price"] is not None:
+            try:
+                group["stock_retail_value"] += qty * _money(row["selling_price"], "Sotuv narxi")
+                group["price_known_units"] += qty
+            except ValueError:
+                pass
+    grouped = sorted(grouped_map.values(), key=lambda x: (x["name"].casefold(), x["parent_sku"].casefold()))
+    for group in grouped:
+        group["variant_count"] = len(group["variants"])
+        group["colors"] = sorted({x["variant_color"] for x in group["variants"] if x["variant_color"]})
+        group["sizes"] = sorted({x["variant_size"] for x in group["variants"] if x["variant_size"]})
+
+    retail_sku_map = {row["sku"].casefold(): row for row in rows}
+    recent_movements = []
+    movements = data.get("movements") if isinstance(data.get("movements"), list) else []
+    for movement in sorted((x for x in movements if isinstance(x, dict)
+                            and str(x.get("sku") or "").casefold() in retail_sku_map),
+                           key=lambda x: str(x.get("created_at") or ""), reverse=True)[:60]:
+        item = retail_sku_map[str(movement.get("sku") or "").casefold()]
+        recent_movements.append({
+            "id": str(movement.get("id") or ""),
+            "sku": item["sku"], "product_name": item["name"],
+            "variant_color": item["variant_color"], "variant_size": item["variant_size"],
+            "type": str(movement.get("type") or ""),
+            "source": str(movement.get("source") or ""),
+            "quantity": movement.get("quantity", 0),
+            "note": str(movement.get("note") or ""),
+            "created_at": str(movement.get("created_at") or ""),
+        })
+
+    low_items = []
+    for row in rows:
+        threshold = row["reorder_point"] if isinstance(row["reorder_point"], int) and row["reorder_point"] > 0 else 2
+        if row["quantity"] <= threshold:
+            low_items.append({**row, "stock_status": "empty" if row["quantity"] == 0 else "low"})
+    analytics = {
+        "stock_cost_value": sum(g["stock_cost_value"] for g in grouped),
+        "stock_retail_value": sum(g["stock_retail_value"] for g in grouped),
+        "cost_known_units": sum(g["cost_known_units"] for g in grouped),
+        "price_known_units": sum(g["price_known_units"] for g in grouped),
+        "total_units": sum(row["quantity"] for row in rows),
+        "variant_count": len(rows),
+        "low_count": sum(1 for row in rows if row["quantity"] > 0 and row["quantity"] <= (row["reorder_point"] if row["reorder_point"] > 0 else 2)),
+        "empty_count": sum(1 for row in rows if row["quantity"] == 0),
+    }
     return {
         "business_profile": data.get("business_profile"),
         "profile_enabled": data.get("business_profile") == "retail_clothing",
         "opening_inventory_applied": isinstance(data.get("opening_inventory"), dict) and data["opening_inventory"].get("status") == "applied",
         "currency": "UZS",
         "items": rows,
+        "groups": grouped,
         "count": len(rows),
+        "alerts": low_items,
+        "analytics": analytics,
+        "recent_movements": recent_movements,
         "recent_sales": recent_sales,
     }
