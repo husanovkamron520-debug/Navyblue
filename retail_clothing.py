@@ -612,7 +612,7 @@ def list_catalog(snapshot: dict) -> dict:
         "price_known_units": sum(g["price_known_units"] for g in grouped),
         "total_units": sum(row["quantity"] for row in rows),
         "variant_count": len(rows),
-        "low_count": sum(1 for row in rows if row["quantity"] > 0 and row["quantity"] <= (row["reorder_point"] if row["reorder_point"] > 0 else 2)),
+        "low_count": sum(1 for row in rows if row["quantity"] > 0 and row["quantity"] <= (row["reorder_point"] if isinstance(row["reorder_point"], int) and row["reorder_point"] > 0 else 2)),
         "empty_count": sum(1 for row in rows if row["quantity"] == 0),
     }
     return {
