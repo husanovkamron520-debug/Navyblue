@@ -268,7 +268,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertTrue(self.page.locator("[data-retail-section='overview']").is_visible())
         self.assertFalse(self.page.locator("[data-retail-section='sales']").is_visible())
 
-        self.page.get_by_role("button", name="Ombor", exact=True).click()
+        self.page.locator("[data-retail-tab='warehouse']").click()
         self.page.locator("[data-retail-section='warehouse']:not([hidden])").wait_for()
         self.page.locator("#retail-opening-list input[data-sku='DR-01-QORA-44']").fill("5")
         self.page.get_by_role("button", name="Barcha qoldiqlarni tasdiqlash").click()
