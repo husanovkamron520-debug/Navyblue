@@ -297,6 +297,12 @@ class RetailClothingDomainTests(unittest.TestCase):
             "discount": 10000,
             "payment_method": "card",
         })
+        snapshot["sales"].append({
+            "id": "SCM-ONLY", "status": "completed", "subtotal": 990000,
+            "discount": 0, "total": 990000, "lines": [
+                {"id": "SCM-LINE", "sku": "LEGACY-KG", "quantity": 10, "unit_price": 99000, "line_total": 990000}
+            ],
+        })
         data = retail_clothing.list_catalog(snapshot)
         dashboard = data["dashboard"]
         self.assertEqual(dashboard["all_time"]["gross_sales"], 120000)
