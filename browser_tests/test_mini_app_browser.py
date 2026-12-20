@@ -83,7 +83,7 @@ class MiniAppBrowserTests(unittest.TestCase):
                     route.fulfill(status=200, json={"data": {
                         "companies": [{"company_id": "company-retail", "role": "owner",
                                        "sc_companies": {"name": "Retail Pilot"}}],
-                        "selected": {"company_id": "company-retail", "role": "owner"},
+                        "selected": {"company_id": "company-retail", "role": "owner", "business_type": "retail_clothing"},
                         "session": {"token": "browser-test-token"}}})
                 else:
                     route.fulfill(status=200, json={"data": {
