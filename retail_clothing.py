@@ -699,5 +699,8 @@ def list_catalog(snapshot: dict) -> dict:
             "payment_totals": payment_totals,
             "best_sellers": best_sellers,
             "daily_sales": daily_sales,
+            "variant_demand": sorted(variant_demand.values(),
+                key=lambda x: (x["quantity"], x["revenue"]), reverse=True),
+            "slow_movers": slow_movers,
         },
     }
