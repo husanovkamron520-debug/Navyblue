@@ -224,5 +224,33 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(snapshot["products"]["LEGACY-KG"]["quantity"], before)
 
 
+    def test_stock_in_updates_only_selected_variant_and_weighted_average_cost(self):
+        snapshot = sample_snapshot()
+        result = retail_clothing.apply_stock_in(snapshot, {
+            "lines": [{"sku": "DR-BLK-44", "quantity": 2, "unit_cost": 100000}],
+            "note": "Yangi partiya",
+        }, actor_id="warehouse")
+        self.assertEqual(snapshot["products"]["DR-BLK-44"]["quantity"], 5)
+        self.assertEqual(snapshot["products"]["DR-BLK-44"]["unit_cost"], 88000)
+        self.assertEqual(snapshot["products"]["DR-WHT-46"]["quantity"], 2)
+        self.assertEqual(snapshot["products"]["LEGACY-KG"]["quantity"], 1.5)
+        self.assertEqual(result["received"][0]["new_quantity"], 5)
+        self.assertEqual(snapshot["movements"][-1]["source"], "retail_stock_in")
+
+    def test_stock_in_rejects_unknown_or_duplicate_skus_atomically(self):
+        snapshot = sample_snapshot()
+        before = copy.deepcopy(snapshot)
+        with self.assertRaisesRegex(ValueError, "topilmadi"):
+            retail_clothing.apply_stock_in(snapshot, {"lines": [
+                {"sku": "LEGACY-KG", "quantity": 1},
+            ]})
+        with self.assertRaisesRegex(ValueError, "takrorlangan"):
+            retail_clothing.apply_stock_in(snapshot, {"lines": [
+                {"sku": "DR-BLK-44", "quantity": 1},
+                {"sku": "dr-blk-44", "quantity": 2},
+            ]})
+        self.assertEqual(snapshot, before)
+
+
 if __name__ == "__main__":
     unittest.main()
