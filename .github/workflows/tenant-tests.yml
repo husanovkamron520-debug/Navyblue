@@ -5,10 +5,15 @@ on:
     branches: [main]
     paths:
       - "bot.py"
+      - "retail_clothing.py"
+      - "supply_chain_catalog.py"
+      - "browser_tests/test_mini_app_browser.py"
       - "supply_chain_mini_app.html"
       - "supply_chain_api.py"
       - "supply_chain_tenants.py"
       - "supply_chain.py"
+      - "tests/test_retail_clothing.py"
+      - "tests/test_supply_chain_catalog.py"
       - "supply_chain_telegram_tenants.py"
       - "docs/TENANT_BOT_HANDLER_AUDIT.md"
       - "tests/test_tenant_sessions.py"
@@ -45,6 +50,10 @@ jobs:
         run: python -m unittest discover -s tests -p "test_supply_chain_owner_boundary.py" -v
       - name: Run Telegram tenant context boundary tests
         run: python -m unittest discover -s tests -p "test_supply_chain_telegram_tenants.py" -v
+      - name: Run Retail Clothing domain tests
+        run: python -m unittest discover -s tests -p "test_retail_clothing.py" -v
+      - name: Run catalog unit and variant tests
+        run: python -m unittest discover -s tests -p "test_supply_chain_catalog.py" -v
       - name: Check Mini App JavaScript syntax
         run: |
           python - <<'PY'
