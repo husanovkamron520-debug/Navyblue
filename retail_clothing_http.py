@@ -11,14 +11,14 @@ import supply_chain_tenants as sc_tenants
 import supply_chain_persistence as sc_persistence
 
 
-GET_PATH = "/retail-api/v1/catalog"
+GET_PATH = "/sc-api/v1/retail/catalog"
 POST_PATHS = {
-    "/retail-api/v1/profile": "profile",
-    "/retail-api/v1/products": "product",
-    "/retail-api/v1/sales": "sale",
-    "/retail-api/v1/receipts": "receipt",
-    "/retail-api/v1/opening-inventory": "opening_inventory",
-    "/retail-api/v1/returns": "return",
+    "/sc-api/v1/retail/profile": "profile",
+    "/sc-api/v1/retail/products": "product",
+    "/sc-api/v1/retail/sales": "sale",
+    "/sc-api/v1/retail/stock-in": "stock_in",
+    "/sc-api/v1/retail/opening-inventory": "opening_inventory",
+    "/sc-api/v1/retail/returns": "return",
 }
 
 
@@ -36,8 +36,8 @@ def handle_get(handler, parsed, db_request):
         store = sc_tenants.TenantStore(db_request)
         record = store.load_snapshot_record(context["company_id"])
         result = retail_clothing.list_catalog(record["data"])
-        result["version"] = record["version"]
-        handler._sc_json({"data": result, "meta": {"request_id": uuid.uuid4().hex}, "error": None})
+        handler._sc_json({"data": result, "meta": {"request_id": uuid.uuid4().hex,
+                                                   "data_version": record["version"]}, "error": None})
     except Exception:
         logging.exception("Retail catalog read failed")
         handler._sc_error("storage_error", "Retail katalogini yuklab bo'lmadi.", 503)
@@ -74,8 +74,9 @@ def handle_post(handler, parsed, db_request, db_enabled=True):
             raise ValueError("So'rov obyekti noto'g'ri.")
         expected = request.get("expected_version")
         operation_id = request.get("operation_id")
-        payload = request.get("payload")
-        if not isinstance(payload, dict):
+        payload = {key: value for key, value in request.items()
+                   if key not in {"expected_version", "operation_id"}}
+        if not payload:
             raise ValueError("Amal ma'lumoti kiritilmagan.")
         if not isinstance(operation_id, str) or not operation_id:
             raise ValueError("operation_id majburiy.")
@@ -97,7 +98,7 @@ def handle_post(handler, parsed, db_request, db_enabled=True):
                 return retail_clothing.apply_product_create(snapshot, payload, str(context["user_id"]))
             if action == "sale":
                 return retail_clothing.apply_sale(snapshot, payload, str(context["user_id"]))
-            if action == "receipt":
+            if action == "stock_in":
                 return retail_clothing.apply_stock_in(snapshot, payload, str(context["user_id"]))
             if action == "opening_inventory":
                 return retail_clothing.apply_opening_inventory(snapshot, payload, str(context["user_id"]))
@@ -111,9 +112,9 @@ def handle_post(handler, parsed, db_request, db_enabled=True):
             expected_version=expected, operation_id=operation_id, request_hash=request_hash,
         )
         handler._sc_json({
-            "data": {"result": committed["result"], "version": committed["version"],
-                     "replayed": committed.get("replayed", False)},
-            "meta": {"request_id": uuid.uuid4().hex}, "error": None,
+            "data": committed["result"],
+            "meta": {"request_id": uuid.uuid4().hex, "data_version": committed["version"]},
+            "error": None,
         }, 200 if committed.get("replayed") else 201)
     except sc_tenants.TenantOperationConflict as exc:
         handler._sc_error("idempotency_conflict", str(exc), 409)
