@@ -282,7 +282,8 @@ def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
         if cost is not None:
             old_cost = product.get("unit_cost")
             if old_cost in (None, ""):
-                product["unit_cost"] = cost
+                if old_qty == 0:
+                    product["unit_cost"] = cost
             else:
                 old_cost_value = _money(old_cost, "Amaldagi tannarx")
                 weighted = (Decimal(old_qty) * Decimal(old_cost_value) + Decimal(qty) * Decimal(cost)) / Decimal(new_qty)
@@ -291,12 +292,12 @@ def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
         product["updated_at"] = stamp
         movement = {
             "id": uuid.uuid4().hex, "sku": sku, "type": "in", "quantity": qty,
-            "note": note, "source": "retail_stock_in", "actor": str(actor_id)[:128],
-            "created_at": stamp,
+            "note": note, "source": "retail_stock_in", "unit_cost": cost,
+            "actor": str(actor_id)[:128], "created_at": stamp,
         }
         candidate["movements"].append(movement)
         received.append({"sku": sku, "quantity": qty, "new_quantity": new_qty,
-                         "unit_cost": product.get("unit_cost")})
+                         "unit_cost": product.get("unit_cost"), "purchase_unit_cost": cost})
     snapshot.clear()
     snapshot.update(candidate)
     return {"currency": "UZS", "received": received, "created_at": stamp}
