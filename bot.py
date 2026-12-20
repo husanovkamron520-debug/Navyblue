@@ -1537,6 +1537,9 @@ def run_health_server():
                 return False
 
         def _sc_api_get(self, parsed):
+            if parsed.path.startswith("/sc-api/v1/retail/"):
+                retail_http.handle_get(self, parsed, _db_request)
+                return
             if len(self.path.encode("utf-8")) > 8192:
                 self._sc_error("request_too_large", "API so‘rov manzili juda uzun.", 414)
                 return
@@ -1932,6 +1935,9 @@ def run_health_server():
                 self._sc_error("internal_error", "Hisobotni tayyorlab bo'lmadi.", 500)
 
         def _sc_api_post(self, parsed):
+            if parsed.path.startswith("/sc-api/v1/retail/"):
+                retail_http.handle_post(self, parsed, _db_request, db_enabled=USE_DB)
+                return
             if parsed.path == "/sc-api/v1/inventory/adjust":
                 self._sc_inventory_adjust()
                 return
@@ -2171,21 +2177,6 @@ def run_health_server():
                     self.send_header("Content-Length", "0")
                     self.end_headers()
                     return
-                if u.path == "/retail-clothing" or u.path == "/retail-clothing/":
-                    app_path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                                            "retail_clothing_mini_app.html")
-                    with open(app_path, "rb") as app_file:
-                        body, ctype = app_file.read(), "text/html; charset=utf-8"
-                    self.send_response(200)
-                    self.send_header("Content-Type", ctype)
-                    self.send_header("Cache-Control", "no-store")
-                    self.send_header("Content-Length", str(len(body)))
-                    self.end_headers()
-                    self.wfile.write(body)
-                    return
-                if u.path.startswith("/retail-api/v1/"):
-                    retail_http.handle_get(self, u, _db_request)
-                    return
                 if u.path.startswith("/sc-api/v1/"):
                     self._sc_api_get(u)
                     return
@@ -2254,9 +2245,6 @@ def run_health_server():
                     self.send_response(404)
                     self.send_header("Content-Length", "0")
                     self.end_headers()
-                    return
-                if u.path.startswith("/retail-api/v1/"):
-                    retail_http.handle_post(self, u, _db_request, db_enabled=USE_DB)
                     return
                 if u.path.startswith("/sc-api/v1/"):
                     self._sc_api_post(u)
