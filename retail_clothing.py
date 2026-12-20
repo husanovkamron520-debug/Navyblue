@@ -94,7 +94,9 @@ def apply_sale(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     lines = payload.get("lines")
     if not isinstance(lines, list) or not 1 <= len(lines) <= 100:
         raise ValueError("Sotuvda 1 dan 100 tagacha mahsulot bo'lishi kerak.")
-    lookup = _sku_lookup(candidate["products"])
+    retail_products = {key: product for key, product in candidate["products"].items()
+                       if isinstance(product, dict) and product.get("retail_item") is True}
+    lookup = _sku_lookup(retail_products)
     seen = set()
     sale_lines = []
     subtotal = 0
@@ -178,7 +180,9 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
     lines = payload.get("lines")
     if not isinstance(lines, list) or not lines:
         raise ValueError("Inventarizatsiya uchun mahsulotlar kiritilmagan.")
-    lookup = _sku_lookup(candidate["products"])
+    retail_products = {key: product for key, product in candidate["products"].items()
+                       if isinstance(product, dict) and product.get("retail_item") is True}
+    lookup = _sku_lookup(retail_products)
     seen = set()
     normalized = []
     for row in lines:
@@ -197,9 +201,9 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
         if isinstance(qty, bool) or not isinstance(qty, int) or qty < 0:
             raise ValueError("Sanalgan qoldiq manfiy bo'lmagan butun son bo'lishi kerak.")
         normalized.append((key, str(candidate["products"][key].get("sku") or key), qty))
-    expected_keys = set(candidate["products"].keys())
+    expected_keys = set(retail_products.keys())
     if seen != expected_keys:
-        missing = sorted(str(candidate["products"][key].get("sku") or key)
+        missing = sorted(str(retail_products[key].get("sku") or key)
                          for key in expected_keys - seen)
         raise ValueError("Boshlang'ich inventarizatsiyada barcha SKU variantlari sanalishi kerak. Yetishmayapti: "
                          + ", ".join(missing[:10]))
@@ -278,7 +282,7 @@ def apply_return(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     return_id = uuid.uuid4().hex
     for line in normalized:
         if condition == "resalable":
-            key = next((k for k, p in candidate["products"].items()
+            key = next((k for k, p in products.items()
                         if str(p.get("sku") or k).casefold() == line["sku"].casefold()), None)
             if key is None:
                 raise ValueError(f"Qaytarilgan mahsulot omborda topilmadi: {line['sku']}.")
@@ -351,7 +355,8 @@ def apply_product_create(snapshot: dict, payload: dict, actor_id: str = "") -> d
     if not parent_sku or len(parent_sku) > 80:
         raise ValueError("Asosiy mahsulot SKU kodi noto'g'ri.")
     for existing in candidate["products"].values():
-        if (str(existing.get("parent_sku") or existing.get("sku") or "").casefold() == parent_sku.casefold()
+        if (existing.get("retail_item") is True
+                and str(existing.get("parent_sku") or existing.get("sku") or "").casefold() == parent_sku.casefold()
                 and catalog.normalize_variant_value(existing.get("variant_color")) == color
                 and catalog.normalize_variant_value(existing.get("variant_size")) == size):
             raise ValueError("Bu rang va o'lcham kombinatsiyasi allaqachon mavjud.")
@@ -367,7 +372,7 @@ def apply_product_create(snapshot: dict, payload: dict, actor_id: str = "") -> d
         "sku": sku, "name": name, "quantity": 0, "unit": unit,
         "unit_cost": unit_cost, "selling_price": selling_price,
         "reorder_point": reorder_point, "created_at": _now(),
-        "created_by": str(actor_id)[:128], "is_active": True,
+        "created_by": str(actor_id)[:128], "is_active": True, "retail_item": True,
     }
     product = catalog.attach_variant(product, parent_sku=parent_sku, color=color, size=size)
     candidate["products"][sku] = product
@@ -387,7 +392,8 @@ def list_catalog(snapshot: dict) -> dict:
     products = data.get("products") if isinstance(data.get("products"), dict) else {}
     rows = []
     for key, product in products.items():
-        if not isinstance(product, dict) or product.get("archived") is True or product.get("is_active") is False:
+        if (not isinstance(product, dict) or product.get("retail_item") is not True
+                or product.get("archived") is True or product.get("is_active") is False):
             continue
         rows.append({
             "sku": str(product.get("sku") or key),
