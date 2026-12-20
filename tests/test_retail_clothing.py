@@ -252,5 +252,22 @@ class RetailClothingDomainTests(unittest.TestCase):
         self.assertEqual(snapshot, before)
 
 
+    def test_catalog_exposes_recent_sales_and_remaining_returnable_quantity(self):
+        snapshot = sample_snapshot()
+        sale = retail_clothing.apply_sale(snapshot, {"sale_id": "SALE-HISTORY", "lines": [
+            {"sku": "DR-BLK-44", "quantity": 2, "unit_price": 120000},
+        ]})
+        line_id = sale["lines"][0]["id"]
+        before = retail_clothing.list_catalog(snapshot)
+        self.assertEqual(before["recent_sales"][0]["id"], "SALE-HISTORY")
+        self.assertEqual(before["recent_sales"][0]["lines"][0]["returnable_quantity"], 2)
+        retail_clothing.apply_return(snapshot, {
+            "sale_id": "SALE-HISTORY", "condition": "resalable",
+            "lines": [{"sale_line_id": line_id, "quantity": 1}],
+        })
+        after = retail_clothing.list_catalog(snapshot)
+        self.assertEqual(after["recent_sales"][0]["lines"][0]["returnable_quantity"], 1)
+
+
 if __name__ == "__main__":
     unittest.main()
