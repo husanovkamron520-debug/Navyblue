@@ -191,7 +191,8 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
     if not isinstance(lines, list) or not lines:
         raise ValueError("Inventarizatsiya uchun mahsulotlar kiritilmagan.")
     retail_products = {key: product for key, product in candidate["products"].items()
-                       if isinstance(product, dict) and product.get("retail_item") is True}
+                       if isinstance(product, dict) and product.get("retail_item") is True
+                       and product.get("archived") is not True and product.get("is_active") is not False}
     lookup = _sku_lookup(retail_products)
     seen = set()
     normalized = []
@@ -265,7 +266,8 @@ def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     if not isinstance(lines, list) or not 1 <= len(lines) <= 100:
         raise ValueError("Kirimda 1 dan 100 tagacha mahsulot bo'lishi kerak.")
     retail_products = {key: product for key, product in candidate["products"].items()
-                       if isinstance(product, dict) and product.get("retail_item") is True}
+                       if isinstance(product, dict) and product.get("retail_item") is True
+                       and product.get("archived") is not True and product.get("is_active") is not False}
     lookup = _sku_lookup(retail_products)
     seen = set()
     normalized = []
@@ -291,6 +293,8 @@ def apply_stock_in(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     received = []
     for key, sku, qty, cost in normalized:
         product = candidate["products"][key]
+        if product.get("archived") is True or product.get("is_active") is False:
+            raise ValueError(f"Mahsulot faol emas: {sku}.")
         old_qty = _product_quantity(product)
         new_qty = old_qty + qty
         if cost is not None:
