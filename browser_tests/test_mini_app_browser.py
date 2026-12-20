@@ -42,6 +42,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.import_history = []
         self.enable_retail_tenant = False
         self.retail_enabled = False
+        self.retail_opening_applied = False
         self.retail_version = 1
         self.retail_products = []
         self.retail_sales = []
@@ -100,8 +101,9 @@ class MiniAppBrowserTests(unittest.TestCase):
         if path == "/sc-api/v1/retail/catalog" and request.method == "GET":
             route.fulfill(status=200, json={"data": {
                 "business_profile": "retail_clothing" if self.retail_enabled else None,
-                "profile_enabled": self.retail_enabled, "currency": "UZS",
-                "items": self.retail_products, "count": len(self.retail_products), "recent_sales": self.retail_sales},
+                "profile_enabled": self.retail_enabled, "opening_inventory_applied": self.retail_opening_applied,
+                "currency": "UZS", "items": self.retail_products, "count": len(self.retail_products),
+                "recent_sales": self.retail_sales},
                 "meta": {"data_version": self.retail_version}})
             return
         if request.method == "POST" and path.startswith("/sc-api/v1/retail/"):
@@ -123,6 +125,7 @@ class MiniAppBrowserTests(unittest.TestCase):
             elif path.endswith("/opening-inventory"):
                 for line in payload.get("lines", []):
                     next(x for x in self.retail_products if x["sku"] == line["sku"])["quantity"] = line["counted_quantity"]
+                self.retail_opening_applied = True
                 result = {"status": "applied"}
             elif path.endswith("/stock-in"):
                 line = payload["lines"][0]
@@ -162,9 +165,8 @@ class MiniAppBrowserTests(unittest.TestCase):
             else:
                 route.fulfill(status=404, json={"error": {"message": "Unmocked retail route"}});return
             self.retail_version += 1
-            route.fulfill(status=200, json={"data": {"data": result,
-                "data_version": self.retail_version, "replayed": False},
-                "meta": {"request_id": "retail-test"}, "error": None})
+            route.fulfill(status=201, json={"data": result,
+                "meta": {"request_id": "retail-test", "data_version": self.retail_version}, "error": None})
             return
 
         if request.method == "POST" and path == "/sc-api/v1/inventory/import":
