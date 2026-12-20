@@ -86,6 +86,8 @@ def apply_sale(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     if not isinstance(payload, dict):
         raise ValueError("Sotuv ma'lumoti noto'g'ri.")
     candidate = _base(snapshot)
+    if candidate.get("business_profile") != "retail_clothing":
+        raise ValueError("Retail Clothing profili yoqilmagan.")
     sale_id = str(payload.get("sale_id") or uuid.uuid4().hex).strip()
     if not sale_id or len(sale_id) > 128:
         raise ValueError("Sotuv identifikatori noto'g'ri.")
@@ -177,6 +179,8 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
     if not isinstance(payload, dict):
         raise ValueError("Inventarizatsiya ma'lumoti noto'g'ri.")
     candidate = _base(snapshot)
+    if candidate.get("business_profile") != "retail_clothing":
+        raise ValueError("Retail Clothing profili yoqilmagan.")
     opening_record = candidate.get("opening_inventory")
     if isinstance(opening_record, dict) and opening_record.get("status") == "applied":
         raise ValueError("Boshlang'ich inventarizatsiya avval qo'llangan.")
@@ -195,7 +199,7 @@ def apply_opening_inventory(snapshot: dict, payload: dict, actor_id: str = "") -
         if not isinstance(sku, str) or not sku.strip():
             raise ValueError("SKU kiritilmagan.")
         key = lookup.get(sku.strip().casefold())
-        if key is None or key not in retail_keys:
+        if key is None or key not in retail_products:
             raise ValueError(f"Retail Clothing mahsuloti topilmadi: {sku}.")
         if key in seen:
             raise ValueError(f"SKU takrorlangan: {sku}.")
@@ -311,6 +315,8 @@ def apply_return(snapshot: dict, payload: dict, actor_id: str = "") -> dict:
     if not isinstance(payload, dict):
         raise ValueError("Qaytarish ma'lumoti noto'g'ri.")
     candidate = _base(snapshot)
+    if candidate.get("business_profile") != "retail_clothing":
+        raise ValueError("Retail Clothing profili yoqilmagan.")
     sale_id = str(payload.get("sale_id") or "").strip()
     sale = next((row for row in candidate["sales"]
                  if isinstance(row, dict) and str(row.get("id")) == sale_id), None)
