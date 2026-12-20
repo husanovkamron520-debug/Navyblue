@@ -83,7 +83,7 @@ def handle_post(handler, parsed, db_request, db_enabled=True):
         if isinstance(expected, bool) or not isinstance(expected, int) or expected < 1:
             raise ValueError("expected_version noto'g'ri.")
         request_hash = hashlib.sha256(json.dumps(
-            {"action": action, "payload": payload, "expected_version": expected},
+            {"action": action, "payload": payload},
             sort_keys=True, separators=(",", ":"), ensure_ascii=False
         ).encode("utf-8")).hexdigest()
 
@@ -124,6 +124,8 @@ def handle_post(handler, parsed, db_request, db_enabled=True):
         handler._sc_error("forbidden", str(exc), 403)
     except sc_tenants.PermissionDenied as exc:
         handler._sc_error("forbidden", str(exc), 403)
+    except sc_tenants.TenantError as exc:
+        handler._sc_error("tenant_error", str(exc), 400)
     except (ValueError, TypeError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         handler._sc_error("invalid_request", str(exc) or "So'rov noto'g'ri.", 400)
     except sc_persistence.CommitOutcomeUnknown:
