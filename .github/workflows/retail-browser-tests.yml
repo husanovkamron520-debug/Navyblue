@@ -17,7 +17,11 @@ on:
     branches: [main]
     paths:
       - "supply_chain_mini_app.html"
+      - "retail_clothing_mini_app.html"
+      - "retail_clothing_http.py"
+      - "supply_chain_catalog.py"
       - "browser_tests/test_mini_app_browser.py"
+      - "browser_tests/test_retail_clothing_app.py"
       - "retail_clothing.py"
       - "bot.py"
       - ".github/workflows/retail-browser-tests.yml"
