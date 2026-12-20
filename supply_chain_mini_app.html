@@ -172,6 +172,11 @@
     :root.tg-dark .retail-subnav{background:#101d2e;border-color:#26384e}
     :root.tg-dark .retail-subnav button.active{background:#285987;color:#fff}
     @media(max-width:420px){.retail-subnav{gap:3px;padding:5px}.retail-subnav button{font-size:10px;padding:10px 1px}}
+    @media(max-width:760px){
+      body.retail-mobile-active #app-nav{display:none!important}
+      body.retail-mobile-active .retail-subnav{position:fixed;left:0;right:0;top:auto;bottom:0;z-index:45;margin:0;padding:8px 7px calc(8px + env(safe-area-inset-bottom,0px));background:var(--white);border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:0 -5px 20px rgba(16,35,63,.10)}
+      body.retail-mobile-active .retail-subnav button{font-size:11px;padding:10px 2px}
+    }
     .retail-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
     .retail-form-grid label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:650;min-width:0}
     .retail-form-grid input,.retail-form-grid select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px}
@@ -1669,6 +1674,7 @@
       :"Bu korxonada Retail Clothing profili hali yoqilmagan.";
     $("retail-enable").hidden=enabled||!["owner","admin"].includes(tenantRole);
     $("retail-workspace").hidden=!enabled;
+    document.body.classList.toggle("retail-mobile-active",enabled&&currentView==="retail");
     $("retail-opening-list").hidden=openingApplied;
     $("retail-opening-submit").hidden=openingApplied;
     $("retail-opening-done").hidden=!openingApplied;
@@ -1765,7 +1771,7 @@
     catch(err){ $("connection").textContent="Xatolik"; $("alerts").replaceChildren(el("div","alert error",err.message||"Ma'lumot yuklanmadi.")); showNotice("Ma’lumot yuklanmadi",err.message,true); }
   }
   function switchView(view) {
-    currentView=view;["dashboard","inventory","retail","analytics","procurement","logistics","excel","reports","ai"].forEach(v=>{const node=$(v+"-view");if(node)node.hidden=view!==v;});
+    currentView=view;document.body.classList.remove("retail-mobile-active");["dashboard","inventory","retail","analytics","procurement","logistics","excel","reports","ai"].forEach(v=>{const node=$(v+"-view");if(node)node.hidden=view!==v;});
     document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
     if(view==="inventory")loadInventory().catch(e=>showNotice("Ombor yuklanmadi",e.message,true));
     if(view==="retail")loadRetail().catch(e=>showNotice("Retail yuklanmadi",e.message,true));
