@@ -326,6 +326,8 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-workspace:not([hidden])").wait_for()
         self.page.locator("[data-retail-tab='warehouse']").click()
         self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
+        self.assertTrue(self.page.locator("#retail-smart-input").evaluate("(node) => node.closest('details') !== null"))
+        self.assertTrue(self.page.locator(".retail-product-name-label").is_visible())
 
         self.page.locator("#retail-name").fill("Kundalik ko‘ylak")
         for value in ("Qora", "Oq"):
@@ -346,6 +348,17 @@ class MiniAppBrowserTests(unittest.TestCase):
              ("Oq", "S"), ("Oq", "M"), ("Oq", "L")]
         )
 
+        self.page.locator("[data-retail-warehouse-mode='count']").click()
+        self.assertTrue(self.page.locator("body").evaluate("(node) => node.classList.contains('retail-warehouse-focused')"))
+        self.assertFalse(self.page.locator("#retail-profile-card").is_visible())
+        groups = self.page.locator("#retail-cycle-list .retail-count-group")
+        self.assertEqual(groups.count(), 1)
+        groups.first.locator("summary").click()
+        self.assertEqual(groups.first.locator(".retail-count-color-row").count(), 2)
+        self.assertEqual(groups.first.locator("input[data-sku]").count(), 6)
+        self.assertEqual(groups.first.locator(".retail-count-size").count(), 6)
+
+        self.page.locator("[data-retail-warehouse-mode='product']").click()
         self.page.locator("#retail-name").fill("Yangi model")
         self.page.locator("#retail-recent-products button").first.click()
         self.assertIn("Mahsulot shabloni nusxalandi. Sonlarni tekshirib saqlang.",

@@ -225,6 +225,35 @@
     .retail-fast-recent,.retail-fast-presets,.retail-fast-colors{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 12px}.retail-fast-recent button,.retail-fast-colors button{border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);padding:8px 11px;font-weight:650}.retail-fast-price{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.retail-fast-price label,.retail-product-card label{display:grid;gap:5px;font-weight:650;color:var(--muted);font-size:12px}.retail-fast-price input,#retail-product-card>label input{width:100%;min-width:0;border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--paper);color:var(--ink);font-size:16px}.retail-fast-section{border:1px solid var(--line);border-radius:13px;padding:12px;margin-top:12px}.retail-fast-colors button{display:inline-flex;align-items:center;gap:6px}.retail-fast-colors button i{width:17px;height:17px;border-radius:50%;background:var(--swatch);border:1px solid #94a3b8}.retail-fast-colors button.active,.retail-fast-presets button.active,.retail-fast-recent button.active{border-color:var(--blue);background:rgba(46,108,164,.12);color:var(--blue)}.retail-chip-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.retail-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--blue);border-radius:9px;padding:5px 8px}.retail-chip button{border:0;background:transparent;color:var(--red);font-size:17px;padding:0 2px}.retail-quantity-matrix{display:grid;gap:7px}.retail-quantity-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.retail-quantity-stepper{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:3px 7px}.retail-quantity-stepper button{width:28px;height:30px;border:0;border-radius:7px;background:var(--paper);color:var(--ink);font-size:18px}.retail-quantity-stepper strong{min-width:18px;text-align:center}.retail-advanced{margin-top:12px;color:var(--muted)}.retail-advanced summary{cursor:pointer;font-weight:650;padding:7px 0}.retail-advanced .retail-form-grid{margin-top:10px}@media(max-width:420px){.retail-fast-price{gap:7px}.retail-fast-section{padding:10px}.retail-quantity-row{font-size:12px}}
 
     .retail-warehouse-switch{display:flex;gap:8px;margin:12px 0}.retail-warehouse-switch button{flex:1;border:1px solid var(--line);border-radius:11px;padding:11px;background:var(--white);color:var(--ink);font-weight:700}.retail-warehouse-switch button.active{background:var(--navy);border-color:var(--navy);color:#fff}
+
+    /* Retail warehouse: compact grouped counting and clear action hierarchy. */
+    .retail-count-colors{display:grid;gap:8px;padding:0 10px 10px}
+    .retail-count-color-row{display:grid;grid-template-columns:64px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+    .retail-count-color{font-size:12px;color:var(--muted)}
+    .retail-count-sizes{display:flex;flex-wrap:wrap;gap:6px}
+    .retail-count-size{display:inline-flex;align-items:center;gap:5px;padding:4px 5px;border:1px solid var(--line);border-radius:9px;background:var(--white);font-size:11px;color:var(--ink)}
+    .retail-count-size input{width:42px;min-width:0;border:0;border-left:1px solid var(--line);border-radius:0;padding:4px 2px;background:transparent;color:var(--ink);font-size:14px;text-align:center}
+    .retail-fast-recent button,.retail-fast-presets button,.retail-fast-colors button{background:#1e293b!important;color:#dbe4ef!important;border:1px solid #3b4758!important;box-shadow:none!important}
+    .retail-fast-recent button.active,.retail-fast-presets button.active,.retail-fast-colors button.active{background:rgba(46,108,164,.18)!important;color:var(--blue)!important;border-color:var(--blue)!important}
+    .retail-fast-section .retail-fast-presets button:active,.retail-fast-section .retail-fast-colors button:active{transform:scale(.98)}
+    .retail-smart-entry{margin:10px 0 12px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--paper)}
+    .retail-smart-entry summary{cursor:pointer;font-weight:700;color:var(--ink);font-size:12px}
+    .retail-smart-entry label{display:grid;gap:5px;margin-top:10px;color:var(--muted);font-size:12px;font-weight:650}
+    .retail-smart-entry input{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--white);color:var(--ink);font-size:16px}
+    #retail-smart-parse{width:100%;margin-top:8px}
+    .retail-product-name-label{display:grid;gap:5px;margin-top:10px}
+    #retail-product-save,#retail-cycle-submit{position:sticky;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:30;box-shadow:0 -4px 16px rgba(16,35,63,.12);padding:13px;background:var(--blue);border-color:var(--blue);color:#fff}
+    body.retail-warehouse-focused #retail-view>.section-head,
+    body.retail-warehouse-focused #retail-profile-card{display:none!important}
+    @media(max-width:760px){
+      body.retail-warehouse-focused .top,
+      body.retail-warehouse-focused .tenant-panel{display:none!important}
+      .retail-count-color-row{grid-template-columns:56px minmax(0,1fr)}
+      #retail-product-save,#retail-cycle-submit{bottom:calc(74px + env(safe-area-inset-bottom,0px))}
+    }
+    @media(min-width:761px){
+      #retail-product-save,#retail-cycle-submit{bottom:12px}
+    }
   </style>
 </head>
 <body>
@@ -351,15 +380,18 @@
           <div class="chart-title">Tezkor mahsulot qo‘shish</div>
           <p class="chart-sub">Rang, razmer va boshlang‘ich sonni bitta joyda kiriting.</p>
           <div class="retail-fast-recent" id="retail-recent-products" aria-label="So‘nggi mahsulot shablonlari"></div>
-          <label>Smart Input<input id="retail-smart-input" maxlength="240" placeholder="Ko‘ylak 90/150 qora oq 44 46 48"></label>
-          <button type="button" class="retry" id="retail-smart-parse">Aqlli qatorni ajratish</button>
-          <label>Mahsulot nomi<input id="retail-name" maxlength="160" placeholder="Masalan: Ayollar ko‘ylagi"></label>
+          <details class="retail-smart-entry">
+            <summary>Smart Input <span class="muted">· tezkor kiritish</span></summary>
+            <label>Bir qatorda yozing<input id="retail-smart-input" maxlength="240" placeholder="Ko‘ylak 90/150 qora oq 44 46 48"></label>
+            <button type="button" class="retry" id="retail-smart-parse">Aqlli qatorni ajratish</button>
+          </details>
+          <label class="retail-product-name-label">Mahsulot nomi<input id="retail-name" maxlength="160" placeholder="Masalan: Ayollar ko‘ylagi"></label>
           <div class="retail-fast-presets" id="retail-name-presets">
             <button type="button" class="retry" data-name="Ko‘ylak">Ko‘ylak</button><button type="button" class="retry" data-name="Kurtka">Kurtka</button><button type="button" class="retry" data-name="Sviter">Sviter</button><button type="button" class="retry" data-name="Kostyum">Kostyum</button><button type="button" class="retry" data-name="Shim">Shim</button>
           </div>
           <div class="retail-fast-price">
             <label>Tannarx (UZS)<input id="retail-cost" inputmode="numeric" type="number" min="0" step="1" placeholder="90 yoki 90000"></label>
-            <label>Sotuv narxi (UZS)<input id="retail-price" inputmode="numeric" type="number" min="0" step="1" placeholder="Avtomatik hisoblanadi"></label>
+            <label>Sotuv narxi (UZS)<input id="retail-price" inputmode="numeric" type="number" min="0" step="1" placeholder="Hisoblanadi"></label>
           </div>
           <div class="retail-fast-presets" id="retail-price-presets">
             <button type="button" class="retry" data-margin="30">+30%</button><button type="button" class="retry" data-margin="40">+40%</button><button type="button" class="retry" data-margin="50">+50%</button><button type="button" class="retry" data-margin="60">+60%</button><button type="button" class="retry" data-margin="70">+70%</button><button type="button" class="retry" id="retail-add-000">+000</button>
@@ -1699,6 +1731,7 @@
   function setRetailTab(tab){
     const allowed=["overview","sales","incoming","outgoing","warehouse"];
     retailActiveTab=allowed.includes(tab)?tab:"overview";
+    document.body.classList.toggle("retail-warehouse-focused",retailActiveTab==="warehouse");
     document.querySelectorAll("[data-retail-section]").forEach(node=>{node.hidden=node.dataset.retailSection!==retailActiveTab;});
     document.querySelectorAll("[data-retail-tab]").forEach(button=>{const active=button.dataset.retailTab===retailActiveTab;button.classList.toggle("active",active);button.setAttribute("aria-current",active?"page":"false");});
     if(retailActiveTab==="warehouse")setRetailWarehouseMode(retailWarehouseMode);
@@ -1821,7 +1854,12 @@
   $("retail-stock-filter").addEventListener("change",renderRetailInventoryList);
   $("retail-opening-search").addEventListener("input",()=>{
     const q=$("retail-opening-search").value.trim().toLocaleLowerCase();
-    document.querySelectorAll("#retail-opening-list .retail-opening-row").forEach(row=>{row.hidden=!!q&&!row.textContent.toLocaleLowerCase().includes(q);});
+    document.querySelectorAll("#retail-opening-list .retail-count-group").forEach(group=>{
+      const rows=[...group.querySelectorAll(".retail-count-color-row")];
+      const titleMatch=group.querySelector("summary").textContent.toLocaleLowerCase().includes(q);
+      rows.forEach(row=>row.hidden=!!q&&!titleMatch&&!row.textContent.toLocaleLowerCase().includes(q));
+      group.hidden=!!q&&!titleMatch&&!rows.some(row=>!row.hidden);
+    });
   });
   function updateRetailCycleProgress(){
     const inputs=[...$("retail-cycle-list").querySelectorAll("input[data-sku]")];
@@ -1830,7 +1868,12 @@
   }
   $("retail-cycle-search").addEventListener("input",()=>{
     const q=$("retail-cycle-search").value.trim().toLocaleLowerCase();
-    document.querySelectorAll("#retail-cycle-list .retail-opening-row").forEach(row=>{row.hidden=!!q&&!row.textContent.toLocaleLowerCase().includes(q);});
+    document.querySelectorAll("#retail-cycle-list .retail-count-group").forEach(group=>{
+      const rows=[...group.querySelectorAll(".retail-count-color-row")];
+      const titleMatch=group.querySelector("summary").textContent.toLocaleLowerCase().includes(q);
+      rows.forEach(row=>row.hidden=!!q&&!titleMatch&&!row.textContent.toLocaleLowerCase().includes(q));
+      group.hidden=!!q&&!titleMatch&&!rows.some(row=>!row.hidden);
+    });
   });
   $("retail-cycle-submit").addEventListener("click",async()=>{
     const inputs=[...$("retail-cycle-list").querySelectorAll("input[data-sku]")],lines=[];
@@ -1852,32 +1895,61 @@
     const done=inputs.filter(input=>input.value.trim()!=="").length;
     $("retail-opening-progress").textContent=fmt(done)+" / "+fmt(inputs.length)+" variant sanaldi";
   }
+  function renderRetailCountGroups(container,items,mode){
+    const groups=new Map();
+    items.forEach(item=>{
+      const key=String(item.parent_sku||item.name||item.sku);
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(item);
+    });
+    groups.forEach(variants=>{
+      const details=el("details","retail-group retail-count-group");
+      const total=variants.reduce((sum,item)=>sum+(Number(item.quantity)||0),0);
+      const summary=el("summary",""),title=el("div","");
+      title.append(el("strong","",variants[0].name||"Mahsulot"));
+      title.append(el("small","",(mode==="cycle"?fmt(total)+" dona/juft · ":"")+variants.length+" ta variant"));
+      summary.append(title,el("strong","","＋"));details.append(summary);
+      const body=el("div","retail-count-colors");
+      const colors=new Map();
+      variants.forEach(item=>{
+        const color=String(item.variant_color||"Rangsiz");
+        if(!colors.has(color))colors.set(color,[]);
+        colors.get(color).push(item);
+      });
+      colors.forEach((colorItems,color)=>{
+        const colorRow=el("div","retail-count-color-row");
+        colorRow.append(el("strong","retail-count-color",color));
+        const sizes=el("div","retail-count-sizes");
+        colorItems.forEach(item=>{
+          const cell=el("label","retail-count-size");
+          const size=String(item.variant_size||"—");
+          cell.append(el("span","",size));
+          const input=el("input","");input.type="number";input.min="0";input.step="1";input.inputMode="numeric";
+          input.dataset.sku=item.sku;input.placeholder="0";
+          input.setAttribute("aria-label",item.name+" "+color+" "+size+" miqdori");
+          if(mode==="cycle")input.title="Tizimda: "+fmt(item.quantity)+" "+(item.unit||"dona");
+          input.addEventListener("input",mode==="cycle"?updateRetailCycleProgress:updateRetailCountProgress);
+          cell.append(input);sizes.append(cell);
+        });
+        colorRow.append(sizes);body.append(colorRow);
+      });
+      details.append(body);container.append(details);
+    });
+    if(!items.length)container.append(el("div","muted","Hozircha mahsulot yo‘q."));
+  }
   function renderRetail(){
     const list=$("retail-products-list"),opening=$("retail-opening-list"),picker=$("retail-sale-sku"),stockPicker=$("retail-stock-sku");
     list.replaceChildren();opening.replaceChildren();picker.replaceChildren(new Option("Mahsulotni tanlang",""));stockPicker.replaceChildren(new Option("Mahsulotni tanlang",""));
+    renderRetailCountGroups(opening,retailItems,"opening");
     retailItems.forEach(item=>{
-      const label=[item.variant_color,item.variant_size].filter(Boolean).join(" / ");
-      const openRow=el("div","retail-opening-row"),openInfo=el("div","");
-      openInfo.append(el("strong","",item.name+(label?" · "+label:"")));
-      openInfo.append(el("small","",item.sku+" · "+item.unit));
-      const input=el("input","");input.type="number";input.min="0";input.step="1";input.inputMode="numeric";
-      input.dataset.sku=item.sku;input.placeholder="Soni";input.setAttribute("aria-label",item.sku+" sanalgan qoldiq");input.addEventListener("input",updateRetailCountProgress);
-      openRow.append(openInfo,input);opening.append(openRow);
+      const label=[item.variant_color,item.variant_size].filter(Boolean).join(" · ");
       const option=item.name+(label?" · "+label:"")+" — "+item.sku;
       picker.append(new Option(option,item.sku));stockPicker.append(new Option(option,item.sku));
     });
     if(!retailItems.length){opening.append(el("div","muted","Avval mahsulotlar qo‘shilishi kerak."));}
     renderRetailInventoryList();updateRetailCountProgress();
     const cycle=$("retail-cycle-list");cycle.replaceChildren();
-    retailItems.forEach(item=>{
-      const label=[item.variant_color,item.variant_size].filter(Boolean).join(" · ");
-      const row=el("div","retail-opening-row"),info=el("div","");
-      info.append(el("strong","",item.name+(label?" · "+label:"")));
-      info.append(el("small","",item.sku+" · Tizimda: "+fmt(item.quantity)+" "+item.unit));
-      const input=el("input","");input.type="number";input.min="0";input.step="1";input.inputMode="numeric";
-      input.dataset.sku=item.sku;input.placeholder="Sanalgan son";input.setAttribute("aria-label",item.sku+" sanalgan son");
-      input.addEventListener("input",updateRetailCycleProgress);row.append(info,input);cycle.append(row);
-    });
+    renderRetailCountGroups(cycle,retailItems,"cycle");
     updateRetailCycleProgress();
     $("retail-opening-submit").disabled=!retailItems.length;
     $("retail-sale-submit").disabled=!retailCart.length;
