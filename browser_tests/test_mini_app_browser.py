@@ -326,6 +326,9 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-workspace:not([hidden])").wait_for()
         self.page.locator("[data-retail-tab='warehouse']").click()
         self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
+        self.assertTrue(self.page.locator("#retail-smart-input").evaluate("(node) => node.closest('details') !== null"))
+        self.assertEqual(self.page.locator("#retail-product-name-label").count(), 0)
+        self.assertTrue(self.page.locator(".retail-product-name-label").is_visible())
 
         self.page.locator("#retail-name").fill("Kundalik ko‘ylak")
         for value in ("Qora", "Oq"):
