@@ -279,7 +279,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.assertIn("ta variant va boshlang‘ich qoldiq saqlandi", self.page.locator("#retail-product-status").inner_text())
         self.page.locator("[data-retail-tab='overview']").click()
         self.page.locator("[data-retail-section='overview']:not([hidden])").wait_for()
-        self.page.locator("#retail-products-list .retail-product-row").filter(has_text="Ayollar ko‘ylagi").wait_for()
+        self.page.locator("#retail-products-list .retail-group").filter(has_text="Ayollar ko‘ylagi").wait_for()
         sku = self.retail_products[0]["sku"]
         self.page.locator("[data-retail-tab='warehouse']").click()
         self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
@@ -352,7 +352,7 @@ class MiniAppBrowserTests(unittest.TestCase):
                       self.page.locator("#retail-product-status").inner_text())
         self.assertEqual(self.page.locator("#retail-color-chips .retail-chip").count(), 2)
         self.assertEqual(self.page.locator("#retail-size-chips .retail-chip").count(), 3)
-        self.assertIn("2 rang × 3 razmer = 6 ta variant",
+        self.assertIn("2 rang × 3 razmer · 6 variant",
                       self.page.locator("#retail-matrix-summary").inner_text())
 
     def test_dashboard_auth_inventory_detail_and_responsive_layout(self):
