@@ -1803,9 +1803,13 @@ def _ai_snapshot(data: dict[str, Any]) -> dict[str, Any]:
         ),
     }
 
-def _open_order_quantity(data: dict[str, Any], sku: str) -> float:
-    """Count ordered POs and only non-overdue drafts as replenishment commitments."""
-    today = date.today()
+def _open_order_quantity(data: dict[str, Any], sku: str, today: date | None = None) -> float:
+    """Count ordered POs and only non-overdue drafts as replenishment commitments.
+
+    The date is injectable so date-sensitive reporting rules can be tested
+    deterministically; production callers default to the current local date.
+    """
+    today = today or date.today()
     return sum(
         _safe_num(order.get("quantity"))
         for order in data.get("orders", [])
