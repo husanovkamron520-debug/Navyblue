@@ -65,7 +65,7 @@ class ReportingDataQualityTests(unittest.TestCase):
     def test_expired_draft_does_not_block_new_replenishment(self):
         today = __import__("datetime").date(2026, 12, 10)
         self.assertIsNone(supply_chain._active_draft_for_sku(self.data, "P-001", today=today))
-        self.assertEqual(supply_chain._open_order_quantity(self.data, "P-001"), 0)
+        self.assertEqual(supply_chain._open_order_quantity(self.data, "P-001", today=today), 0)
 
     def test_active_draft_blocks_any_second_draft_for_same_sku(self):
         self.data["orders"][0]["expected_date"] = "2026-12-20"
@@ -73,7 +73,9 @@ class ReportingDataQualityTests(unittest.TestCase):
             self.data, "P-001", today=__import__("datetime").date(2026, 12, 10)
         )
         self.assertEqual(active["id"], "PO-1")
-        self.assertEqual(supply_chain._open_order_quantity(self.data, "P-001"), 2000)
+        self.assertEqual(supply_chain._open_order_quantity(
+            self.data, "P-001", today=__import__("datetime").date(2026, 12, 10)
+        ), 2000)
 
     def test_forecast_ceil_and_overdue_draft_exclusion(self):
         self.data["products"]["P-001"].update({"quantity": 0, "reorder_point": 10, "unit": "qop"})
