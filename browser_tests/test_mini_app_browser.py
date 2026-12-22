@@ -122,7 +122,7 @@ class MiniAppBrowserTests(unittest.TestCase):
                         "variant_color": variant.get("color") or None,
                         "variant_size": str(variant.get("size") or "") or None,
                         "variant_label": " / ".join(x for x in (variant.get("color"), str(variant.get("size") or "")) if x),
-                        "quantity": 0, "unit": "juft" if payload.get("unit") == "juft" else "dona",
+                        "quantity": int(variant.get("quantity", 1)), "unit": "juft" if payload.get("unit") == "juft" else "dona",
                         "unit_cost": int(payload["unit_cost"]) if payload.get("unit_cost") else None,
                         "selling_price": int(payload["selling_price"]) if payload.get("selling_price") else None,
                         "reorder_point": 0}
@@ -275,6 +275,8 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-cost").fill("80000")
         self.page.locator("#retail-price").fill("120000")
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
+        self.page.wait_for_function("() => document.querySelector('#retail-product-status').textContent.includes('ta variant va boshlang‘ich qoldiq saqlandi') || document.querySelector('#retail-product-status').textContent.includes('Mahsulot saqlanmadi')", timeout=15000)
+        self.assertIn("ta variant va boshlang‘ich qoldiq saqlandi", self.page.locator("#retail-product-status").inner_text())
         self.page.locator("[data-retail-tab='overview']").click()
         self.page.locator("[data-retail-section='overview']:not([hidden])").wait_for()
         self.page.locator("#retail-products-list .retail-product-row").filter(has_text="Ayollar ko‘ylagi").wait_for()
@@ -334,9 +336,10 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-cost").fill("80000")
         self.page.locator("#retail-price").fill("120000")
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
-        self.page.wait_for_function("() => document.querySelector('#retail-product-status').textContent.includes('variant qo‘shildi') || document.querySelector('#retail-product-status').textContent.includes('Mahsulot saqlanmadi')", timeout=15000)
+        self.page.wait_for_function("() => document.querySelector('#retail-product-status').textContent.includes('ta variant va boshlang‘ich qoldiq saqlandi') || document.querySelector('#retail-product-status').textContent.includes('Mahsulot saqlanmadi')", timeout=15000)
+        self.assertIn("ta variant va boshlang‘ich qoldiq saqlandi", self.page.locator("#retail-product-status").inner_text())
         self.assertEqual(len(self.retail_products), 6, self.page.locator("#retail-product-status").inner_text())
-        self.assertIn("6 ta variant qo‘shildi", self.page.locator("#retail-product-status").inner_text())
+        self.assertEqual([x["quantity"] for x in self.retail_products], [1] * 6)
         self.assertEqual(
             [(x["variant_color"], x["variant_size"]) for x in self.retail_products],
             [("Qora", "S"), ("Qora", "M"), ("Qora", "L"),
