@@ -268,10 +268,10 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-name").fill("Ayollar ko‘ylagi")
         self.page.locator("#retail-color-presets [data-color='Qora']").click()
         self.page.locator("#retail-size-presets [data-sizes='42,44,46,48,50']").click()
-        self.page.locator("#retail-size-chips").get_by_role("button", name="× 42").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 42").count() else None
-        self.page.locator("#retail-size-chips").get_by_role("button", name="× 46").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 46").count() else None
-        self.page.locator("#retail-size-chips").get_by_role("button", name="× 48").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 48").count() else None
-        self.page.locator("#retail-size-chips").get_by_role("button", name="× 50").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 50").count() else None
+        self.page.locator("#retail-size-chips").get_by_role("button", name="42 ni olib tashlash").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 42").count() else None
+        self.page.locator("#retail-size-chips").get_by_role("button", name="46 ni olib tashlash").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 46").count() else None
+        self.page.locator("#retail-size-chips").get_by_role("button", name="48 ni olib tashlash").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 48").count() else None
+        self.page.locator("#retail-size-chips").get_by_role("button", name="50 ni olib tashlash").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 50").count() else None
         self.page.locator("#retail-cost").fill("80000")
         self.page.locator("#retail-price").fill("120000")
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
@@ -329,8 +329,8 @@ class MiniAppBrowserTests(unittest.TestCase):
         for value in ("Qora", "Oq"):
             self.page.locator(f"#retail-color-presets [data-color='{value}']").click()
         self.page.locator("#retail-size-presets [data-sizes='S,M,L,XL']").click()
-        self.page.locator("#retail-size-chips").get_by_role("button", name="× XL").click()
-        self.assertIn("2 rang × 3 razmer = 6 ta variant", self.page.locator("#retail-matrix-summary").inner_text())
+        self.page.locator("#retail-size-chips").get_by_role("button", name="XL ni olib tashlash").click()
+        self.assertIn("2 rang × 3 razmer · 6 variant", self.page.locator("#retail-matrix-summary").inner_text())
         self.page.locator("#retail-cost").fill("80000")
         self.page.locator("#retail-price").fill("120000")
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
@@ -345,7 +345,7 @@ class MiniAppBrowserTests(unittest.TestCase):
 
         self.page.locator("#retail-name").fill("Yangi model")
         self.page.locator("#retail-recent-products button").first.click()
-        self.assertIn("Oxirgi mahsulotning rang va razmerlari nusxalandi",
+        self.assertIn("Mahsulot shabloni nusxalandi. Sonlarni tekshirib saqlang.",
                       self.page.locator("#retail-product-status").inner_text())
         self.assertEqual(self.page.locator("#retail-color-chips .retail-chip").count(), 2)
         self.assertEqual(self.page.locator("#retail-size-chips .retail-chip").count(), 3)
