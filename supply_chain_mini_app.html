@@ -223,6 +223,8 @@
     @media(max-width:420px){.retail-form-grid{grid-template-columns:1fr}.retail-opening-row input{width:76px}}
 
     .retail-fast-recent,.retail-fast-presets,.retail-fast-colors{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0 12px}.retail-fast-recent button,.retail-fast-colors button{border:1px solid var(--line);border-radius:999px;background:var(--paper);color:var(--ink);padding:8px 11px;font-weight:650}.retail-fast-price{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.retail-fast-price label,.retail-product-card label{display:grid;gap:5px;font-weight:650;color:var(--muted);font-size:12px}.retail-fast-price input,#retail-product-card>label input{width:100%;min-width:0;border:1px solid var(--line);border-radius:11px;padding:12px;background:var(--paper);color:var(--ink);font-size:16px}.retail-fast-section{border:1px solid var(--line);border-radius:13px;padding:12px;margin-top:12px}.retail-fast-colors button{display:inline-flex;align-items:center;gap:6px}.retail-fast-colors button i{width:17px;height:17px;border-radius:50%;background:var(--swatch);border:1px solid #94a3b8}.retail-fast-colors button.active,.retail-fast-presets button.active,.retail-fast-recent button.active{border-color:var(--blue);background:rgba(46,108,164,.12);color:var(--blue)}.retail-chip-list{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.retail-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--blue);border-radius:9px;padding:5px 8px}.retail-chip button{border:0;background:transparent;color:var(--red);font-size:17px;padding:0 2px}.retail-quantity-matrix{display:grid;gap:7px}.retail-quantity-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}.retail-quantity-stepper{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:10px;padding:3px 7px}.retail-quantity-stepper button{width:28px;height:30px;border:0;border-radius:7px;background:var(--paper);color:var(--ink);font-size:18px}.retail-quantity-stepper strong{min-width:18px;text-align:center}.retail-advanced{margin-top:12px;color:var(--muted)}.retail-advanced summary{cursor:pointer;font-weight:650;padding:7px 0}.retail-advanced .retail-form-grid{margin-top:10px}@media(max-width:420px){.retail-fast-price{gap:7px}.retail-fast-section{padding:10px}.retail-quantity-row{font-size:12px}}
+
+    .retail-warehouse-switch{display:flex;gap:8px;margin:12px 0}.retail-warehouse-switch button{flex:1;border:1px solid var(--line);border-radius:11px;padding:11px;background:var(--white);color:var(--ink);font-weight:700}.retail-warehouse-switch button.active{background:var(--navy);border-color:var(--navy);color:#fff}
   </style>
 </head>
 <body>
@@ -344,10 +346,13 @@
         <button type="button" data-retail-tab="warehouse">Ombor</button>
       </nav>
 
+        <div class="retail-warehouse-switch" data-retail-section="warehouse"><button type="button" class="active" data-retail-warehouse-mode="product">＋ Yangi tovar</button><button type="button" data-retail-warehouse-mode="count">Qoldiqni sanash</button></div>
         <div class="card" id="retail-product-card" data-retail-section="warehouse" style="margin-top:12px">
           <div class="chart-title">Tezkor mahsulot qo‘shish</div>
           <p class="chart-sub">Rang, razmer va boshlang‘ich sonni bitta joyda kiriting.</p>
           <div class="retail-fast-recent" id="retail-recent-products" aria-label="So‘nggi mahsulot shablonlari"></div>
+          <label>Smart Input<input id="retail-smart-input" maxlength="240" placeholder="Ko‘ylak 90/150 qora oq 44 46 48"></label>
+          <button type="button" class="retry" id="retail-smart-parse">Aqlli qatorni ajratish</button>
           <label>Mahsulot nomi<input id="retail-name" maxlength="160" placeholder="Masalan: Ayollar ko‘ylagi"></label>
           <div class="retail-fast-presets" id="retail-name-presets">
             <button type="button" class="retry" data-name="Ko‘ylak">Ko‘ylak</button><button type="button" class="retry" data-name="Kurtka">Kurtka</button><button type="button" class="retry" data-name="Sviter">Sviter</button><button type="button" class="retry" data-name="Kostyum">Kostyum</button><button type="button" class="retry" data-name="Shim">Shim</button>
@@ -408,7 +413,7 @@
           <button class="retry" id="retail-sale-submit" type="button" style="width:100%;margin-top:12px">Sotuvni tasdiqlash</button>
           <p class="muted" id="retail-sale-status" aria-live="polite"></p>
         </div>
-        <div class="card" data-retail-section="warehouse" style="margin-top:12px">
+        <div class="card" id="retail-opening-card" data-retail-section="warehouse" style="margin-top:12px">
           <div class="chart-title">Boshlang‘ich inventarizatsiya</div>
           <p class="chart-sub">Do‘kondagi barcha variantlarni sanang. Har bir SKU uchun miqdor kiriting; nol ham alohida tasdiqlanadi.</p>
           <input id="retail-opening-search" type="search" placeholder="Sanash uchun mahsulotni qidirish…" aria-label="Inventarizatsiya qidiruvi" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px;margin:8px 0">
@@ -1680,11 +1685,22 @@
   });
   $("excel-import-confirm").addEventListener("click",confirmInventoryImport);
   let retailActiveTab="overview";
+  let retailWarehouseMode="product";
+  function setRetailWarehouseMode(mode){
+    retailWarehouseMode=mode==="count"?"count":"product";
+    document.querySelectorAll("[data-retail-warehouse-mode]").forEach(button=>button.classList.toggle("active",button.dataset.retailWarehouseMode===retailWarehouseMode));
+    $("retail-product-card").hidden=retailWarehouseMode!=="product";
+    const applied=$("retail-opening-card").dataset.applied==="true";
+    $("retail-opening-card").hidden=applied||retailWarehouseMode!=="count";
+    $("retail-cycle-count-card").hidden=!applied||retailWarehouseMode!=="count";
+  }
+  document.querySelectorAll("[data-retail-warehouse-mode]").forEach(button=>button.addEventListener("click",()=>setRetailWarehouseMode(button.dataset.retailWarehouseMode)));
   function setRetailTab(tab){
     const allowed=["overview","sales","incoming","outgoing","warehouse"];
     retailActiveTab=allowed.includes(tab)?tab:"overview";
     document.querySelectorAll("[data-retail-section]").forEach(node=>{node.hidden=node.dataset.retailSection!==retailActiveTab;});
     document.querySelectorAll("[data-retail-tab]").forEach(button=>{const active=button.dataset.retailTab===retailActiveTab;button.classList.toggle("active",active);button.setAttribute("aria-current",active?"page":"false");});
+    if(retailActiveTab==="warehouse")setRetailWarehouseMode(retailWarehouseMode);
   }
   document.querySelectorAll("[data-retail-tab]").forEach(button=>button.addEventListener("click",()=>setRetailTab(button.dataset.retailTab)));
   let retailVersion=null, retailItems=[], retailGroups=[], retailMovements=[], retailAnalytics={};
@@ -1881,13 +1897,14 @@
     $("retail-enable").hidden=enabled||!["owner","admin"].includes(tenantRole);
     $("retail-workspace").hidden=!enabled;
     document.body.classList.toggle("retail-mobile-active",enabled&&currentView==="retail");
+    $("retail-opening-card").dataset.applied=openingApplied?"true":"false";
     $("retail-opening-list").hidden=openingApplied;
     $("retail-opening-submit").hidden=openingApplied;
-    $("retail-opening-done").hidden=!openingApplied;
+    $("retail-opening-done").hidden=true;
     $("retail-cycle-count-card").hidden=!openingApplied;
     $("retail-sale-card").hidden=!openingApplied;
     $("retail-stock-in-card").hidden=!openingApplied;
-    if(enabled){renderRetail();renderRetailRecentProducts();renderRetailSales();setRetailTab(retailActiveTab);}
+    if(enabled){renderRetail();renderRetailRecentProducts();renderRetailSales();setRetailTab(retailActiveTab);setRetailWarehouseMode(retailWarehouseMode);}
   }
   $("retail-refresh").addEventListener("click",()=>loadRetail().catch(e=>$("retail-profile-status").textContent="Yuklash xatosi: "+e.message));
   $("retail-enable").addEventListener("click",async()=>{
