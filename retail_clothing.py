@@ -508,8 +508,22 @@ def apply_product_create(snapshot: dict, payload: dict, actor_id: str = "") -> d
                 "sku": variant.get("sku"),
                 "color": variant.get("color", variant.get("variant_color")),
                 "size": variant.get("size", variant.get("variant_size")),
+                "initial_quantity": variant.get("quantity", variant.get("initial_quantity", 0)),
+                "_defer_opening_apply": True,
             })
             created.append(apply_product_create(candidate, one, actor_id))
+        opening_applied = isinstance(candidate.get("opening_inventory"), dict) and candidate["opening_inventory"].get("status") == "applied"
+        if not opening_applied:
+            retail_rows = [p for p in candidate["products"].values()
+                           if isinstance(p, dict) and p.get("retail_item") is True]
+            stamp = _now()
+            candidate["opening_inventory"] = {
+                "status": "applied", "currency": "UZS", "applied_at": stamp,
+                "actor": str(actor_id)[:128],
+                "lines": [{"sku": str(p.get("sku") or ""), "counted_quantity": _product_quantity(p)}
+                          for p in retail_rows],
+                "source": "product_creation",
+            }
         snapshot.clear()
         snapshot.update(candidate)
         return {"parent_sku": created[0]["parent_sku"], "name": created[0]["name"],
@@ -542,14 +556,34 @@ def apply_product_create(snapshot: dict, payload: dict, actor_id: str = "") -> d
     reorder_point = payload.get("reorder_point", 0)
     if isinstance(reorder_point, bool) or not isinstance(reorder_point, int) or reorder_point < 0:
         raise ValueError("Minimal qoldiq manfiy bo'lmagan butun son bo'lishi kerak.")
+    initial_quantity = payload.get("initial_quantity", payload.get("quantity", 0))
+    if isinstance(initial_quantity, bool) or not isinstance(initial_quantity, int) or initial_quantity < 0:
+        raise ValueError("Boshlang‘ich son manfiy bo‘lmagan butun son bo‘lishi kerak.")
     product = {
-        "sku": sku, "name": name, "quantity": 0, "unit": unit,
+        "sku": sku, "name": name, "quantity": initial_quantity, "unit": unit,
         "unit_cost": unit_cost, "selling_price": selling_price,
         "reorder_point": reorder_point, "created_at": _now(),
         "created_by": str(actor_id)[:128], "is_active": True, "retail_item": True,
     }
     product = catalog.attach_variant(product, parent_sku=parent_sku, color=color, size=size)
     candidate["products"][sku] = product
+    opening_applied = isinstance(candidate.get("opening_inventory"), dict) and candidate["opening_inventory"].get("status") == "applied"
+    if initial_quantity > 0 and opening_applied:
+        candidate["movements"].append({
+            "id": uuid.uuid4().hex, "sku": sku, "type": "in", "quantity": initial_quantity,
+            "note": "Mahsulot qo‘shishda boshlang‘ich qoldiq", "source": "retail_initial_stock",
+            "actor": str(actor_id)[:128], "created_at": _now(),
+        })
+    elif initial_quantity > 0 and not payload.get("_defer_opening_apply"):
+        stamp = _now()
+        retail_rows = [p for p in candidate["products"].values()
+                       if isinstance(p, dict) and p.get("retail_item") is True]
+        candidate["opening_inventory"] = {
+            "status": "applied", "currency": "UZS", "applied_at": stamp,
+            "actor": str(actor_id)[:128], "source": "product_creation",
+            "lines": [{"sku": str(p.get("sku") or ""), "counted_quantity": _product_quantity(p)}
+                      for p in retail_rows],
+        }
     snapshot.clear()
     snapshot.update(candidate)
     return {

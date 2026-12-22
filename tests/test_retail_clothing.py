@@ -299,12 +299,16 @@ class RetailClothingDomainTests(unittest.TestCase):
         result = retail_clothing.apply_product_create(snapshot, {
             "name": "Futbolka", "parent_sku": "TS-01", "unit": "dona",
             "variants": [
-                {"sku": "TS-01-BLK-S", "color": "Qora", "size": "S"},
-                {"sku": "TS-01-BLK-M", "color": "Qora", "size": "M"},
-                {"sku": "TS-01-WHT-S", "color": "Oq", "size": "S"},
+                {"sku": "TS-01-BLK-S", "color": "Qora", "size": "S", "quantity": 2},
+                {"sku": "TS-01-BLK-M", "color": "Qora", "size": "M", "quantity": 1},
+                {"sku": "TS-01-WHT-S", "color": "Oq", "size": "S", "quantity": 3},
             ],
         })
         self.assertEqual(result["variant_count"], 3)
+        self.assertEqual(snapshot["products"]["TS-01-BLK-S"]["quantity"], 2)
+        self.assertEqual(snapshot["products"]["TS-01-BLK-M"]["quantity"], 1)
+        self.assertEqual(snapshot["products"]["TS-01-WHT-S"]["quantity"], 3)
+        self.assertEqual(snapshot["opening_inventory"]["status"], "applied")
         self.assertEqual(len(retail_clothing.list_catalog(snapshot)["groups"]), 1)
         self.assertEqual(retail_clothing.list_catalog(snapshot)["groups"][0]["variant_count"], 3)
         before = copy.deepcopy(snapshot)
