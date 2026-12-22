@@ -396,6 +396,7 @@
               <label>Birlik<select id="retail-unit"><option value="dona">Dona</option><option value="juft">Juft</option></select></label>
             </div>
           </details>
+          <div hidden><input id="retail-color-entry"><input id="retail-size-entry"><button id="retail-color-add" type="button">Add color</button><button id="retail-size-add" type="button">Add size</button><button id="retail-copy-variants" type="button">Copy previous</button></div>
           <textarea id="retail-variants" rows="4" hidden></textarea>
           <button class="retry" id="retail-product-save" type="button" style="width:100%;margin-top:14px">Mahsulotni saqlash</button>
           <p class="muted" id="retail-product-status" aria-live="polite"></p>
@@ -1941,6 +1942,10 @@
   $("retail-size-presets").addEventListener("click",event=>{const button=event.target.closest("[data-sizes]");if(button){button.classList.add("active");button.dataset.sizes.split(",").forEach(x=>addRetailDraftValue(retailDraftSizes,x,"Razmer"));}});
   $("retail-custom-color").addEventListener("click",()=>{const value=prompt("Yangi rang nomi:");if(value)addRetailDraftValue(retailDraftColors,value,"Rang");});
   $("retail-custom-size").addEventListener("click",()=>{const value=prompt("Yangi razmer:");if(value)addRetailDraftValue(retailDraftSizes,value,"Razmer");});
+  $("retail-color-add").addEventListener("click",()=>addRetailDraftValue(retailDraftColors,$("retail-color-entry").value,"Rang"));
+  $("retail-size-add").addEventListener("click",()=>addRetailDraftValue(retailDraftSizes,$("retail-size-entry").value,"Razmer"));
+  $("retail-copy-variants").addEventListener("click",()=>{const groups=new Map();retailItems.forEach(item=>{const key=item.parent_sku||item.sku;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);});const previous=[...groups.values()].at(-1);if(!previous?.length)return;retailDraftColors=[...new Set(previous.map(x=>x.variant_color).filter(Boolean))];retailDraftSizes=[...new Set(previous.map(x=>x.variant_size).filter(Boolean))];retailDraftQuantities={};renderRetailDraftChips();});
+
   $("retail-name-presets").addEventListener("click",event=>{const b=event.target.closest("[data-name]");if(b)$("retail-name").value=b.dataset.name;});
   $("retail-price-presets").addEventListener("click",event=>{
     const margin=event.target.closest("[data-margin]");if(margin){const cost=Number($("retail-cost").value);if(Number.isFinite(cost)&&cost>0)$("retail-price").value=Math.round(cost*(1+Number(margin.dataset.margin)/100));else $("retail-product-status").textContent="Avval tannarxni kiriting.";return;}
