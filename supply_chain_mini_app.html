@@ -1856,8 +1856,9 @@
     const q=$("retail-opening-search").value.trim().toLocaleLowerCase();
     document.querySelectorAll("#retail-opening-list .retail-count-group").forEach(group=>{
       const rows=[...group.querySelectorAll(".retail-count-color-row")];
-      rows.forEach(row=>row.hidden=!!q&&!row.textContent.toLocaleLowerCase().includes(q));
-      group.hidden=!!q&&!rows.some(row=>!row.hidden)&&!group.querySelector("summary").textContent.toLocaleLowerCase().includes(q);
+      const titleMatch=group.querySelector("summary").textContent.toLocaleLowerCase().includes(q);
+      rows.forEach(row=>row.hidden=!!q&&!titleMatch&&!row.textContent.toLocaleLowerCase().includes(q));
+      group.hidden=!!q&&!titleMatch&&!rows.some(row=>!row.hidden);
     });
   });
   function updateRetailCycleProgress(){
@@ -1869,8 +1870,9 @@
     const q=$("retail-cycle-search").value.trim().toLocaleLowerCase();
     document.querySelectorAll("#retail-cycle-list .retail-count-group").forEach(group=>{
       const rows=[...group.querySelectorAll(".retail-count-color-row")];
-      rows.forEach(row=>row.hidden=!!q&&!row.textContent.toLocaleLowerCase().includes(q));
-      group.hidden=!!q&&!rows.some(row=>!row.hidden)&&!group.querySelector("summary").textContent.toLocaleLowerCase().includes(q);
+      const titleMatch=group.querySelector("summary").textContent.toLocaleLowerCase().includes(q);
+      rows.forEach(row=>row.hidden=!!q&&!titleMatch&&!row.textContent.toLocaleLowerCase().includes(q));
+      group.hidden=!!q&&!titleMatch&&!rows.some(row=>!row.hidden);
     });
   });
   $("retail-cycle-submit").addEventListener("click",async()=>{
@@ -1905,7 +1907,7 @@
       const total=variants.reduce((sum,item)=>sum+(Number(item.quantity)||0),0);
       const summary=el("summary",""),title=el("div","");
       title.append(el("strong","",variants[0].name||"Mahsulot"));
-      title.append(el("small","",mode==="cycle"?fmt(total)+" dona/juft · ":"")+variants.length+" ta variant");
+      title.append(el("small","",(mode==="cycle"?fmt(total)+" dona/juft · ":"")+variants.length+" ta variant"));
       summary.append(title,el("strong","","＋"));details.append(summary);
       const body=el("div","retail-count-colors");
       const colors=new Map();
