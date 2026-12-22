@@ -1934,7 +1934,7 @@
     if(!payload.variants&&!payload.sku){status.textContent="SKU yaratilmadi. Rang va o‘lchamni tekshiring.";return;}
     if(!payload.variants&&!manualSku)$("retail-sku").value=payload.sku;
     button.disabled=true;status.textContent="Saqlanmoqda…";
-    try{const result=await retailPost("/sc-api/v1/retail/products",payload);["sku","name","parent","color","size","cost","price","variants"].forEach(k=>{const node=$("retail-"+k);if(node)node.value="";});retailDraftColors=[];retailDraftSizes=[];renderRetailDraftChips();$("retail-color-entry").value="";$("retail-size-entry").value="";status.textContent=(result.data?.variant_count||1)+" ta variant qo‘shildi. Boshlang‘ich qoldiqni inventarizatsiyada kiriting.";await loadRetail();}
+    try{const result=await retailPost("/sc-api/v1/retail/products",payload);["sku","name","parent","color","size","cost","price","variants"].forEach(k=>{const node=$("retail-"+k);if(node)node.value="";});retailDraftColors=[];retailDraftSizes=[];renderRetailDraftChips();$("retail-color-entry").value="";$("retail-size-entry").value="";const createdCount=Number(result?.data?.variant_count??result?.variant_count??payload.variants?.length??1);status.textContent=createdCount+" ta variant qo‘shildi. Boshlang‘ich qoldiqni inventarizatsiyada kiriting.";await loadRetail();}
     catch(error){status.textContent="Mahsulot saqlanmadi: "+error.message;}
     finally{button.disabled=false;}
   });
