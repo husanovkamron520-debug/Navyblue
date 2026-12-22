@@ -266,42 +266,43 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
 
         self.page.locator("#retail-name").fill("Ayollar ko‘ylagi")
-        self.page.locator("#retail-parent").fill("DR-01")
-        self.page.locator("#retail-color").fill("Qora")
-        self.page.locator("#retail-size").fill("44")
+        self.page.locator("#retail-color-presets [data-color='Qora']").click()
+        self.page.locator("#retail-size-presets [data-sizes='42,44,46,48,50']").click()
+        self.page.locator("#retail-size-chips").get_by_role("button", name="× 42").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 42").count() else None
+        self.page.locator("#retail-size-chips").get_by_role("button", name="× 46").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 46").count() else None
+        self.page.locator("#retail-size-chips").get_by_role("button", name="× 48").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 48").count() else None
+        self.page.locator("#retail-size-chips").get_by_role("button", name="× 50").click() if self.page.locator("#retail-size-chips").get_by_role("button", name="× 50").count() else None
         self.page.locator("#retail-cost").fill("80000")
         self.page.locator("#retail-price").fill("120000")
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
         self.page.locator("[data-retail-tab='overview']").click()
         self.page.locator("[data-retail-section='overview']:not([hidden])").wait_for()
-        self.page.locator("#retail-products-list .retail-product-row").filter(has_text="DR-01-QORA-44").wait_for()
+        self.page.locator("#retail-products-list .retail-product-row").filter(has_text="Ayollar ko‘ylagi").wait_for()
+        sku = self.retail_products[0]["sku"]
         self.page.locator("[data-retail-tab='warehouse']").click()
         self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
         self.assertTrue(self.page.locator("[data-retail-section='warehouse']").first.is_visible())
         self.assertFalse(self.page.locator("[data-retail-section='sales']").is_visible())
-        self.page.locator("#retail-opening-list input[data-sku='DR-01-QORA-44']").fill("5")
-        self.page.get_by_role("button", name="Barcha qoldiqlarni tasdiqlash").click()
-        self.page.get_by_text("Boshlang‘ich qoldiqlar tasdiqlandi.").wait_for()
-        self.page.locator("#retail-opening-submit").wait_for(state="hidden")
+        self.assertEqual(self.retail_products[0]["quantity"], 1)
 
         self.page.get_by_role("button", name="Kirim", exact=True).click()
         self.page.locator("[data-retail-section='incoming']:not([hidden])").wait_for()
-        self.page.locator("#retail-stock-sku").select_option("DR-01-QORA-44")
+        self.page.locator("#retail-stock-sku").select_option(sku)
         self.page.locator("#retail-stock-qty").fill("2")
         self.page.locator("#retail-stock-cost").fill("100000")
         self.page.get_by_role("button", name="Kirimni saqlash").click()
         self.page.get_by_text("Kirim saqlandi.", exact=False).wait_for()
-        self.assertEqual(self.retail_products[0]["quantity"], 7)
+        self.assertEqual(self.retail_products[0]["quantity"], 3)
 
         self.page.get_by_role("button", name="Savdo", exact=True).click()
         self.page.locator("[data-retail-section='sales']:not([hidden])").wait_for()
-        self.page.locator("#retail-sale-sku").select_option("DR-01-QORA-44")
+        self.page.locator("#retail-sale-sku").select_option(sku)
         self.page.locator("#retail-sale-qty").fill("2")
         self.page.get_by_role("button", name="Savatga qo‘shish").click()
         self.page.get_by_text("Mahsulot savatga qo‘shildi.").wait_for()
         self.page.get_by_role("button", name="Sotuvni tasdiqlash").click()
         self.page.get_by_text("Sotuv saqlandi:", exact=False).wait_for()
-        self.assertEqual(self.retail_products[0]["quantity"], 5)
+        self.assertEqual(self.retail_products[0]["quantity"], 1)
         self.assertTrue(any(method == "POST" and path == "/sc-api/v1/retail/sales"
                             for method, path, _query, _auth in self.api_calls))
         self.page.get_by_role("button", name="Qaytarish", exact=True).click()
@@ -311,7 +312,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-return-qty").fill("1")
         self.page.get_by_role("button", name="Qaytarishni tasdiqlash").click()
         self.page.get_by_text("Qaytarish qayd qilindi.", exact=False).wait_for()
-        self.assertEqual(self.retail_products[0]["quantity"], 6)
+        self.assertEqual(self.retail_products[0]["quantity"], 2)
         self.assertEqual(self.page.locator("#retail-products-list").locator(".retail-product-row").count(), 1)
 
     def test_retail_variant_matrix_custom_values_and_copy_previous(self):
@@ -325,13 +326,10 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
 
         self.page.locator("#retail-name").fill("Kundalik ko‘ylak")
-        self.page.locator("#retail-parent").fill("KYL-10")
         for value in ("Qora", "Oq"):
-            self.page.locator("#retail-color-entry").fill(value)
-            self.page.locator("#retail-color-add").click()
-        for value in ("S", "M", "L"):
-            self.page.locator("#retail-size-entry").fill(value)
-            self.page.locator("#retail-size-add").click()
+            self.page.locator(f"#retail-color-presets [data-color='{value}']").click()
+        self.page.locator("#retail-size-presets [data-sizes='S,M,L,XL']").click()
+        self.page.locator("#retail-size-chips").get_by_role("button", name="× XL").click()
         self.assertIn("2 rang × 3 razmer = 6 ta variant", self.page.locator("#retail-matrix-summary").inner_text())
         self.page.locator("#retail-cost").fill("80000")
         self.page.locator("#retail-price").fill("120000")
@@ -346,8 +344,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         )
 
         self.page.locator("#retail-name").fill("Yangi model")
-        self.page.locator("#retail-parent").fill("KYL-11")
-        self.page.locator("#retail-copy-variants").click()
+        self.page.locator("#retail-recent-products button").first.click()
         self.assertIn("Oxirgi mahsulotning rang va razmerlari nusxalandi",
                       self.page.locator("#retail-product-status").inner_text())
         self.assertEqual(self.page.locator("#retail-color-chips .retail-chip").count(), 2)
