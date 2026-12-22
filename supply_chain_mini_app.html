@@ -1966,9 +1966,9 @@
   $("retail-smart-parse").addEventListener("click",()=>{
     const raw=$("retail-smart-input").value.trim();
     if(!raw){$("retail-product-status").textContent="Smart Input qatorini kiriting.";return;}
-    const match=raw.match(/(\\d[\\d\\s]*)\\s*\\/\\s*(\\d[\\d\\s]*)/);
+    const match=raw.match(/(\d[\d\s]*)\s*\\/\s*(\d[\d\s]*)/);
     if(match){$("retail-cost").value=retailNormalizePriceInput(match[1]);$("retail-price").value=retailNormalizePriceInput(match[2]);}
-    const tokens=raw.replace(match?match[0]:""," ").split(/[\\s,;]+/).filter(Boolean);
+    const tokens=raw.replace(match?match[0]:""," ").split(/[\s,;]+/).filter(Boolean);
     const colors=[],sizes=[],name=[];
     tokens.slice(1).forEach(token=>{
       const color=retailColorPalette.find(x=>x[0].toLocaleLowerCase()===token.toLocaleLowerCase());
