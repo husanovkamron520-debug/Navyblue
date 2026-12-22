@@ -336,8 +336,9 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.locator("#retail-cost").fill("80000")
         self.page.locator("#retail-price").fill("120000")
         self.page.get_by_role("button", name="Mahsulotni saqlash").click()
-        self.page.get_by_text("6 ta variant qo‘shildi.", exact=False).wait_for(timeout=10000)
-        self.assertEqual(len(self.retail_products), 6)
+        self.page.wait_for_function("() => document.querySelector('#retail-product-status').textContent.includes('variant qo‘shildi') || document.querySelector('#retail-product-status').textContent.includes('Mahsulot saqlanmadi')", timeout=15000)
+        self.assertEqual(len(self.retail_products), 6, self.page.locator("#retail-product-status").inner_text())
+        self.assertIn("6 ta variant qo‘shildi", self.page.locator("#retail-product-status").inner_text())
         self.assertEqual(
             [(x["variant_color"], x["variant_size"]) for x in self.retail_products],
             [("Qora", "S"), ("Qora", "M"), ("Qora", "L"),
