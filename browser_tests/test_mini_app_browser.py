@@ -315,7 +315,7 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.get_by_role("button", name="Qaytarishni tasdiqlash").click()
         self.page.get_by_text("Qaytarish qayd qilindi.", exact=False).wait_for()
         self.assertEqual(self.retail_products[0]["quantity"], 2)
-        self.assertEqual(self.page.locator("#retail-products-list").locator(".retail-product-row").count(), 1)
+        self.assertEqual(self.page.locator("#retail-products-list .retail-variant-row").count(), 5)
 
     def test_retail_variant_matrix_custom_values_and_copy_previous(self):
         self.enable_retail_tenant = True
