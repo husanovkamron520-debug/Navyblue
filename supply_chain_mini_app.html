@@ -177,6 +177,9 @@
       body.retail-mobile-active .retail-subnav{position:fixed;left:0;right:0;top:auto;bottom:0;z-index:45;margin:0;padding:8px 7px calc(8px + env(safe-area-inset-bottom,0px));background:var(--white);border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:0 -5px 20px rgba(16,35,63,.10)}
       body.retail-mobile-active .retail-subnav button{font-size:11px;padding:10px 2px}
     }
+    .retail-chip-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:6px}
+    .retail-chip{border:1px solid var(--line);border-radius:999px;padding:7px 11px;background:var(--paper);color:var(--ink);font-size:12px;display:inline-flex;align-items:center;gap:7px}
+    .retail-chip button{border:0;background:transparent;color:inherit;padding:0;font-size:15px;line-height:1}
     .retail-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
     .retail-form-grid label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:650;min-width:0}
     .retail-form-grid input,.retail-form-grid select{width:100%;min-width:0;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font-size:16px}
@@ -348,10 +351,22 @@
             <label>Model kodi (ixtiyoriy)<input id="retail-parent" maxlength="80" placeholder="Masalan: KYL-01"></label>
             <label>Rang<input id="retail-color" maxlength="80" placeholder="Qora"></label>
             <label>O‘lcham<input id="retail-size" maxlength="40" placeholder="44 yoki XL"></label>
-            <label style="grid-column:1/-1">Bir nechta variant (ixtiyoriy)
-              <textarea id="retail-variants" rows="4" placeholder="Qora | S&#10;Qora | M&#10;Oq | S&#10;Oq | M" style="width:100%;border:1px solid var(--line);border-radius:10px;padding:11px;background:var(--paper);color:var(--ink);font:inherit;font-size:15px"></textarea>
-              <small class="muted">Har bir qatorga Rang | O‘lcham yozing. SKU avtomatik yaratiladi. Bo‘sh qoldirsangiz yuqoridagi bitta variant saqlanadi.</small>
-            </label>
+            <div class="retail-matrix-builder" style="grid-column:1/-1">
+              <div class="section-head" style="margin:8px 0"><strong>Rang va razmerlar</strong><button class="retry" id="retail-copy-variants" type="button">Oldingi mahsulotdan nusxa</button></div>
+              <div class="retail-form-grid">
+                <label>Yangi rang<input id="retail-color-entry" maxlength="80" placeholder="Masalan: Qora"></label>
+                <label>Yangi razmer<input id="retail-size-entry" maxlength="40" placeholder="Masalan: M yoki 42"></label>
+              </div>
+              <div class="row-actions" style="display:flex;gap:8px;margin-top:8px">
+                <button class="retry" id="retail-color-add" type="button">+ Rang qo‘shish</button>
+                <button class="retry" id="retail-size-add" type="button">+ Razmer qo‘shish</button>
+              </div>
+              <div style="margin-top:10px"><small class="muted">Ranglar</small><div id="retail-color-chips" class="retail-chip-list"></div></div>
+              <div style="margin-top:10px"><small class="muted">Razmerlar</small><div id="retail-size-chips" class="retail-chip-list"></div></div>
+              <p class="muted" id="retail-matrix-summary" aria-live="polite">Rang va razmer qo‘shing — variantlar avtomatik tuziladi.</p>
+              <textarea id="retail-variants" rows="4" hidden></textarea>
+              <small class="muted">Har bir rang tanlangan barcha razmerlar bilan birlashtiriladi. Bir xil kombinatsiya takrorlanmaydi; SKU avtomatik yaratiladi.</small>
+            </div>
             <label>Birlik<select id="retail-unit"><option value="dona">Dona</option><option value="juft">Juft</option></select></label>
             <label>Tannarx (UZS)<input id="retail-cost" inputmode="numeric" type="number" min="0" step="1" placeholder="90000"></label>
             <label>Sotuv narxi (UZS)<input id="retail-price" inputmode="numeric" type="number" min="0" step="1" placeholder="150000"></label>
@@ -1860,6 +1875,36 @@
     catch(error){$("retail-profile-status").textContent="Profil yoqilmadi: "+error.message;}
     finally{button.disabled=false;}
   });
+  let retailDraftColors=[],retailDraftSizes=[];
+  function renderRetailDraftChips(){
+    const draw=(id,values,kind)=>{const root=$(id);root.replaceChildren();values.forEach((value,index)=>{
+      const chip=el("span","retail-chip",value),remove=el("button","","×");remove.type="button";remove.setAttribute("aria-label",value+" ni olib tashlash");
+      remove.addEventListener("click",()=>{values.splice(index,1);renderRetailDraftChips();});chip.append(remove);root.append(chip);
+    });};
+    draw("retail-color-chips",retailDraftColors,"color");draw("retail-size-chips",retailDraftSizes,"size");
+    const count=retailDraftColors.length*retailDraftSizes.length;
+    $("retail-matrix-summary").textContent=count?retailDraftColors.length+" rang × "+retailDraftSizes.length+" razmer = "+count+" ta variant.": "Rang va razmer qo‘shing — variantlar avtomatik tuziladi.";
+    $("retail-variants").value=retailDraftColors.flatMap(color=>retailDraftSizes.map(size=>color+" | "+size)).join(String.fromCharCode(10));
+  }
+  function addRetailDraftValue(inputId,values,label){
+    const node=$(inputId),value=node.value.trim();
+    if(!value)return;
+    if(values.some(x=>x.toLocaleLowerCase()===value.toLocaleLowerCase())){$("retail-product-status").textContent=label+" avval qo‘shilgan.";return;}
+    values.push(value);node.value="";renderRetailDraftChips();$("retail-product-status").textContent="";
+  }
+  $("retail-color-add").addEventListener("click",()=>addRetailDraftValue("retail-color-entry",retailDraftColors,"Bu rang"));
+  $("retail-size-add").addEventListener("click",()=>addRetailDraftValue("retail-size-entry",retailDraftSizes,"Bu razmer"));
+  $("retail-color-entry").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();addRetailDraftValue("retail-color-entry",retailDraftColors,"Bu rang");}});
+  $("retail-size-entry").addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();addRetailDraftValue("retail-size-entry",retailDraftSizes,"Bu razmer");}});
+  $("retail-copy-variants").addEventListener("click",()=>{
+    const groups=new Map();retailItems.forEach(item=>{const key=item.parent_sku||item.sku;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item);});
+    const previous=[...groups.values()].at(-1);
+    if(!previous?.length){$("retail-product-status").textContent="Nusxa olish uchun avval mahsulot bo‘lishi kerak.";return;}
+    retailDraftColors=[...new Set(previous.map(x=>String(x.variant_color||"").trim()).filter(Boolean))];
+    retailDraftSizes=[...new Set(previous.map(x=>String(x.variant_size||"").trim()).filter(Boolean))];
+    if(!retailDraftColors.length||!retailDraftSizes.length){$("retail-product-status").textContent="Oxirgi mahsulotda rang yoki razmer ma’lumoti topilmadi.";return;}
+    renderRetailDraftChips();$("retail-product-status").textContent="Oxirgi mahsulotning rang va razmerlari nusxalandi. Kerak bo‘lsa o‘zgartiring.";
+  });
   $("retail-product-save").addEventListener("click",async()=>{
     const button=$("retail-product-save"),status=$("retail-product-status");
     const name=$("retail-name").value.trim(),manualSku=$("retail-sku").value.trim();
@@ -1889,7 +1934,7 @@
     if(!payload.variants&&!payload.sku){status.textContent="SKU yaratilmadi. Rang va o‘lchamni tekshiring.";return;}
     if(!payload.variants&&!manualSku)$("retail-sku").value=payload.sku;
     button.disabled=true;status.textContent="Saqlanmoqda…";
-    try{const result=await retailPost("/sc-api/v1/retail/products",payload);["sku","name","parent","color","size","cost","price","variants"].forEach(k=>{const node=$("retail-"+k);if(node)node.value="";});status.textContent=(result.data?.variant_count||1)+" ta variant qo‘shildi. Boshlang‘ich qoldiqni inventarizatsiyada kiriting.";await loadRetail();}
+    try{const result=await retailPost("/sc-api/v1/retail/products",payload);["sku","name","parent","color","size","cost","price","variants"].forEach(k=>{const node=$("retail-"+k);if(node)node.value="";});retailDraftColors=[];retailDraftSizes=[];renderRetailDraftChips();$("retail-color-entry").value="";$("retail-size-entry").value="";const createdCount=Number(result?.data?.variant_count??result?.variant_count??payload.variants?.length??1);status.textContent=createdCount+" ta variant qo‘shildi. Boshlang‘ich qoldiqni inventarizatsiyada kiriting.";await loadRetail();}
     catch(error){status.textContent="Mahsulot saqlanmadi: "+error.message;}
     finally{button.disabled=false;}
   });

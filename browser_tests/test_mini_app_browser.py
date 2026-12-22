@@ -112,16 +112,22 @@ class MiniAppBrowserTests(unittest.TestCase):
                 self.retail_enabled = bool(payload.get("enabled"))
                 result = {"business_profile": "retail_clothing", "currency": "UZS"}
             elif path.endswith("/products"):
-                row = {"sku": payload["sku"], "name": payload["name"],
-                    "parent_sku": payload.get("parent_sku") or payload["sku"],
-                    "variant_color": payload.get("color") or None,
-                    "variant_size": str(payload.get("size") or "") or None,
-                    "variant_label": " / ".join(x for x in (payload.get("color"), str(payload.get("size") or "")) if x),
-                    "quantity": 0, "unit": "juft" if payload.get("unit") == "juft" else "dona",
-                    "unit_cost": int(payload["unit_cost"]) if payload.get("unit_cost") else None,
-                    "selling_price": int(payload["selling_price"]) if payload.get("selling_price") else None,
-                    "reorder_point": 0}
-                self.retail_products.append(row);result=row
+                variants = payload.get("variants") or [{
+                    "sku": payload["sku"], "color": payload.get("color"), "size": payload.get("size")
+                }]
+                created = []
+                for variant in variants:
+                    row = {"sku": variant["sku"], "name": payload["name"],
+                        "parent_sku": payload.get("parent_sku") or variant["sku"],
+                        "variant_color": variant.get("color") or None,
+                        "variant_size": str(variant.get("size") or "") or None,
+                        "variant_label": " / ".join(x for x in (variant.get("color"), str(variant.get("size") or "")) if x),
+                        "quantity": 0, "unit": "juft" if payload.get("unit") == "juft" else "dona",
+                        "unit_cost": int(payload["unit_cost"]) if payload.get("unit_cost") else None,
+                        "selling_price": int(payload["selling_price"]) if payload.get("selling_price") else None,
+                        "reorder_point": 0}
+                    self.retail_products.append(row);created.append(row)
+                result = {"variant_count": len(created), "items": created}
             elif path.endswith("/opening-inventory"):
                 for line in payload.get("lines", []):
                     next(x for x in self.retail_products if x["sku"] == line["sku"])["quantity"] = line["counted_quantity"]
@@ -307,6 +313,47 @@ class MiniAppBrowserTests(unittest.TestCase):
         self.page.get_by_text("Qaytarish qayd qilindi.", exact=False).wait_for()
         self.assertEqual(self.retail_products[0]["quantity"], 6)
         self.assertEqual(self.page.locator("#retail-products-list").locator(".retail-product-row").count(), 1)
+
+    def test_retail_variant_matrix_custom_values_and_copy_previous(self):
+        self.enable_retail_tenant = True
+        self.page.goto(self.base_url + "/supply_chain_mini_app.html", wait_until="load")
+        self.page.locator("#retail-nav:not([hidden])").wait_for(timeout=10000)
+        self.page.get_by_role("button", name="Retail", exact=True).click()
+        self.page.get_by_role("button", name="Retail modulini yoqish").click()
+        self.page.locator("#retail-workspace:not([hidden])").wait_for()
+        self.page.locator("[data-retail-tab='warehouse']").click()
+        self.page.locator("[data-retail-section='warehouse']:not([hidden])").first.wait_for()
+
+        self.page.locator("#retail-name").fill("Kundalik ko‘ylak")
+        self.page.locator("#retail-parent").fill("KYL-10")
+        for value in ("Qora", "Oq"):
+            self.page.locator("#retail-color-entry").fill(value)
+            self.page.locator("#retail-color-add").click()
+        for value in ("S", "M", "L"):
+            self.page.locator("#retail-size-entry").fill(value)
+            self.page.locator("#retail-size-add").click()
+        self.assertIn("2 rang × 3 razmer = 6 ta variant", self.page.locator("#retail-matrix-summary").inner_text())
+        self.page.locator("#retail-cost").fill("80000")
+        self.page.locator("#retail-price").fill("120000")
+        self.page.get_by_role("button", name="Mahsulotni saqlash").click()
+        self.page.wait_for_function("() => document.querySelector('#retail-product-status').textContent.includes('variant qo‘shildi') || document.querySelector('#retail-product-status').textContent.includes('Mahsulot saqlanmadi')", timeout=15000)
+        self.assertEqual(len(self.retail_products), 6, self.page.locator("#retail-product-status").inner_text())
+        self.assertIn("6 ta variant qo‘shildi", self.page.locator("#retail-product-status").inner_text())
+        self.assertEqual(
+            [(x["variant_color"], x["variant_size"]) for x in self.retail_products],
+            [("Qora", "S"), ("Qora", "M"), ("Qora", "L"),
+             ("Oq", "S"), ("Oq", "M"), ("Oq", "L")]
+        )
+
+        self.page.locator("#retail-name").fill("Yangi model")
+        self.page.locator("#retail-parent").fill("KYL-11")
+        self.page.locator("#retail-copy-variants").click()
+        self.assertIn("Oxirgi mahsulotning rang va razmerlari nusxalandi",
+                      self.page.locator("#retail-product-status").inner_text())
+        self.assertEqual(self.page.locator("#retail-color-chips .retail-chip").count(), 2)
+        self.assertEqual(self.page.locator("#retail-size-chips .retail-chip").count(), 3)
+        self.assertIn("2 rang × 3 razmer = 6 ta variant",
+                      self.page.locator("#retail-matrix-summary").inner_text())
 
     def test_dashboard_auth_inventory_detail_and_responsive_layout(self):
         self._open_app()
