@@ -1958,6 +1958,25 @@
       $("retail-product-status").textContent="Mahsulot shabloni nusxalandi. Sonlarni tekshirib saqlang.";
     });root.append(button);});
   }
+  $("retail-smart-parse").addEventListener("click",()=>{
+    const raw=$("retail-smart-input").value.trim();
+    if(!raw){$("retail-product-status").textContent="Smart Input qatorini kiriting.";return;}
+    const match=raw.match(/(\\d[\\d\\s]*)\\s*\\/\\s*(\\d[\\d\\s]*)/);
+    if(match){$("retail-cost").value=retailNormalizePriceInput(match[1]);$("retail-price").value=retailNormalizePriceInput(match[2]);}
+    const tokens=raw.replace(match?match[0]:""," ").split(/[\\s,;]+/).filter(Boolean);
+    const colors=[],sizes=[],name=[];
+    tokens.slice(1).forEach(token=>{
+      const color=retailColorPalette.find(x=>x[0].toLocaleLowerCase()===token.toLocaleLowerCase());
+      if(color){colors.push(color[0]);return;}
+      if(/^(?:[0-9]{1,2}|xs|s|m|l|xl|xxl)$/i.test(token)){sizes.push(token.toUpperCase());return;}
+      name.push(token);
+    });
+    $("retail-name").value=[tokens[0]||"",...name].join(" ");
+    if(colors.length)retailDraftColors=[...new Set(colors)];
+    if(sizes.length)retailDraftSizes=[...new Set(sizes)];
+    renderRetailDraftChips();
+    $("retail-product-status").textContent="Smart Input ajratildi. Har bir variant 1 donadan boshlandi.";
+  });
   $("retail-product-save").addEventListener("click",async()=>{
     const button=$("retail-product-save"),status=$("retail-product-status");
     const name=$("retail-name").value.trim(),manualSku=$("retail-sku").value.trim();
