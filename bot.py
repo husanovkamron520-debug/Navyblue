@@ -1260,7 +1260,7 @@ async def send_long(bot, chat_id, text, reply_markup=None, parse_mode=None):
 # ============================================================
 # HEALTH SERVER — PORT nomi o'zgartirilmagan
 # ============================================================
-_SC_REPORT_SHEETS = {"inventory": ["Mahsulotlar"], "orders": ["Buyurtmalar"], "shipments": ["Transport"], "all": None}
+_SC_REPORT_SHEETS = {"inventory": ["Mahsulotlar"], "orders": ["Buyurtmalar", "Eskirgan draftlar", "Dublikat auditi"], "shipments": ["Transport"], "all": None}
 _SC_REPORT_TITLES = {"inventory": "Ombor", "orders": "Xarid", "shipments": "Logistika", "all": "To‘liq"}
 
 

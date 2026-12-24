@@ -215,6 +215,49 @@ class SupplyChainCalculationRegressionTests(unittest.TestCase):
         self.assertIn("5 kun kechikkan", overdue[0]["evidence"])
         self.assertEqual(overdue[0]["score"], 16)
 
+    def test_expired_draft_audit_lists_only_unsubmitted_expired_orders(self):
+        data = empty_data()
+        data["products"]["P-001"] = {"name": "Sugar", "unit": "kg"}
+        data["suppliers"]["SUP-001"] = {"name": "Supplier A"}
+        data["orders"] = [
+            {"id": "PO-OLD", "sku": "P-001", "supplier_id": "SUP-001", "quantity": 10,
+             "unit_price": 100, "expected_date": "2026-11-01", "created_at": "2026-10-20",
+             "status": "draft"},
+            {"id": "PO-NEW", "sku": "P-001", "supplier_id": "SUP-001", "quantity": 5,
+             "unit_price": 100, "expected_date": "2026-12-20", "created_at": "2026-12-01",
+             "status": "draft"},
+            {"id": "PO-SENT", "sku": "P-001", "supplier_id": "SUP-001", "quantity": 7,
+             "unit_price": 100, "expected_date": "2026-11-01", "status": "ordered"},
+        ]
+        before = copy.deepcopy(data)
+
+        rows = supply_chain._overdue_draft_audit(data, today=__import__("datetime").date(2026, 12, 13))
+
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][0], "PO-OLD")
+        self.assertEqual(rows[1][2], "Sugar")
+        self.assertEqual(rows[1][3], "Supplier A")
+        self.assertIn("bekor qiling", rows[1][-1])
+        self.assertEqual(data, before)
+
+    def test_duplicate_draft_audit_keeps_distinct_orders_separate_and_is_read_only(self):
+        data = empty_data()
+        data["orders"] = [
+            {"id": "PO-1", "sku": "P-001", "supplier_id": "S-1", "quantity": 5,
+             "unit_price": 10, "expected_date": "2026-12-20", "created_at": "2026-12-01", "status": "draft"},
+            {"id": "PO-2", "sku": "P-001", "supplier_id": "S-1", "quantity": 5,
+             "unit_price": 10, "expected_date": "2026-12-20", "created_at": "2026-12-02", "status": "draft"},
+            {"id": "PO-3", "sku": "P-001", "supplier_id": "S-1", "quantity": 8,
+             "unit_price": 10, "expected_date": "2026-12-20", "created_at": "2026-12-03", "status": "draft"},
+        ]
+        before = copy.deepcopy(data)
+
+        rows = supply_chain._duplicate_draft_audit(data)
+
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1][1:3], ["PO-1", "PO-2"])
+        self.assertEqual(data, before)
+
     def test_generated_xlsx_can_be_inspected_without_mutating_source(self):
         data = empty_data()
         data["products"]["P-001"] = {
